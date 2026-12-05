@@ -496,3 +496,40 @@ textarea.input {
   color: var(--gray-700);
   white-space: pre-line;
 }
+
+/* 약관·처리방침 */
+.legal h2 {
+  margin-top: var(--space-6);
+}
+.legal h3 {
+  margin-top: var(--space-5);
+  font-size: var(--text-base);
+}
+.legal ul {
+  padding-left: 1.25rem;
+}
+.legal-table {
+  overflow-x: auto;
+  margin-bottom: var(--space-3);
+}
+.legal-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  background: var(--color-surface);
+}
+.legal-table th,
+.legal-table td {
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-line;
+}
+.legal-table th {
+  background: var(--color-surface-muted);
+  white-space: nowrap;
+}
+.legal-table td {
+  min-width: 7.5em;
+}

@@ -121,5 +121,11 @@ export default {
         if (!r.ok) console.error('supabase ping failed', r.status);
       }),
     );
+    // 개인정보 처리방침: IP 변환값은 7일 뒤 삭제
+    ctx.waitUntil(
+      rpc(env, 'purge_old_ip_hashes', {}).then((r) => {
+        if (!r.ok) console.error('purge_old_ip_hashes failed', r.status);
+      }),
+    );
   },
 } satisfies ExportedHandler<Env>;

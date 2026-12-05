@@ -68,6 +68,9 @@ export function HomePage() {
           </ul>
         </section>
       ))}
+      <p className="footer-brand">
+        <Link to="/privacy">개인정보 처리방침</Link>
+      </p>
     </main>
   );
 }

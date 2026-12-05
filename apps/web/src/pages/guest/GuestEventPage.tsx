@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { useParams, useSearchParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { BRAND, formatWon, parseAmount, sanitizeRemitLink, type PublicEvent, type Terms } from '@onday/shared';
 import { GuestNoteCard } from '../../components/GuestNoteCard';
 import { fetchPublicEvent, savePendingClaim, submitContribution, trackMetric } from '../../lib/api';
@@ -93,7 +93,13 @@ export function GuestEventPage() {
       {/* 수요 검증: 화환 버튼 자리만. 조의 모드에서는 상업적 요소를 두지 않는다. */}
       {!isCondolence && <WreathPlaceholder slug={slug} />}
 
-      <p className="footer-brand">{isCondolence ? BRAND.name : BRAND.slogan}</p>
+      <p className="footer-brand">
+        {isCondolence ? BRAND.name : BRAND.slogan}
+        <br />
+        <Link to="/privacy" style={{ color: 'inherit' }}>
+          개인정보 처리방침
+        </Link>
+      </p>
     </main>
   );
 }
@@ -273,6 +279,9 @@ function RecordSection({ event, slug, side, terms }: { event: PublicEvent; slug:
       <button className="btn btn-primary btn-block" disabled={submitting}>
         {submitting ? '기록 중…' : terms.reportedCta}
       </button>
+      <p className="small muted" style={{ margin: 'var(--space-2) 0 0', textAlign: 'center' }}>
+        남긴 기록은 <Link to="/privacy">개인정보 처리방침</Link>에 따라 주최 측에 전달됩니다.
+      </p>
     </form>
   );
 }

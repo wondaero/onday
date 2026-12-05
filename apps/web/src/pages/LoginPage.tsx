@@ -1,4 +1,4 @@
-import { Navigate, useLocation } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import { BRAND } from '@onday/shared';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
@@ -18,7 +18,9 @@ export function LoginPage() {
         <button className="btn btn-kakao btn-block" onClick={() => void signInWithKakao(from)} disabled={!supabase}>
           카카오로 시작하기
         </button>
-        <p className="small muted">로그인 후 전화번호 인증을 한 번 진행합니다. 전화번호는 주고받은 분들을 연결하는 데에만 씁니다.</p>
+        <p className="small muted">
+          전화번호 인증은 선택이에요. 로그인하면 <Link to="/privacy">개인정보 처리방침</Link>에 따라 정보가 처리됩니다.
+        </p>
       </div>
     </main>
   );

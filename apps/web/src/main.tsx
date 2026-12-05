@@ -7,6 +7,7 @@ import { setupPwa } from './lib/pwa';
 import { ROUTER_BASENAME } from './lib/url';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
+import { PrivacyPage } from './pages/PrivacyPage';
 import { PhoneVerifyPage } from './pages/PhoneVerifyPage';
 import { ClaimPage } from './pages/ClaimPage';
 import { LinkRequestsPage } from './pages/LinkRequestsPage';
@@ -30,6 +31,7 @@ const router = createBrowserRouter([
   { path: '/e/:slug', element: <GuestEventPage /> },
   { path: '/i/:token', element: <InvitationPage /> },
   { path: '/login', element: <LoginPage /> },
+  { path: '/privacy', element: <PrivacyPage /> },
   { path: '/phone', element: <PhoneVerifyPage /> },
   { path: '/me/claim', element: <ClaimPage /> },
   { path: '/me/links', element: <LinkRequestsPage /> },

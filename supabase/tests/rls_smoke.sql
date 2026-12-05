@@ -265,3 +265,13 @@ do $$ begin
   if not found then raise notice 'direct update affected 0 rows'; end if;
 exception when others then raise notice 'direct update of phone_matching blocked: %', sqlerrm; end $$;
 reset role;
+
+-- IP 해시 7일 뒤 삭제 (service_role만)
+update contributions set created_at = now() - interval '8 days' where id = (select id from contributions where ip_hash is not null limit 1);
+set role service_role;
+select purge_old_ip_hashes() >= 1 as purged_old;
+reset role;
+select count(*) as old_ip_hash_left_0 from contributions where ip_hash is not null and created_at < now() - interval '7 days';
+set role authenticated;
+do $$ begin perform public.purge_old_ip_hashes(); raise exception 'should fail'; exception when insufficient_privilege then raise notice 'user purge blocked ok'; end $$;
+reset role;
