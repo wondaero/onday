@@ -8,6 +8,7 @@ import { useQuery } from '../../lib/useQuery';
 import { formatEventDate } from '../../components/EventInfo';
 import { useEventMode } from '../../lib/theme';
 import { appUrl } from '../../lib/url';
+import { KakaoShareButton } from '../../components/KakaoShareButton';
 import { DEMO_EVENTS } from '../../lib/demo';
 import { PHOTO_BUCKET, photoUrl, shrinkImage } from '../../lib/photo';
 
@@ -82,6 +83,15 @@ export function EventDetailPage() {
 
       <h2>공용 링크</h2>
       <p className="small muted">모바일 청첩장이나 단체방에 올릴 때 씁니다. 들어온 분이 누구 측인지 고릅니다.</p>
+      <KakaoShareButton
+        className="btn btn-block"
+        style={{ marginBottom: 'var(--space-3)' }}
+        title={ev.title}
+        description={formatEventDate(ev.starts_at)}
+        imageUrl={started && ev.cover_photo_path ? (photoUrl(ev.cover_photo_path) ?? undefined) : undefined}
+        url={allUrl}
+        buttonTitle="자세히 보기"
+      />
       <QrCard title="전체 QR" sub="모든 측 계좌 선택" url={allUrl} fileName={`onday-${ev.slug}-all.png`} />
 
       <div className="stack">
@@ -167,6 +177,7 @@ function InviteCard({ eventId, initialToken, title }: { eventId: string; initial
       <p className="small muted" style={{ margin: 0 }}>
         신부·혼주에게 이 링크를 보내 주세요. 같은 행사를 따로 등록하지 않고 함께 수정합니다. 받은 내역은 각자 관리하는 계좌 것만 보이고, 내가 대신 등록한 계좌는 수정 화면에서 관리자를 넘겨줄 수 있어요.
       </p>
+      <KakaoShareButton className="btn btn-block" title={`${title} 공동 관리 초대`} description="링크로 참여해 함께 관리해 주세요." url={url} buttonTitle="참여하기" />
       <div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
         {'share' in navigator && (
           <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => void navigator.share({ title, text, url }).catch(() => {})}>

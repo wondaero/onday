@@ -84,6 +84,14 @@
 - SQL `insert into storage.buckets (id, name, public)`는 문서 예시에 있다. `file_size_limit`, `allowed_mime_types` 열이 있다는 것도 문서에 나온다. 그러나 이 열들을 SQL insert에 넣는 예시는 찾지 못했다(JS `createBucket` 옵션으로만 나옴). → **확인 필요**: 마이그레이션 적용이 실패하면 버킷을 대시보드에서 만들고(공개, 2MB, image/jpeg·image/webp), insert 문은 지운다.
 - 정책 동작은 실제 Supabase가 아니라 로컬 스텁(`storage.objects`만 흉내)에서 시험했다. 실제 업로드는 연결 후 다시 확인해야 한다.
 
+## 8. 카카오톡 공유 (JavaScript SDK) — 일부 확인
+
+- 친구 목록·메시지 API는 받는 사람도 앱에 연결·동의해야 하고 권한 심사가 필요하다 → 쓰지 않는다. 사용자가 카카오톡에서 직접 받을 사람을 고르는 "카카오톡 공유"(`Kakao.Share.sendDefault`)만 쓴다. 검색으로 확인한 공식 문서 내용이다.
+- v1(Legacy) SDK는 2026-12-31 지원 종료. 모듈명은 `Kakao.Link` → `Kakao.Share`로 바뀌었다. 검색 인용으로 확인했다.
+- 최신 버전은 2.8.3으로 검색되지만, 캐시된 다른 사본에는 2.7.4로 나온다. → **확인 필요**. 버전은 `VITE_KAKAO_SDK_VERSION`으로 바꿀 수 있다.
+- integrity(SRI) 해시 → **미확인**. 이 작업 환경에서는 카카오 CDN과 문서 접근이 프록시에서 막혀(403) 파일을 받아 계산할 수 없었다. 추측해 넣지 않고 빌드 변수로 받는다. 값이 없으면 버튼이 숨겨진다.
+- feed 템플릿 필드(`content.title/description/imageUrl/link`, `buttons`)는 기존 SDK 지식과 데브톡 사용 예로 작성했다. 공식 피드 템플릿 문서를 직접 열어 보지는 못했다 → 실제 키로 공유해 보고 확인해야 한다.
+
 ## 출처
 - 토스 송금 딥링크 (비공식): https://github.com/nemokoala/TossMe , https://github.com/orca-svg/agent-settlement/pull/13
 - 토스 QR 송금 링크 예시: https://techchat.tosspayments.com/m/1331065347226206320
@@ -97,3 +105,7 @@
 - Supabase 버킷 만들기: https://supabase.com/docs/guides/storage/buckets/creating-buckets
 - Supabase getPublicUrl: https://supabase.com/docs/reference/javascript/storage-from-getpublicurl
 - Supabase 요금: https://supabase.com/pricing
+- 카카오 JS SDK 다운로드: https://developers.kakao.com/docs/latest/ko/javascript/download
+- 카카오톡 공유 JavaScript: https://developers.kakao.com/docs/latest/ko/kakaotalk-share/js-link
+- 카카오톡 소셜(친구 목록) FAQ: https://developers.kakao.com/docs/ko/kakaotalk-social/faq
+- 카카오톡 메시지 이해하기: https://developers.kakao.com/docs/latest/ko/kakaotalk-message/common

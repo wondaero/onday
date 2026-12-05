@@ -35,6 +35,9 @@ jobs:
           # Supabase를 붙이려면 저장소 Settings → Secrets and variables → Actions → Variables에 추가
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_KAKAO_JS_KEY: ${{ vars.VITE_KAKAO_JS_KEY }}
+          VITE_KAKAO_SDK_INTEGRITY: ${{ vars.VITE_KAKAO_SDK_INTEGRITY }}
+          VITE_KAKAO_SDK_VERSION: ${{ vars.VITE_KAKAO_SDK_VERSION }}
       # GitHub Pages는 SPA fallback이 없으므로 404.html로 index.html을 내보낸다
       - run: cp apps/web/dist/index.html apps/web/dist/404.html
       - uses: actions/upload-pages-artifact@v3

@@ -16,6 +16,8 @@ import { useQuery } from '../../lib/useQuery';
 import { useEventMode } from '../../lib/theme';
 import { EventInfo } from '../../components/EventInfo';
 import { appUrl } from '../../lib/url';
+import { KakaoShareButton } from '../../components/KakaoShareButton';
+import { formatEventDate } from '../../components/EventInfo';
 
 type Filter = { kind: 'all' } | { kind: 'recent5' } | { kind: 'group'; group: string };
 type Step = 'select' | 'confirm' | 'sent';
@@ -155,6 +157,13 @@ export function NotifyPage() {
                 <b>{s.name}</b>
                 {s.phone && <div className="small muted">{formatPhone(s.phone)}</div>}
               </div>
+              <KakaoShareButton
+                label="카카오톡"
+                title={data.event.title}
+                description={[formatEventDate(data.event.starts_at), data.event.venue_name].filter(Boolean).join(' · ')}
+                url={s.url}
+                buttonTitle={data.event.type === 'funeral' ? '부고 보기' : data.event.type === 'wedding' ? '청첩장 보기' : '초대장 보기'}
+              />
               {'share' in navigator && (
                 <button className="btn" onClick={() => void navigator.share({ title: data.event.title, url: s.url }).catch(() => {})}>
                   공유

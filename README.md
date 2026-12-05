@@ -99,6 +99,9 @@ PGHOST=/tmp PGPORT=5432 PGUSER=postgres ./supabase/tests/run.sh   # 마이그레
 |---|---|---|
 | `VITE_SUPABASE_URL` | `apps/web/.env.local` / 빌드 환경 | Supabase 프로젝트 URL |
 | `VITE_SUPABASE_ANON_KEY` | 〃 | anon(public) 키. RLS를 전제로 공개되어도 되는 키 |
+| `VITE_KAKAO_JS_KEY` | 〃 | 카카오톡 공유용 JavaScript 키 (공개돼도 되는 키). 카카오 콘솔 [플랫폼 > Web]에 배포 도메인 등록 필요 |
+| `VITE_KAKAO_SDK_INTEGRITY` | 〃 | 카카오 JS SDK의 integrity(SRI) 값. 공식 다운로드 페이지에서 그 버전 값을 복사. 키와 이 값이 둘 다 있어야 공유 버튼이 보인다 |
+| `VITE_KAKAO_SDK_VERSION` | 〃 | 선택. 기본 `2.8.3` |
 | `VITE_REQUIRE_PHONE` | 〃 | `true`면 전화번호 문자 인증을 마쳐야 주최자 화면에 들어간다. 기본은 선택 (문자 공급자 없이도 카카오 로그인만으로 사용) |
 | `VITE_VAPID_PUBLIC_KEY` | 〃 | 웹 푸시 공개키 (선택, 푸시 발송 구현 시) |
 | `SUPABASE_URL` | Worker (`wrangler.jsonc` vars 또는 secret) | Worker가 RPC를 호출할 주소 |
