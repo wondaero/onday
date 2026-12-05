@@ -22,7 +22,7 @@ export function ClaimPage() {
         {claimed === null ? (
           <p className="muted">기록을 연결하는 중…</p>
         ) : (
-          <p>{claimed > 0 ? `보낸 기록 ${claimed}건을 내 장부에 연결했어요. 주최 측이 확인하면 장부에 표시됩니다.` : '연결할 기록이 없습니다.'}</p>
+          <p>{claimed > 0 ? `보낸 기록 ${claimed}건을 내 장부에 남겼어요. 다음에 내 경조사 때 참고하세요.` : '연결할 기록이 없습니다.'}</p>
         )}
         <Link className="btn btn-primary btn-block" to="/host/ledger">
           내 장부 보기

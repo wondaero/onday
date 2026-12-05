@@ -312,7 +312,7 @@ function DoneCard({ terms, slug, linked, loggedIn }: { terms: Terms; slug: strin
       </p>
       {linked ? (
         <p className="notice" style={{ margin: 0 }}>
-          내 계정에 연결했어요. 주최 측이 입금을 확인하면 내 장부에 "보낸 기록"으로 저장됩니다.
+          내 장부에 "보낸 기록"으로 남겼어요. 다음에 내 경조사 때 참고하세요.
         </p>
       ) : (
         <div className="notice" style={{ margin: 0 }}>

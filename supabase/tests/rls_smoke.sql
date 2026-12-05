@@ -34,6 +34,8 @@ reset role;
 -- guest claims, then owner confirms
 set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 select claim_contribution(:'cid'::uuid, :'tok');
+-- 하객 장부는 주최 측 확인 전에 바로 생긴다
+select count(*) as guest_given_before_confirm_1 from ledger_entries where direction = 'given';
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 select set_contribution_status(:'cid'::uuid, 'confirmed');
 do $$ begin update public.contributions set status='reported'; raise exception 'should fail'; exception when insufficient_privilege then raise notice 'direct status update blocked ok'; end $$;
@@ -44,7 +46,7 @@ select owner_id, direction, counterpart_name, event_date from ledger_entries ord
 set role anon; select get_invitation(:'token') ->> 'sender_name' as inv_sender; reset role;
 select set_config('request.jwt.claim.sub','11111111-1111-1111-1111-111111111111', false);
 set role authenticated; select set_contribution_status(:'cid'::uuid, 'reported'); reset role;
-select count(*) as ledger_after_revert from ledger_entries;
+select count(*) filter (where direction = 'received') as host_after_revert_0, count(*) filter (where direction = 'given') as guest_kept_after_revert_1 from ledger_entries;
 -- rate limit
 set role service_role;
 do $$ declare i int; begin for i in 1..12 loop perform public.submit_contribution((select public_slug from public.events limit 1), null, 'x', 1000, null, null, 'spam'); end loop; exception when others then raise notice 'rate limit hit at %: %', i, sqlerrm; end $$;
