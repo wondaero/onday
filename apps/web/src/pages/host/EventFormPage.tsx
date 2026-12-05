@@ -35,14 +35,15 @@ export function EventFormPage() {
   const [venueAddress, setVenueAddress] = useState('');
   const [mapUrl, setMapUrl] = useState('');
   const [detailUrl, setDetailUrl] = useState('');
-  const [sides, setSides] = useState<SideDraft[]>(EVENT_TYPE_META.wedding.defaultSides.map(emptySide));
+  // 처음엔 계좌 1개만. 필요하면 '계좌 추가'로 늘린다 (이름은 행사 종류별 추천 순서대로 채움)
+  const [sides, setSides] = useState<SideDraft[]>([emptySide(EVENT_TYPE_META.wedding.defaultSides[0]!)]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   function changeType(t: EventType) {
     setType(t);
     setMode(EVENT_TYPE_META[t].defaultMode);
-    setSides(EVENT_TYPE_META[t].defaultSides.map(emptySide));
+    setSides([emptySide(EVENT_TYPE_META[t].defaultSides[0] ?? '')]);
   }
 
   function updateSide(i: number, patch: Partial<SideDraft>) {
@@ -174,7 +175,7 @@ export function EventFormPage() {
         </section>
 
         <h2>받는 곳 (측별 계좌)</h2>
-        <p className="small muted">측마다 QR이 따로 만들어집니다. 그 QR을 찍은 하객에게는 해당 측 계좌가 바로 보입니다. 토스·카카오페이 링크는 각 앱에서 만든 본인 송금 링크를 붙여 넣어 주세요.</p>
+        <p className="small muted">계좌마다 QR이 따로 만들어집니다. 신부·혼주 계좌가 필요하면 아래 '계좌 추가'를 눌러 주세요. 그 QR을 찍은 하객에게는 해당 측 계좌가 바로 보입니다. 토스·카카오페이 링크는 각 앱에서 만든 본인 송금 링크를 붙여 넣어 주세요.</p>
         {sides.map((s, i) => (
           <section className="card" key={i}>
             <label className="field">
@@ -205,13 +206,24 @@ export function EventFormPage() {
             </label>
             {sides.length > 1 && (
               <button type="button" className="btn btn-ghost" onClick={() => setSides((p) => p.filter((_, idx) => idx !== i))}>
-                이 측 삭제
+                이 계좌 삭제
               </button>
             )}
           </section>
         ))}
-        <button type="button" className="btn btn-block" onClick={() => setSides((p) => [...p, emptySide('')])}>
-          측 추가
+        <button
+          type="button"
+          className="btn btn-block"
+          onClick={() =>
+            setSides((p) => {
+              // 아직 안 쓴 추천 이름 (결혼식: 신랑 → 신부 → 신랑 부모 → 신부 부모)
+              const used = new Set(p.map((x) => x.label.trim()));
+              const next = EVENT_TYPE_META[type].defaultSides.find((l) => !used.has(l)) ?? '';
+              return [...p, emptySide(next)];
+            })
+          }
+        >
+          + 계좌 추가
         </button>
 
         {error && <p role="alert" style={{ color: 'var(--danger)', marginTop: 'var(--space-4)' }}>{error}</p>}
