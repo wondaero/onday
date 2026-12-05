@@ -4,6 +4,7 @@ import { toE164KR } from '@onday/shared';
 import { useAuth } from '../lib/auth';
 import { requireSupabase } from '../lib/supabase';
 import { fetchLinkRequests } from './LinkRequestsPage';
+import { MatchingChoice } from '../components/MatchingChoice';
 
 /**
  * 전화번호 + 문자 인증 (비밀번호 없음).
@@ -19,9 +20,10 @@ export function PhoneVerifyPage() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [askMatching, setAskMatching] = useState(false);
 
   if (!session) return <Navigate to="/login" replace />;
-  if (profile?.phone_verified) return <Navigate to="/host" replace />;
+  if (profile?.phone_verified && !askMatching) return <Navigate to="/host" replace />;
 
   const e164 = toE164KR(phone);
 
@@ -42,11 +44,25 @@ export function PhoneVerifyPage() {
     const { error } = await requireSupabase().auth.verifyOtp({ phone: e164!, token: code.trim(), type: 'phone_change' });
     setBusy(false);
     if (error) return setError('인증번호가 맞지 않습니다.');
+    // 아직 '번호로 서로 찾기'를 정하지 않았으면 여기서 고르게 한다 (미리 켜 두지 않음)
+    if (profile?.phone_matching == null) setAskMatching(true);
     await refreshProfile();
-    // 내 번호로 장부에 적어 둔 분이 있으면 바로 이어질지 묻는다
+    if (profile?.phone_matching != null) await afterMatching();
+  }
+
+  async function afterMatching() {
     const reqs = await fetchLinkRequests().catch(() => []);
     navigate(reqs.some((r) => r.status === 'pending') ? '/me/links' : '/host', { replace: true });
   }
+
+  if (askMatching)
+    return (
+      <main className="page">
+        <h1>인증되었어요</h1>
+        <p className="muted">마지막으로 하나만 골라 주세요.</p>
+        <MatchingChoice onDone={() => void afterMatching()} />
+      </main>
+    );
 
   return (
     <main className="page">

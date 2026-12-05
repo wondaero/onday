@@ -181,7 +181,7 @@ set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select count(*) as other_ledger_photos_0 from get_my_ledger_photos();
 reset role;
 
--- 전화번호 연결 (본인 허락 방식): 22…(하객)가 '신부 010-5555-6666'으로 적어 둠, 33…(신부)은 아직 번호 미인증
+-- 전화번호 연결: 양쪽 모두 '번호로 서로 찾기'를 켰을 때만 요청, 받은 사람이 사람별로 허락
 set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount)
   values (auth.uid(), '신부', '01055556666', 'given', 50000) returning id as pl_id \gset
@@ -190,10 +190,21 @@ do $$ begin
   raise exception 'should fail';
 exception when others then raise notice 'owner cannot read consents: %', sqlerrm; end $$;
 reset role;
+-- 33…(신부) 가입·인증. 아무도 켜지 않음 → 요청 없음
 update auth.users set phone = '821055556666', phone_confirmed_at = now() where id = '33333333-3333-3333-3333-333333333333';
-select counterpart_profile_id is null as not_auto_linked_after_verify from ledger_entries where id = :'pl_id';
 set role authenticated; set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
-select owner_name, entry_count, status from get_my_link_requests();
+select count(*) as no_request_when_both_off from get_my_link_requests();
+-- 신부만 켬 → 여전히 없음 (하객이 안 켬)
+select set_phone_matching(true, '이지은');
+select count(*) as no_request_when_owner_off from get_my_link_requests();
+-- 하객도 켬 → 신부에게 요청 (이름만)
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select set_phone_matching(true, '하객김');
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select owner_name, status from get_my_link_requests();
+reset role;
+select counterpart_profile_id is null as not_linked_before_accept from ledger_entries where id = :'pl_id';
+set role authenticated; set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select decide_link_request('22222222-2222-2222-2222-222222222222', true);
 reset role;
 select counterpart_profile_id = '33333333-3333-3333-3333-333333333333' as linked_after_accept from ledger_entries where id = :'pl_id';
@@ -203,13 +214,17 @@ insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direc
 select :'later_linked' as later_entry_linked_after_accept;
 update ledger_entries set counterpart_phone = '01099998888' where id = :'pl_id';
 select counterpart_profile_id is null as unlinked_after_number_fix from ledger_entries where id = :'pl_id';
--- 이미 가입한 번호(11…)로 새로 적어도 바로 연결되지 않는다 → 11…에게 요청
+-- 11…(주최자)은 인증됐지만 끈 상태 → 하객이 번호를 적어도 요청 없음
 insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount)
   values (auth.uid(), '주최자', '01012345678', 'given', 30000) returning (counterpart_profile_id is null)::text as pend \gset
-select :'pend' as existing_member_not_linked_until_accept;
+select :'pend' as not_linked_when_target_off;
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select count(*) as no_request_target_off from get_my_link_requests();
+-- 주최자가 켜면 그때 요청이 생기고, 거절하면 연결 없음
+select set_phone_matching(true);
 select owner_name, status from get_my_link_requests();
 select decide_link_request('22222222-2222-2222-2222-222222222222', false);
+-- 하객이 끄면 대기 요청은 지워진다 (거절·허락은 유지)
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 select count(*) as linked_to_decliner_0 from ledger_entries where counterpart_profile_id = '11111111-1111-1111-1111-111111111111' and counterpart_phone = '01012345678';
 do $$ begin
@@ -220,4 +235,8 @@ do $$ begin
   perform public.decide_link_request('11111111-1111-1111-1111-111111111111', true);
   raise exception 'should fail';
 exception when others then raise notice 'cannot decide others request: %', sqlerrm; end $$;
+do $$ begin
+  update public.profiles set phone_matching = true where id = auth.uid();
+  if not found then raise notice 'direct update affected 0 rows'; end if;
+exception when others then raise notice 'direct update of phone_matching blocked: %', sqlerrm; end $$;
 reset role;

@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import {
   EVENT_TYPES,
   EVENT_TYPE_META,
@@ -143,7 +143,7 @@ const QUICK_TYPES: EventType[] = ['wedding', 'funeral', 'first_birthday'];
  * 날짜는 오늘, 방향은 "내가 줌", 행사는 결혼으로 미리 채운다.
  */
 function EntryForm({ entry, counterparts, onDone }: { entry: LedgerEntry | null; counterparts: Counterpart[]; onDone: () => void }) {
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const [direction, setDirection] = useState<LedgerDirection>(entry?.direction ?? 'given');
   const [name, setName] = useState(entry?.counterpart_name ?? '');
   const [picked, setPicked] = useState<Counterpart | null>(null);
@@ -247,6 +247,7 @@ function EntryForm({ entry, counterparts, onDone }: { entry: LedgerEntry | null;
         checked={phoneChecked}
         setChecked={setPhoneChecked}
         conflictName={phoneOwner?.name}
+        matchingOn={supabase ? !!profile?.phone_matching : true}
       />
 
       <label className="field">
@@ -328,9 +329,9 @@ function EntryForm({ entry, counterparts, onDone }: { entry: LedgerEntry | null;
  * 틀린 번호는 다른 가입자와 이어질 수 있으므로 새로 적은 번호는 크게 다시 보여 주고 확인을 받는다.
  */
 function PhoneField({
-  phone, setPhone, valid, isNew, checked, setChecked, conflictName,
+  phone, setPhone, valid, isNew, checked, setChecked, conflictName, matchingOn,
 }: {
-  phone: string; setPhone: (v: string) => void; valid: boolean; isNew: boolean; checked: boolean; setChecked: (v: boolean) => void; conflictName?: string;
+  phone: string; setPhone: (v: string) => void; valid: boolean; isNew: boolean; checked: boolean; setChecked: (v: boolean) => void; conflictName?: string; matchingOn: boolean;
 }) {
   return (
     <div className="field">
@@ -338,9 +339,15 @@ function PhoneField({
         <span>전화번호 (선택, 꼭 확인)</span>
         <input className="input" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="010-1234-5678" />
       </label>
-      <small className="muted">
-        번호를 적어 두면 그분이 온데이에 가입했을 때 <b>내 이름으로 '이어질까요?' 요청</b>이 가고, 그분이 허락하면 이어져요. 번호가 틀리면 <b>모르는 사람에게 내 이름이 보일 수 있으니</b> 꼭 확인해 주세요.
-      </small>
+      {matchingOn ? (
+        <small className="muted">
+          '번호로 서로 찾기'가 켜져 있어요. 그분도 켜 두었다면 <b>내 이름으로 '이어질까요?' 요청</b>이 가고, 그분이 허락하면 이어져요. 번호가 틀리면 <b>모르는 사람에게 내 이름이 보일 수 있으니</b> 꼭 확인해 주세요.
+        </small>
+      ) : (
+        <small className="muted">
+          번호는 내 장부에만 저장돼요. '번호로 서로 찾기'가 꺼져 있어 아무에게도 알려지지 않아요. <Link to="/me/links">설정</Link>
+        </small>
+      )}
       {conflictName && (
         <small style={{ color: 'var(--status-warn)', display: 'block' }}>이 번호는 장부에 '{conflictName}'(으)로도 적혀 있어요. 같은 분인지 확인해 주세요.</small>
       )}
@@ -349,6 +356,7 @@ function PhoneField({
           <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} style={{ width: 24, height: 24, flex: 'none' }} />
           <span>
             <b style={{ fontSize: 'var(--text-lg)' }}>{formatPhone(phone)}</b> 번호 확인했어요
+            {matchingOn && <span className="small"> (이분이 켜 두었다면 내 이름이 보이는 요청이 가는 것에 동의해요)</span>}
           </span>
         </label>
       )}

@@ -3,17 +3,17 @@ import { Link, Navigate } from 'react-router';
 import { useAuth } from '../lib/auth';
 import { requireSupabase, supabase } from '../lib/supabase';
 import { useQuery } from '../lib/useQuery';
+import { MatchingChoice } from '../components/MatchingChoice';
 
 interface LinkRequest {
   owner_id: string;
   owner_name: string | null;
-  entry_count: number;
   status: 'pending' | 'accepted' | 'declined';
 }
 
 const DEMO: LinkRequest[] = [
-  { owner_id: 'd1', owner_name: '김민수', entry_count: 2, status: 'pending' },
-  { owner_id: 'd2', owner_name: '이영희', entry_count: 1, status: 'pending' },
+  { owner_id: 'd1', owner_name: '김민수', status: 'pending' },
+  { owner_id: 'd2', owner_name: '이영희', status: 'pending' },
 ];
 
 export async function fetchLinkRequests(): Promise<LinkRequest[]> {
@@ -25,7 +25,8 @@ export async function fetchLinkRequests(): Promise<LinkRequest[]> {
 /**
  * 연결 요청 /me/links
  * 내 전화번호로 장부에 나를 적어 둔 분들. 사람마다 "이어지기 / 모르는 분"을 고른다.
- * 이어지기 전에는 그분 장부에 내 가입 여부가 드러나지 않는다. 금액·행사 같은 내용은 여기서도 보여 주지 않는다.
+ * 나와 그분이 모두 '번호로 서로 찾기'를 켰을 때만 요청이 생긴다. 이어지기 전에는 그분 장부에 내 가입 여부가 드러나지 않는다.
+ * 이름만 보여 주고 금액·행사·건수는 보여 주지 않는다.
  */
 export function LinkRequestsPage() {
   const { session } = useAuth();
@@ -64,7 +65,7 @@ export function LinkRequestsPage() {
         {pending.map((r) => (
           <li key={r.owner_id} style={{ flexWrap: 'wrap' }}>
             <div style={{ flex: '1 1 100%' }}>
-              <b>{r.owner_name ?? '이름 없는 회원'}</b>님 <span className="small muted">· 기록 {r.entry_count}건</span>
+              <b>{r.owner_name ?? '이름 없는 회원'}</b>님
             </div>
             <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => void decide(r, true)}>
               이어지기
@@ -94,6 +95,9 @@ export function LinkRequestsPage() {
           </ul>
         </details>
       )}
+      <div style={{ marginTop: 'var(--space-5)' }}>
+        <MatchingChoice compact onDone={() => void reload()} />
+      </div>
       <Link className="btn btn-block" to="/host" style={{ marginTop: 'var(--space-5)' }}>
         {pending.length ? '나중에 정하기' : '확인'}
       </Link>
