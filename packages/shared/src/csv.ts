@@ -3,11 +3,9 @@
  * 인코딩: UTF-8(BOM 포함)로 읽어 보고 깨지면 EUC-KR(엑셀 한글판 기본 CSV)로 읽는다.
  */
 export function decodeCsvBytes(bytes: Uint8Array): string {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^﻿/, '');
-  } catch {
-    return new TextDecoder('euc-kr').decode(bytes);
-  }
+  // 잘못된 UTF-8 바이트는 U+FFFD로 바뀐다 → 하나라도 있으면 EUC-KR로 다시 읽는다
+  const utf8 = new TextDecoder('utf-8').decode(bytes).replace(/^\uFEFF/, '');
+  return utf8.includes('\uFFFD') ? new TextDecoder('euc-kr').decode(bytes) : utf8;
 }
 
 export function parseCsv(text: string): string[][] {
