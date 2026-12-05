@@ -11,15 +11,14 @@ import {
 import { useAuth } from '../../lib/auth';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useEventMode } from '../../lib/theme';
-import { formatEventDate } from '../../components/EventInfo';
 import { DEMO_EVENTS } from '../../lib/demo';
 
 /**
  * 이미 등록된 행사 수정 /host/events/:id/edit
- *  - 최초 등록자(owner): 행사 정보와 모든 계좌 수정
- *  - 공동 관리자(초대 링크로 참여): 행사 정보는 보기만, 계좌 추가 + 내가 추가한 계좌만 수정·삭제
- *    (내 계좌로 들어온 기록은 내 장부에 쌓인다)
- * 권한은 DB(RLS)가 강제하고, 화면은 그에 맞춰 입력칸을 열고 닫는다.
+ *  - 수정은 모두 같이: 최초 등록자와 초대받은 공동 관리자 모두 행사 정보·모든 계좌를 고칠 수 있다.
+ *  - 돈 데이터는 계좌 관리자만: 각 계좌로 들어온 내역·장부는 그 계좌 관리자만 본다.
+ *  - 계좌 삭제와 "관리자 넘기기"는 그 계좌의 관리자만 (신랑이 혼자 등록한 신부 계좌를 신부에게 넘길 때).
+ * 권한은 DB(RLS + 트리거)가 강제한다.
  */
 interface SideDraft {
   id?: string; // 없으면 새 계좌
@@ -30,6 +29,8 @@ interface SideDraft {
   toss_link: string;
   kakaopay_link: string;
   owner_profile_id: string | null;
+  /** 불러올 때의 관리자 (넘기기 판단용) */
+  orig_owner?: string | null;
   removed?: boolean;
 }
 
@@ -45,6 +46,7 @@ function toDraft(s: Partial<EventSide> & { label: string }): SideDraft {
     toss_link: s.toss_link ?? '',
     kakaopay_link: s.kakaopay_link ?? '',
     owner_profile_id: s.owner_profile_id ?? null,
+    orig_owner: s.owner_profile_id ?? null,
   };
 }
 
@@ -57,7 +59,7 @@ export function EventEditPage() {
   const uid = demo ? (params.get('as') === 'cohost' ? DEMO_UID.co_host : DEMO_UID.owner) : (session?.user.id ?? '');
 
   const [ev, setEv] = useState<OndayEvent | null>(null);
-  const [ownerName, setOwnerName] = useState<string | null>(null);
+  const [members, setMembers] = useState<Array<{ profile_id: string; name: string | null; is_owner: boolean }>>([]);
   const [sides, setSides] = useState<SideDraft[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -69,20 +71,24 @@ export function EventEditPage() {
       // 미리보기: 신랑이 등록한 결혼식에 계좌 1개(신랑)만 있는 상태
       const d = DEMO_EVENTS.demo!;
       setEv({ ...d, id: 'demo', owner_id: DEMO_UID.owner, public_slug: d.slug, join_token: 'demo', created_at: '' } as OndayEvent);
-      setOwnerName('김민수');
-      setSides([toDraft({ ...d.sides[0]!, owner_profile_id: null })]);
+      setMembers([
+        { profile_id: DEMO_UID.owner, name: '김민수', is_owner: true },
+        { profile_id: DEMO_UID.co_host, name: '이지은', is_owner: false },
+      ]);
+      // 신랑이 혼자 신랑·신부 계좌를 다 등록해 둔 상태
+      setSides([toDraft({ ...d.sides[0]!, owner_profile_id: DEMO_UID.owner }), toDraft({ ...d.sides[1]!, owner_profile_id: DEMO_UID.owner })]);
       return;
     }
     (async () => {
       const sb = requireSupabase();
       const { data: e } = await sb.from('events').select('*').eq('id', id).maybeSingle();
       if (!e) return setError('행사를 찾을 수 없거나 권한이 없습니다.');
-      const [{ data: s }, { data: p }] = await Promise.all([
+      const [{ data: s }, { data: m }] = await Promise.all([
         sb.from('event_sides').select('*').eq('event_id', id).order('sort_order'),
-        sb.from('profiles').select('name').eq('id', e.owner_id).maybeSingle(),
+        sb.rpc('get_event_members', { p_event_id: id }),
       ]);
       setEv(e as OndayEvent);
-      setOwnerName((p?.name as string | undefined) ?? null);
+      setMembers((m ?? []) as typeof members);
       setSides(((s ?? []) as EventSide[]).map(toDraft));
     })();
   }, [id, demo]);
@@ -91,7 +97,8 @@ export function EventEditPage() {
   if (!ev) return <p className="page muted">불러오는 중…</p>;
 
   const isOwner = ev.owner_id === uid;
-  const canEditSide = (s: SideDraft) => isOwner || !s.id || s.owner_profile_id === uid;
+  const isMine = (s: SideDraft) => !s.id || s.owner_profile_id === uid;
+  const nameOf = (pid: string | null) => members.find((m) => m.profile_id === pid)?.name ?? '구성원';
 
   function update(i: number, patch: Partial<SideDraft>) {
     setSides((prev) => prev.map((s, idx) => (idx === i ? { ...s, ...patch } : s)));
@@ -100,13 +107,13 @@ export function EventEditPage() {
   function addSide() {
     const used = new Set(sides.filter((s) => !s.removed).map((s) => s.label.trim()));
     const next = EVENT_TYPE_META[ev!.type].defaultSides.find((l) => !used.has(l)) ?? '';
-    // 공동 관리자가 추가한 계좌는 그 사람 장부로 (owner_profile_id = 나)
-    setSides((p) => [...p, toDraft({ label: next, owner_profile_id: isOwner ? null : uid })]);
+    // 새로 추가한 계좌의 관리자는 나 (그 계좌로 들어온 기록은 내 장부로)
+    setSides((p) => [...p, toDraft({ label: next, owner_profile_id: uid })]);
   }
 
   async function save() {
     setError(null);
-    for (const s of sides.filter((x) => !x.removed && canEditSide(x))) {
+    for (const s of sides.filter((x) => !x.removed)) {
       if (!s.label.trim()) return setError('계좌 이름(예: 신부)을 입력해 주세요.');
       if (s.toss_link && !sanitizeRemitLink(s.toss_link, 'toss')) return setError(`${s.label}: 토스 링크 형식을 확인해 주세요.`);
       if (s.kakaopay_link && !sanitizeRemitLink(s.kakaopay_link, 'kakaopay')) return setError(`${s.label}: 카카오페이 링크 형식을 확인해 주세요.`);
@@ -116,7 +123,7 @@ export function EventEditPage() {
     setBusy(true);
     const sb = requireSupabase();
     try {
-      if (isOwner) {
+      {
         const { error } = await sb
           .from('events')
           .update({
@@ -131,8 +138,7 @@ export function EventEditPage() {
         if (error) throw error;
       }
       for (const [i, s] of sides.entries()) {
-        if (!canEditSide(s)) continue;
-        const row = {
+        const row: Record<string, unknown> = {
           label: s.label.trim(),
           sort_order: i,
           bank_name: s.bank_name || null,
@@ -145,10 +151,12 @@ export function EventEditPage() {
           const { error } = await sb.from('event_sides').delete().eq('id', s.id);
           if (error) throw error;
         } else if (!s.removed && s.id) {
+          // 관리자 넘기기는 바뀐 경우에만 보낸다 (현재 관리자만 가능, DB가 검사)
+          if (s.owner_profile_id !== s.orig_owner) row.owner_profile_id = s.owner_profile_id;
           const { error } = await sb.from('event_sides').update(row).eq('id', s.id);
           if (error) throw error;
         } else if (!s.removed) {
-          const { error } = await sb.from('event_sides').insert({ ...row, event_id: ev!.id, owner_profile_id: s.owner_profile_id });
+          const { error } = await sb.from('event_sides').insert({ ...row, event_id: ev!.id });
           if (error) throw error;
         }
       }
@@ -166,9 +174,7 @@ export function EventEditPage() {
     <main className="page">
       <h1>행사 수정</h1>
       <p className="notice small">
-        {isOwner
-          ? '최초 등록자입니다. 행사 정보와 모든 계좌를 고칠 수 있어요.'
-          : `공동 관리자입니다. 행사 정보는 최초 등록자(${ownerName ?? '등록자'})만 고칠 수 있고, 내 계좌를 추가·수정할 수 있어요. 내 계좌로 들어온 기록은 내 장부에 쌓입니다.`}
+        {isOwner ? '최초 등록자' : '공동 관리자'}입니다. 행사 정보와 모든 계좌를 함께 고칠 수 있어요. 받은 내역과 장부는 각 계좌의 관리자만 볼 수 있어요.
       </p>
       {demo && (
         <div className="row small" style={{ marginBottom: 'var(--space-4)' }}>
@@ -179,7 +185,7 @@ export function EventEditPage() {
       )}
 
       <h2>행사 정보</h2>
-      {isOwner ? (
+      {(
         <section className="card">
           <p className="small muted">종류: {eventTypeLabel(ev.type, ev.custom_type)} (종류는 바꿀 수 없어요)</p>
           <Field label="행사 이름" value={ev.title} onChange={(v) => setEv({ ...ev, title: v })} />
@@ -197,20 +203,17 @@ export function EventEditPage() {
           <Field label="지도 링크 (선택)" value={ev.map_url ?? ''} onChange={(v) => setEv({ ...ev, map_url: v })} placeholder="https://" />
           <Field label={`${detailLinkFieldLabel(ev.type)} (선택)`} value={ev.detail_url ?? ''} onChange={(v) => setEv({ ...ev, detail_url: v })} placeholder="https://" />
         </section>
-      ) : (
-        <section className="card">
-          <p className="small muted" style={{ marginBottom: 'var(--space-1)' }}>{eventTypeLabel(ev.type, ev.custom_type)}</p>
-          <p style={{ fontWeight: 700, margin: 0 }}>{ev.title}</p>
-          <p className="small" style={{ margin: 0 }}>{formatEventDate(ev.starts_at)}</p>
-          <p className="small muted" style={{ margin: 0 }}>{[ev.venue_name, ev.venue_address].filter(Boolean).join(' · ')}</p>
-        </section>
       )}
 
       <h2>받는 곳 (계좌)</h2>
-      {visible.map(({ s, i }) =>
-        canEditSide(s) ? (
+      {visible.map(({ s, i }) => (
           <section className="card" key={i}>
-            {!s.id && <span className="badge" style={{ marginBottom: 'var(--space-2)' }}>새 계좌</span>}
+            <div className="row small" style={{ justifyContent: 'space-between', marginBottom: 'var(--space-2)' }}>
+              {!s.id ? <span className="badge">새 계좌</span> : <span />}
+              <span className="muted">
+                관리: <b>{s.owner_profile_id === uid ? '나' : nameOf(s.owner_profile_id)}</b>
+              </span>
+            </div>
             <Field label="이름" value={s.label} onChange={(v) => update(i, { label: v })} placeholder="예: 신부" />
             <div className="row">
               <div style={{ flex: 1 }}>
@@ -223,22 +226,28 @@ export function EventEditPage() {
             <Field label="계좌번호" value={s.account_number} onChange={(v) => update(i, { account_number: v })} inputMode="numeric" />
             <Field label="토스 송금 링크 (선택)" value={s.toss_link} onChange={(v) => update(i, { toss_link: v })} placeholder="https://" />
             <Field label="카카오페이 송금 링크 (선택)" value={s.kakaopay_link} onChange={(v) => update(i, { kakaopay_link: v })} placeholder="https://qr.kakaopay.com/…" />
-            {visible.length > 1 && (
+            {s.id && s.orig_owner === uid && members.length > 1 && (
+              <label className="field">
+                <span>이 계좌 관리자 (받은 내역·장부를 볼 사람)</span>
+                <select className="input" value={s.owner_profile_id ?? ''} onChange={(e) => update(i, { owner_profile_id: e.target.value })}>
+                  {members.map((m) => (
+                    <option key={m.profile_id} value={m.profile_id}>
+                      {m.profile_id === uid ? `나 (${m.name ?? ''})` : m.name ?? '구성원'}
+                    </option>
+                  ))}
+                </select>
+                {s.owner_profile_id !== uid && (
+                  <small style={{ color: 'var(--status-warn)' }}>저장하면 이 계좌의 받은 내역은 {nameOf(s.owner_profile_id)}님만 볼 수 있고, 나는 볼 수 없어요.</small>
+                )}
+              </label>
+            )}
+            {visible.length > 1 && isMine(s) && (
               <button type="button" className="btn btn-ghost" onClick={() => (s.id ? update(i, { removed: true }) : setSides((p) => p.filter((_, idx) => idx !== i)))}>
                 이 계좌 삭제
               </button>
             )}
           </section>
-        ) : (
-          <section className="card" key={i} style={{ background: 'var(--color-surface-muted)' }}>
-            <b>{s.label}</b>
-            <div className="small muted">
-              {[s.bank_name, s.account_number, s.account_holder].filter(Boolean).join(' · ') || '계좌 미등록'}
-            </div>
-            <div className="small muted">다른 관리자의 계좌라 고칠 수 없어요.</div>
-          </section>
-        ),
-      )}
+      ))}
       <button type="button" className="btn btn-block" onClick={addSide}>
         + 계좌 추가
       </button>

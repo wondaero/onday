@@ -73,19 +73,29 @@ select join_event(:'jt') is not null as joined;
 select count(*) as after_join_sees_events, count(*) filter (where true) from events;
 insert into event_sides (event_id, label, bank_name, account_number, owner_profile_id)
   select id, '신부', '예시은행', '111', auth.uid() from events returning id as bride_side \gset
+-- 수정은 모두 같이: 신부도 신랑 계좌 정보·행사 정보 수정 가능
+update event_sides set account_holder = '김민수(수정)' where label = '신랑';
+select count(*) = 1 as cohost_can_edit_owner_side from event_sides where account_holder = '김민수(수정)';
+-- 하지만 신랑 계좌를 자기 것으로 가져올 수는 없음
 do $$ begin
-  update public.event_sides set account_number = 'hacked' where label = '신랑';
-  if exists (select 1 from public.event_sides where account_number = 'hacked') then raise exception 'cohost edited owner side!'; end if;
-  raise notice 'cohost cannot edit owner side ok';
+  update public.event_sides set owner_profile_id = auth.uid() where label = '신랑';
+  raise exception 'should fail';
+exception when insufficient_privilege then raise notice 'cohost cannot take over owner side ok'; end $$;
+do $$ begin
+  delete from public.event_sides where label = '신랑';
+  if not exists (select 1 from public.event_sides where label = '신랑') then raise exception 'cohost deleted owner side!'; end if;
+  raise notice 'cohost cannot delete owner side ok';
 end $$;
 do $$ begin
   insert into public.event_sides (event_id, label, owner_profile_id) select id, 'x', '11111111-1111-1111-1111-111111111111' from public.events;
   raise exception 'should fail';
 exception when insufficient_privilege then raise notice 'cohost cannot create side for others ok'; end $$;
+update events set venue_name = '신부가 고친 장소';
+select count(*) = 1 as cohost_can_edit_event from events where venue_name = '신부가 고친 장소';
 do $$ begin
-  update public.events set title = 'hacked';
-  if exists (select 1 from public.events where title = 'hacked') then raise exception 'cohost edited event!'; end if;
-  raise notice 'cohost cannot edit event info ok';
+  delete from public.events;
+  if not exists (select 1 from public.events) then raise exception 'cohost deleted event!'; end if;
+  raise notice 'cohost cannot delete event ok';
 end $$;
 reset role;
 -- 하객이 신부 계좌로 기록 → 신부만(+주인) 보고 확인, 장부는 신부 장부로
@@ -101,8 +111,22 @@ insert into notifications_sent (event_id, recipient_name) select id, '신부지�
 reset role;
 update profiles set name = '이지은' where id = '33333333-3333-3333-3333-333333333333';
 set role anon; select get_invitation(:'btok') ->> 'sender_name' as bride_invite_sender; reset role;
--- 주인은 신부 계좌 내역도 본다
+-- 신랑(최초 등록자)은 신부 계좌 내역·신부가 보낸 알림을 못 본다
 set role authenticated; set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
-select count(*) as owner_sees_contribs from contributions;
+select count(*) as owner_sees_contribs_only_own_1 from contributions;
+select count(*) filter (where recipient_name = '신부지인') as owner_sees_bride_notifications_0 from notifications_sent;
+do $$ begin
+  perform public.set_contribution_status((select id from public.contributions where guest_name = '신부친구'), 'reported');
+  raise exception 'should fail';
+exception when others then raise notice 'owner cannot reconcile bride side: %', sqlerrm; end $$;
+-- 신랑이 혼자 등록한 '신부 부모' 계좌를 신부에게 넘기기
+insert into event_sides (event_id, label) select id, '신부 부모' from events returning id as bp_side \gset
+select owner_profile_id = auth.uid() as creator_is_manager from event_sides where id = :'bp_side';
+update event_sides set owner_profile_id = '33333333-3333-3333-3333-333333333333' where id = :'bp_side';
+do $$ begin
+  update public.event_sides set owner_profile_id = '22222222-2222-2222-2222-222222222222' where label = '신랑';
+  raise exception 'should fail';
+exception when others then raise notice 'cannot hand over to non-member ok: %', sqlerrm; end $$;
+select count(*) as members from get_event_members((select id from events limit 1));
 select rotate_join_token((select id from events limit 1)) <> :'jt' as rotated;
 reset role;

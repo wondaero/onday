@@ -33,8 +33,8 @@ onday/
 | `/host` | 주최자 | 행사 목록 |
 | `/host/events/new` | 주최자 | 행사 등록 (측별 계좌·송금 링크) |
 | `/host/events/:id` | 주최자 | 하객 링크 + QR (인쇄용 PNG 저장) |
-| `/host/events/:id/edit` | 주최자 | 행사 수정. 최초 등록자: 전체 / 공동 관리자: 내 계좌만 추가·수정 |
-| `/host/join/:token` | 공동 관리자 | 최초 등록자가 보낸 초대 링크 → 참여 → 내 계좌 추가 (같은 결혼식 중복 등록 방지) |
+| `/host/events/:id/edit` | 주최자 | 행사 수정. 구성원 모두 행사 정보·모든 계좌 수정. 계좌 삭제·관리자 넘기기는 그 계좌 관리자만 |
+| `/host/join/:token` | 공동 관리자 | 최초 등록자가 보낸 초대 링크 → 참여 (같은 결혼식 중복 등록 방지) |
 | `/host/events/:id/reconcile` | 주최자 | 대조: ✅ 확인 / ⚠ 미확인 / ❓ 신고 없이 입금(직접 추가) |
 | `/host/events/:id/notify` | 주최자 | 알릴 사람 고르기 → 미리보기·인원 확인 → 공유 링크 |
 | `/host/ledger` | 주최자 | 장부 (자동 저장분 + 직접 입력/수정) |
@@ -88,6 +88,7 @@ PGHOST=/tmp PGPORT=5432 PGUSER=postgres ./supabase/tests/run.sh   # 마이그레
 - 모든 테이블에 RLS가 걸려 있다.
 - 하객 신고는 브라우저 → Worker(`/api/guest/contributions`) → `submit_contribution()` RPC 순서로 들어간다. 이 RPC는 service_role 전용이다. IP는 솔트를 섞은 해시로만 저장하며, 같은 IP는 10분에 10건, 하루에 50건으로 제한한다.
 - 하객 공개 페이지는 `get_public_event(slug)`, 받는 사람 화면은 `get_invitation(token)`으로 필요한 필드만 받는다.
+- 공동 관리: 수정은 구성원 모두, 돈 데이터(받은 내역·대조·장부·보낸 알림)는 **계좌 관리자만** 본다. 최초 등록자도 남의 계좌 내역은 못 본다. 관리자 넘기기는 현재 관리자만 할 수 있고, 남의 계좌를 가져오는 것은 트리거가 막는다.
 - 대조 상태 변경은 `set_contribution_status()`로만 할 수 있다 (컬럼 권한으로 직접 수정을 막았다). 확인하면 장부에 자동 반영되고, 되돌리면 자동 생성된 장부 기록이 삭제된다.
 
 ## 환경 변수

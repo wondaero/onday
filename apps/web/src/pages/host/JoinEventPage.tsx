@@ -59,9 +59,9 @@ export function JoinEventPage() {
       <section className="card">
         <p style={{ fontWeight: 700 }}>참여하면</p>
         <ul style={{ margin: 0, paddingLeft: '1.25rem' }}>
-          <li>이 행사에 <b>내 계좌를 추가</b>할 수 있어요. 내 계좌용 QR도 따로 만들어집니다.</li>
-          <li>내 계좌로 들어온 기록만 내가 확인하고, <b>내 장부</b>에 쌓여요.</li>
-          <li>행사 정보(일시·장소)는 {info.owner_name ?? '등록하신 분'}님만 고칠 수 있어요.</li>
+          <li>행사 정보와 모든 계좌를 <b>함께 고칠 수</b> 있어요. 계좌를 추가하면 그 계좌용 QR도 따로 만들어집니다.</li>
+          <li>받은 내역과 장부는 <b>각자 관리하는 계좌 것만</b> 보여요. 상대 측 내역은 서로 볼 수 없어요.</li>
+          <li>{info.owner_name ?? '등록하신 분'}님이 내 계좌까지 먼저 등록해 두었다면, 그 계좌의 관리자를 나에게 넘겨받을 수 있어요.</li>
         </ul>
         <p className="small muted" style={{ marginTop: 'var(--space-3)' }}>같은 행사를 따로 새로 등록하지 마세요. 하객용 QR·링크가 둘로 나뉩니다.</p>
       </section>
@@ -72,7 +72,7 @@ export function JoinEventPage() {
         </button>
       ) : (
         <button className="btn btn-primary btn-block" onClick={join} disabled={busy}>
-          {busy ? '참여 중…' : '참여하고 내 계좌 추가하기'}
+          {busy ? '참여 중…' : '참여하기'}
         </button>
       )}
     </main>

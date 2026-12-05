@@ -54,7 +54,7 @@ export function EventDetailPage() {
       <h1>{ev.title}</h1>
       <p className="muted">{formatEventDate(ev.starts_at)}</p>
       {!supabase && <p className="notice small">미리보기: 예시 행사입니다. 실제 등록하면 이렇게 QR이 만들어집니다.</p>}
-      {!isOwner && <p className="notice small">공동 관리 중인 행사입니다. 행사 정보는 최초 등록자만 고칠 수 있어요.</p>}
+      {!isOwner && <p className="notice small">공동 관리 중인 행사입니다. 행사 정보와 계좌는 함께 고칠 수 있고, 받은 내역은 내가 관리하는 계좌 것만 보여요.</p>}
 
       <Link className="btn btn-block" to={`/host/events/${ev.id}/edit`} style={{ marginBottom: 'var(--space-4)' }}>
         {isOwner ? '행사 정보·계좌 수정' : '내 계좌 추가·수정'}
@@ -135,13 +135,13 @@ const btnStyle = { flex: 1, padding: '0 var(--space-3)', whiteSpace: 'nowrap' } 
 
 /**
  * 공동 관리자 초대 (최초 등록자만): 신부·혼주에게 이 링크를 보내면
- * 같은 행사에 참여해 자기 계좌를 추가한다. 행사를 두 번 등록하지 않게 하는 장치.
+ * 같은 행사에 참여해 함께 수정한다. 받은 내역은 계좌 관리자별로 따로 본다. 행사를 두 번 등록하지 않게 하는 장치.
  */
 function InviteCard({ eventId, initialToken, title }: { eventId: string; initialToken: string; title: string }) {
   const [token, setToken] = useState(initialToken);
   const [copied, setCopied] = useState(false);
   const url = appUrl(`/host/join/${token}`);
-  const text = `${title} 공동 관리에 초대합니다. 링크에서 본인 계좌를 추가해 주세요.`;
+  const text = `${title} 공동 관리에 초대합니다. 링크로 참여해 주세요.`;
 
   async function rotate() {
     if (!supabase) return;
@@ -157,7 +157,7 @@ function InviteCard({ eventId, initialToken, title }: { eventId: string; initial
     <section className="card stack">
       <h2 style={{ margin: 0 }}>함께 관리할 사람 초대</h2>
       <p className="small muted" style={{ margin: 0 }}>
-        신부·혼주에게 이 링크를 보내 주세요. 같은 행사를 따로 등록하지 않고, 받은 분이 여기에 자기 계좌를 추가합니다. 그 계좌로 들어온 기록은 그분 장부에 쌓여요.
+        신부·혼주에게 이 링크를 보내 주세요. 같은 행사를 따로 등록하지 않고 함께 수정합니다. 받은 내역은 각자 관리하는 계좌 것만 보이고, 내가 대신 등록한 계좌는 수정 화면에서 관리자를 넘겨줄 수 있어요.
       </p>
       <div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
         {'share' in navigator && (

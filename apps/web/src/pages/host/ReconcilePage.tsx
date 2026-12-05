@@ -3,6 +3,7 @@ import { useParams } from 'react-router';
 import { formatWon, parseAmount, type Contribution, type ContributionStatus, type EventSide, type OndayEvent } from '@onday/shared';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
+import { useAuth } from '../../lib/auth';
 import { useEventMode } from '../../lib/theme';
 
 /**
@@ -21,6 +22,8 @@ const CONDOLENCE_ICON: Record<ContributionStatus, string> = { confirmed: '확인
 
 export function ReconcilePage() {
   const { id = '' } = useParams();
+  const { session } = useAuth();
+  const uid = session?.user.id;
   const { data, reload } = useQuery(async () => {
     if (!supabase) return null;
     const [ev, sides, list] = await Promise.all([
@@ -50,6 +53,7 @@ export function ReconcilePage() {
   return (
     <main className="page">
       <h1>받은 {terms.money} 확인</h1>
+      <p className="small muted">내가 관리하는 계좌로 들어온 기록만 보여요. 다른 측 기록은 그 계좌 관리자만 볼 수 있어요.</p>
       <p className="muted">통장 입금 내역과 하나씩 맞춰 보고 체크해 주세요. 확인한 내역은 장부에 자동으로 저장됩니다.</p>
       <div className="card">
         <p style={{ margin: 0 }}>
@@ -98,7 +102,9 @@ export function ReconcilePage() {
         })}
       </ul>
 
-      <ManualAdd eventId={id} sides={data.sides} onAdded={reload} />
+      {data.sides.some((s) => s.owner_profile_id === uid) && (
+        <ManualAdd eventId={id} sides={data.sides.filter((s) => s.owner_profile_id === uid)} onAdded={reload} />
+      )}
     </main>
   );
 }
@@ -107,7 +113,8 @@ export function ReconcilePage() {
 function ManualAdd({ eventId, sides, onAdded }: { eventId: string; sides: EventSide[]; onAdded: () => void }) {
   const [name, setName] = useState('');
   const [amountText, setAmountText] = useState('');
-  const [sideId, setSideId] = useState<string>(sides[0]?.id ?? '');
+  const [sideId, setSideId] = useState<string>('');
+  const chosen = sideId || sides[0]?.id || '';
   const [memo, setMemo] = useState('');
 
   async function add(e: FormEvent) {
@@ -117,7 +124,7 @@ function ManualAdd({ eventId, sides, onAdded }: { eventId: string; sides: EventS
     const sb = requireSupabase();
     const { data, error } = await sb
       .from('contributions')
-      .insert({ event_id: eventId, side_id: sideId || null, guest_name: name.trim(), amount, memo: memo || null, source: 'manual', status: 'reported' })
+      .insert({ event_id: eventId, side_id: chosen || null, guest_name: name.trim(), amount, memo: memo || null, source: 'manual', status: 'reported' })
       .select('id')
       .single();
     if (error || !data) return alert('추가하지 못했습니다.');
@@ -142,7 +149,7 @@ function ManualAdd({ eventId, sides, onAdded }: { eventId: string; sides: EventS
       {sides.length > 1 && (
         <label className="field">
           <span>측</span>
-          <select className="input" value={sideId} onChange={(e) => setSideId(e.target.value)}>
+          <select className="input" value={chosen} onChange={(e) => setSideId(e.target.value)}>
             {sides.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.label}
