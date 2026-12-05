@@ -6,6 +6,7 @@ import { AuthProvider, RequireHost } from './lib/auth';
 import { setupPwa } from './lib/pwa';
 import { ROUTER_BASENAME } from './lib/url';
 import { HomePage } from './pages/HomePage';
+import { DevPage } from './pages/DevPage';
 import { LoginPage } from './pages/LoginPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { PhoneVerifyPage } from './pages/PhoneVerifyPage';
@@ -27,6 +28,8 @@ import { JoinEventPage } from './pages/host/JoinEventPage';
 
 const router = createBrowserRouter([
   { path: '/', element: <HomePage /> },
+  // 개발용 화면 바로가기 (미리보기에서만)
+  { path: '/dev', element: <DevPage /> },
   // 하객·받는 사람: 로그인 없이
   { path: '/e/:slug', element: <GuestEventPage /> },
   { path: '/i/:token', element: <InvitationPage /> },

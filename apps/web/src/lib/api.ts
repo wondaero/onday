@@ -4,14 +4,15 @@ import { DEMO_EVENTS, DEMO_INVITATIONS, isDemoSlug } from './demo';
 import { HAS_API } from './url';
 
 export async function fetchPublicEvent(slug: string): Promise<PublicEvent | null> {
-  if (!supabase) return DEMO_EVENTS[slug] ?? null;
+  // 예시 행사는 실제 서비스에서도 보인다 (메인 화면 '하객 화면 미리 보기')
+  if (!supabase || isDemoSlug(slug)) return DEMO_EVENTS[slug] ?? null;
   const { data, error } = await requireSupabase().rpc('get_public_event', { p_slug: slug });
   if (error) throw error;
   return (data as PublicEvent | null) ?? null;
 }
 
 export async function fetchInvitation(token: string): Promise<Invitation | null> {
-  if (!supabase) return DEMO_INVITATIONS[token] ?? null;
+  if (!supabase || token in DEMO_INVITATIONS) return DEMO_INVITATIONS[token] ?? null;
   const { data, error } = await requireSupabase().rpc('get_invitation', { p_token: token });
   if (error) throw error;
   return (data as Invitation | null) ?? null;
