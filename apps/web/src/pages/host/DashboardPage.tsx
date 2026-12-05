@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { useQuery } from '../../lib/useQuery';
 import { formatEventDate } from '../../components/EventInfo';
+import { GiftFollowups } from '../../components/GiftFollowups';
 
 /** 주최자 대시보드: 내 행사 목록 */
 export function DashboardPage() {
@@ -17,6 +18,10 @@ export function DashboardPage() {
 
   return (
     <main className="page">
+      <GiftFollowups />
+      <Link className="btn btn-block" to="/host/ledger?new=1" style={{ marginBottom: 'var(--space-5)' }}>
+        다른 행사에 낸 돈 기록하기
+      </Link>
       <h1>내 행사</h1>
       {loading && <p className="muted">불러오는 중…</p>}
       {events?.length === 0 && (

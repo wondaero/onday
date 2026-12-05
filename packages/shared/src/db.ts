@@ -140,6 +140,10 @@ export interface CalendarItem {
   memo: string | null;
   notification_id: string | null;
   event_slug: string | null;
+  /** 다녀온 뒤 "얼마 하셨어요?"로 남긴 장부 기록 */
+  ledger_entry_id: string | null;
+  /** "안 했어요/숨기기" */
+  followup_dismissed: boolean;
   created_at: string;
 }
 

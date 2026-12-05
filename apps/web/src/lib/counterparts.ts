@@ -14,11 +14,15 @@ export interface Counterpart {
   entries: LedgerEntry[];
 }
 
-/** 같은 사람 판정: 가입자 id > 전화번호 > 이름 순. 이름만 같은 동명이인은 MVP에서 같은 사람으로 묶일 수 있다. */
+/**
+ * 같은 사람 판정: 가입자 id > 전화번호 > 이름+관계.
+ * 이름만 있는 기록은 관계(그룹)까지 같아야 같은 사람으로 본다. 동명이인은 관계를 달리 적어 구분한다.
+ * 입력 화면에서는 장부에 있는 사람을 골라 이름·관계를 그대로 복사하므로 같은 사람이 갈라지지 않는다.
+ */
 function keyOf(e: LedgerEntry): string {
   if (e.counterpart_profile_id) return `p:${e.counterpart_profile_id}`;
   if (e.counterpart_phone) return `t:${normalizePhone(e.counterpart_phone)}`;
-  return `n:${e.counterpart_name.trim()}`;
+  return `n:${e.counterpart_name.trim()}|${e.group_label?.trim() ?? ''}`;
 }
 
 const dateOf = (e: LedgerEntry) => e.event_date ?? e.created_at;

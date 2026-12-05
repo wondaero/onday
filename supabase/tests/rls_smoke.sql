@@ -130,3 +130,16 @@ exception when others then raise notice 'cannot hand over to non-member ok: %', 
 select count(*) as members from get_event_members((select id from events limit 1));
 select rotate_join_token((select id from events limit 1)) <> :'jt' as rotated;
 reset role;
+
+-- 다녀온 일정 → 장부 (하객 22…가 저장한 일정)
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select record_calendar_gift((select id from calendar_items limit 1), 100000) is not null as gift_recorded;
+select record_calendar_gift((select id from calendar_items limit 1), 999) = (select ledger_entry_id from calendar_items limit 1) as gift_idempotent;
+select counterpart_profile_id = '11111111-1111-1111-1111-111111111111' as linked_to_host, amount, direction, event_date is not null as has_date
+  from ledger_entries where id = (select ledger_entry_id from calendar_items limit 1);
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+do $$ begin
+  perform public.record_calendar_gift((select id from public.calendar_items limit 1), 1);
+  raise exception 'should fail';
+exception when others then raise notice 'stranger cannot record: %', sqlerrm; end $$;
+reset role;

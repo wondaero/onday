@@ -1,4 +1,4 @@
-import type { Invitation, PublicEvent } from '@onday/shared';
+import { kstDateKey, type CalendarItem, type Invitation, type LedgerEntry, type PublicEvent } from '@onday/shared';
 
 /**
  * 미리보기용 예시 데이터. Supabase가 연결되지 않은 배포(GitHub Pages 등)에서
@@ -59,3 +59,28 @@ export const DEMO_INVITATIONS: Record<string, Invitation> = {
 };
 
 export const isDemoSlug = (slug: string) => slug in DEMO_EVENTS;
+
+const daysAgo = (n: number) => new Date(Date.now() - n * 86400000);
+const L = (id: string, name: string, group: string | null, direction: 'given' | 'received', amount: number, type: LedgerEntry['event_type'], years: number): LedgerEntry => ({
+  id, owner_id: 'demo-owner', counterpart_name: name, counterpart_phone: null, counterpart_profile_id: null, direction, amount, gift_note: null,
+  event_type: type, event_date: kstDateKey(daysAgo(years * 365)), memo: null, contribution_id: null, group_label: group, created_at: '',
+});
+
+/** 예시 장부: 이름 고르기·동명이인 구분을 보여 주기 위한 데이터 */
+export const DEMO_LEDGER: LedgerEntry[] = [
+  L('l1', '김민수', '회사', 'given', 100000, 'wedding', 2),
+  L('l2', '김민수', '대학 동기', 'received', 50000, 'first_birthday', 4),
+  L('l3', '박지훈', '회사', 'given', 50000, 'wedding', 1),
+  L('l4', '최수진', '친척', 'received', 100000, 'wedding', 6),
+];
+
+const C = (id: string, title: string, name: string, type: CalendarItem['event_type'], mode: CalendarItem['mode'], days: number): CalendarItem => ({
+  id, owner_id: 'demo-owner', title, event_type: type, mode, starts_at: daysAgo(days).toISOString(), all_day: false, venue_name: null,
+  counterpart_name: name, memo: null, notification_id: null, event_slug: null, ledger_entry_id: null, followup_dismissed: false, created_at: '',
+});
+
+/** 예시: 다녀온 뒤 금액을 묻는 일정 */
+export const DEMO_FOLLOWUPS: CalendarItem[] = [
+  C('f1', '박지훈님 결혼식', '박지훈', 'wedding', 'celebration', 1),
+  C('f2', '이영희님 부친상', '이영희', 'funeral', 'condolence', 3),
+];

@@ -15,6 +15,7 @@ import {
 import { useAuth } from '../../lib/auth';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
+import { GiftFollowups } from '../../components/GiftFollowups';
 
 /**
  * 달력: 한 화면에서 경조사 일정을 본다.
@@ -144,6 +145,7 @@ export function CalendarPage() {
   return (
     <main className="page">
       <h1>달력</h1>
+      <GiftFollowups />
 
       {upcoming.length > 0 && (
         <section className="card">

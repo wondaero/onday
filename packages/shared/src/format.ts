@@ -1,7 +1,16 @@
 /** 금액·날짜·입력값 처리 유틸. 브라우저와 Worker 양쪽에서 쓴다. */
 
-/** "100,000" / "10만" 같은 입력에서 숫자만 뽑는다. 숫자가 없으면 null. */
+/** "100,000" / "10만" / "5만5천" 같은 입력을 원 단위 숫자로. 읽을 수 없으면 null. */
 export function parseAmount(input: string): number | null {
+  const t = input.replace(/[\s,원]/g, '');
+  // "10만", "5만5천", "1억" 처럼 한글 단위로 적은 금액 (50~60대 사용자가 흔히 쓰는 방식)
+  if (/[억만천]/.test(t)) {
+    const m = /^(?:(\d+)억)?(?:(\d+)만)?(?:(\d+)천)?(\d+)?$/.exec(t);
+    if (!m || !m.slice(1).some(Boolean)) return null;
+    const [, eok = '0', man = '0', cheon = '0', rest = '0'] = m;
+    const n = Number(eok) * 1e8 + Number(man) * 1e4 + Number(cheon) * 1e3 + Number(rest);
+    return Number.isSafeInteger(n) ? n : null;
+  }
   const digits = input.replace(/[^0-9]/g, '');
   if (!digits) return null;
   const n = Number(digits);

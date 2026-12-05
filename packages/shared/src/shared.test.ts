@@ -7,6 +7,11 @@ import { describeHistoryForRecipient } from './history.ts';
 test('parseAmount keeps digits only', () => {
   assert.equal(parseAmount('100,000원'), 100000);
   assert.equal(parseAmount('abc'), null);
+  assert.equal(parseAmount('10만'), 100000);
+  assert.equal(parseAmount('10만 원'), 100000);
+  assert.equal(parseAmount('5만5천'), 55000);
+  assert.equal(parseAmount('1억'), 100000000);
+  assert.equal(parseAmount('만'), null);
 });
 
 test('formatWonShort', () => {
