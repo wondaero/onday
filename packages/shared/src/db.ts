@@ -30,6 +30,8 @@ export interface OndayEvent {
   map_url: string | null;
   detail_url: string | null;
   public_slug: string;
+  /** 공동 관리자 초대 링크 토큰 (/host/join/:token) */
+  join_token: string;
   created_at: string;
 }
 
@@ -139,4 +141,16 @@ export interface CalendarItem {
   notification_id: string | null;
   event_slug: string | null;
   created_at: string;
+}
+
+/** 초대 링크 미리보기: get_join_info(token) */
+export interface JoinInfo {
+  event_id: string;
+  title: string;
+  type: EventType;
+  custom_type: string | null;
+  mode: EventMode;
+  starts_at: string;
+  owner_name: string | null;
+  already_member: boolean;
 }

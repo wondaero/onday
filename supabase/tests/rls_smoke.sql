@@ -63,3 +63,46 @@ set role anon;
 select jsonb_array_length(get_public_event(:'public_slug') -> 'sides') as sides,
        length(get_public_event(:'public_slug') -> 'sides' -> 0 ->> 'code') as code_len;
 reset role;
+
+-- ── 공동 관리: 주최자(11)가 만든 행사에 신부(33)가 초대 링크로 참여해 자기 계좌를 추가
+select join_token as jt from events limit 1 \gset
+set role anon; select get_join_info(:'jt') ->> 'title' as join_title; reset role;
+set role authenticated; set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select count(*) as before_join_sees_events from events;
+select join_event(:'jt') is not null as joined;
+select count(*) as after_join_sees_events, count(*) filter (where true) from events;
+insert into event_sides (event_id, label, bank_name, account_number, owner_profile_id)
+  select id, '신부', '예시은행', '111', auth.uid() from events returning id as bride_side \gset
+do $$ begin
+  update public.event_sides set account_number = 'hacked' where label = '신랑';
+  if exists (select 1 from public.event_sides where account_number = 'hacked') then raise exception 'cohost edited owner side!'; end if;
+  raise notice 'cohost cannot edit owner side ok';
+end $$;
+do $$ begin
+  insert into public.event_sides (event_id, label, owner_profile_id) select id, 'x', '11111111-1111-1111-1111-111111111111' from public.events;
+  raise exception 'should fail';
+exception when insufficient_privilege then raise notice 'cohost cannot create side for others ok'; end $$;
+do $$ begin
+  update public.events set title = 'hacked';
+  if exists (select 1 from public.events where title = 'hacked') then raise exception 'cohost edited event!'; end if;
+  raise notice 'cohost cannot edit event info ok';
+end $$;
+reset role;
+-- 하객이 신부 계좌로 기록 → 신부만(+주인) 보고 확인, 장부는 신부 장부로
+set role service_role;
+select submit_contribution(:'public_slug', :'bride_side'::uuid, '신부친구', 70000, null, null, 'ipB') ->> 'id' as bcid \gset
+reset role;
+set role authenticated; set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select count(*) as bride_sees_contribs from contributions;
+select set_contribution_status(:'bcid'::uuid, 'confirmed');
+select counterpart_name, direction, amount from ledger_entries;
+-- 신부도 알림 보내기 가능, 보낸 사람 이름은 신부
+insert into notifications_sent (event_id, recipient_name) select id, '신부지인' from events returning token as btok \gset
+reset role;
+update profiles set name = '이지은' where id = '33333333-3333-3333-3333-333333333333';
+set role anon; select get_invitation(:'btok') ->> 'sender_name' as bride_invite_sender; reset role;
+-- 주인은 신부 계좌 내역도 본다
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select count(*) as owner_sees_contribs from contributions;
+select rotate_join_token((select id from events limit 1)) <> :'jt' as rotated;
+reset role;

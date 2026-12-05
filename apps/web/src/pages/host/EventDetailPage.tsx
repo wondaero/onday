@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import QRCode from 'qrcode';
 import { eventTypeLabel, type EventMode, type EventType } from '@onday/shared';
-import { supabase } from '../../lib/supabase';
+import { requireSupabase, supabase } from '../../lib/supabase';
+import { useAuth } from '../../lib/auth';
 import { useQuery } from '../../lib/useQuery';
 import { formatEventDate } from '../../components/EventInfo';
 import { useEventMode } from '../../lib/theme';
@@ -17,6 +18,8 @@ interface Detail {
   mode: EventMode;
   title: string;
   starts_at: string;
+  owner_id: string;
+  join_token: string;
   sides: Array<{ code: string; label: string; bank_name: string | null; account_number: string | null }>;
 }
 
@@ -31,7 +34,7 @@ export function EventDetailPage() {
     if (!supabase) {
       // 미리보기: 예시 행사
       const d = DEMO_EVENTS.demo!;
-      return { id: 'demo', ...d, sides: d.sides.map((s) => ({ code: s.code, label: s.label, bank_name: s.bank_name, account_number: s.account_number })) };
+      return { id: 'demo', ...d, owner_id: 'demo-owner', join_token: 'demo', sides: d.sides.map((s) => ({ code: s.code, label: s.label, bank_name: s.bank_name, account_number: s.account_number })) };
     }
     const { data } = await supabase.from('events').select('*, event_sides(code, label, bank_name, account_number, sort_order)').eq('id', id).maybeSingle();
     if (!data) return null;
@@ -39,9 +42,11 @@ export function EventDetailPage() {
     return { ...(data as Omit<Detail, 'slug' | 'sides'>), slug: data.public_slug as string, sides };
   }, [id]);
   useEventMode(ev?.mode);
+  const { session } = useAuth();
 
   if (!ev) return <p className="page muted">불러오는 중…</p>;
   const allUrl = appUrl(`/e/${ev.slug}`);
+  const isOwner = !supabase || ev.owner_id === session?.user.id;
 
   return (
     <main className="page">
@@ -49,6 +54,12 @@ export function EventDetailPage() {
       <h1>{ev.title}</h1>
       <p className="muted">{formatEventDate(ev.starts_at)}</p>
       {!supabase && <p className="notice small">미리보기: 예시 행사입니다. 실제 등록하면 이렇게 QR이 만들어집니다.</p>}
+      {!isOwner && <p className="notice small">공동 관리 중인 행사입니다. 행사 정보는 최초 등록자만 고칠 수 있어요.</p>}
+
+      <Link className="btn btn-block" to={`/host/events/${ev.id}/edit`} style={{ marginBottom: 'var(--space-4)' }}>
+        {isOwner ? '행사 정보·계좌 수정' : '내 계좌 추가·수정'}
+      </Link>
+      {isOwner && <InviteCard eventId={ev.id} initialToken={ev.join_token} title={ev.title} />}
 
       <h2>측별 QR (종이 청첩장용)</h2>
       <p className="small muted">각 청첩장에 해당하는 QR을 넣으세요. 찍으면 그 계좌가 바로 보입니다.</p>
@@ -121,3 +132,55 @@ function QrCard({ title, sub, url, fileName }: { title: string; sub: string; url
 }
 
 const btnStyle = { flex: 1, padding: '0 var(--space-3)', whiteSpace: 'nowrap' } as const;
+
+/**
+ * 공동 관리자 초대 (최초 등록자만): 신부·혼주에게 이 링크를 보내면
+ * 같은 행사에 참여해 자기 계좌를 추가한다. 행사를 두 번 등록하지 않게 하는 장치.
+ */
+function InviteCard({ eventId, initialToken, title }: { eventId: string; initialToken: string; title: string }) {
+  const [token, setToken] = useState(initialToken);
+  const [copied, setCopied] = useState(false);
+  const url = appUrl(`/host/join/${token}`);
+  const text = `${title} 공동 관리에 초대합니다. 링크에서 본인 계좌를 추가해 주세요.`;
+
+  async function rotate() {
+    if (!supabase) return;
+    if (!confirm('새 링크를 만들면 이전 링크로는 참여할 수 없어요. 계속할까요?')) return;
+    const { data, error } = await requireSupabase().rpc('rotate_join_token', { p_event_id: eventId });
+    if (!error && data) {
+      setToken(data as string);
+      setCopied(false);
+    }
+  }
+
+  return (
+    <section className="card stack">
+      <h2 style={{ margin: 0 }}>함께 관리할 사람 초대</h2>
+      <p className="small muted" style={{ margin: 0 }}>
+        신부·혼주에게 이 링크를 보내 주세요. 같은 행사를 따로 등록하지 않고, 받은 분이 여기에 자기 계좌를 추가합니다. 그 계좌로 들어온 기록은 그분 장부에 쌓여요.
+      </p>
+      <div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
+        {'share' in navigator && (
+          <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => void navigator.share({ title, text, url }).catch(() => {})}>
+            초대 링크 보내기
+          </button>
+        )}
+        <button
+          className="btn"
+          style={{ flex: 1 }}
+          onClick={async () => {
+            await navigator.clipboard.writeText(`${text}\n${url}`);
+            setCopied(true);
+          }}
+        >
+          {copied ? '복사했어요' : '링크 복사'}
+        </button>
+      </div>
+      {supabase && (
+        <button className="btn btn-ghost small" onClick={rotate}>
+          링크 새로 만들기 (이전 링크 무효)
+        </button>
+      )}
+    </section>
+  );
+}

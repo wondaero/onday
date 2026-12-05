@@ -20,6 +20,8 @@ import { LedgerPage } from './pages/host/LedgerPage';
 import { NotifyPage } from './pages/host/NotifyPage';
 import { InstallGuidePage } from './pages/host/InstallGuidePage';
 import { CalendarPage } from './pages/host/CalendarPage';
+import { EventEditPage } from './pages/host/EventEditPage';
+import { JoinEventPage } from './pages/host/JoinEventPage';
 
 const router = createBrowserRouter([
   { path: '/', element: <HomePage /> },
@@ -41,7 +43,9 @@ const router = createBrowserRouter([
       { index: true, element: <DashboardPage /> },
       { path: 'events/new', element: <EventFormPage /> },
       { path: 'events/:id', element: <EventDetailPage /> },
+      { path: 'events/:id/edit', element: <EventEditPage /> },
       { path: 'events/:id/reconcile', element: <ReconcilePage /> },
+      { path: 'join/:token', element: <JoinEventPage /> },
       { path: 'events/:id/notify', element: <NotifyPage /> },
       { path: 'ledger', element: <LedgerPage /> },
       { path: 'calendar', element: <CalendarPage /> },

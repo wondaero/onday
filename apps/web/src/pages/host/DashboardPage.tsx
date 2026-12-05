@@ -1,11 +1,13 @@
 import { Link } from 'react-router';
 import { eventTypeLabel, type OndayEvent } from '@onday/shared';
 import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../lib/auth';
 import { useQuery } from '../../lib/useQuery';
 import { formatEventDate } from '../../components/EventInfo';
 
 /** 주최자 대시보드: 내 행사 목록 */
 export function DashboardPage() {
+  const { session } = useAuth();
   const { data: events, loading } = useQuery(async () => {
     if (!supabase) return [] as OndayEvent[];
     const { data, error } = await supabase.from('events').select('*').order('starts_at', { ascending: false });
@@ -29,7 +31,8 @@ export function DashboardPage() {
         {events?.map((ev) => (
           <li key={ev.id}>
             <Link to={`/host/events/${ev.id}`} style={{ flex: 1, textDecoration: 'none', color: 'inherit' }}>
-              <span className="badge">{eventTypeLabel(ev.type, ev.custom_type)}</span>
+              <span className="badge">{eventTypeLabel(ev.type, ev.custom_type)}</span>{' '}
+              {session && ev.owner_id !== session.user.id && <span className="badge">공동 관리</span>}
               <div style={{ fontWeight: 700 }}>{ev.title}</div>
               <div className="small muted">{formatEventDate(ev.starts_at)}</div>
             </Link>

@@ -22,7 +22,8 @@ export function HomePage() {
         <Link className="btn btn-block" to="/i/demo-funeral">알림 받는 분 화면 (장례식)</Link>
         <Link className="btn btn-block" to="/host/calendar">달력</Link>
         <Link className="btn btn-block" to="/host/events/new">행사 등록 (주최자)</Link>
-        <Link className="btn btn-block" to="/host/events/demo">측별 QR (주최자)</Link>
+        <Link className="btn btn-block" to="/host/events/demo">측별 QR + 공동 관리 초대 (신랑)</Link>
+        <Link className="btn btn-block" to="/host/join/demo">초대 링크를 받은 화면 (신부)</Link>
         <Link className="btn btn-block" to="/e/demo?s=br">신부 QR로 들어온 하객 화면</Link>
       </section>
     </main>
