@@ -23,6 +23,7 @@ export function HomePage() {
         <Link className="btn btn-block" to="/i/demo-funeral">알림 받는 분 화면 (장례식)</Link>
         <Link className="btn btn-block" to="/host">다녀온 곳 금액 묻기 + 다른 행사 기록 버튼</Link>
         <Link className="btn btn-block" to="/host/ledger?new=1">다른 행사에 낸 돈 기록 (장부 이름 고르기)</Link>
+        <Link className="btn btn-block" to="/me/links">가입했을 때: 나를 장부에 적어 둔 분 확인</Link>
         <Link className="btn btn-block" to="/host/calendar">달력</Link>
         <Link className="btn btn-block" to="/host/events/new">행사 등록 (주최자)</Link>
         <Link className="btn btn-block" to="/host/events/demo">측별 QR + 공동 관리 초대 (신랑)</Link>

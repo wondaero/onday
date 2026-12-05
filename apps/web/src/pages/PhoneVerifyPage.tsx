@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router';
 import { toE164KR } from '@onday/shared';
 import { useAuth } from '../lib/auth';
 import { requireSupabase } from '../lib/supabase';
+import { fetchLinkRequests } from './LinkRequestsPage';
 
 /**
  * 전화번호 + 문자 인증 (비밀번호 없음).
@@ -42,7 +43,9 @@ export function PhoneVerifyPage() {
     setBusy(false);
     if (error) return setError('인증번호가 맞지 않습니다.');
     await refreshProfile();
-    navigate('/host', { replace: true });
+    // 내 번호로 장부에 적어 둔 분이 있으면 바로 이어질지 묻는다
+    const reqs = await fetchLinkRequests().catch(() => []);
+    navigate(reqs.some((r) => r.status === 'pending') ? '/me/links' : '/host', { replace: true });
   }
 
   return (

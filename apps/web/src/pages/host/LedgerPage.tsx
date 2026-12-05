@@ -82,7 +82,7 @@ export function LedgerPage() {
       </div>
       {unlinked.length > 0 && (
         <div className="notice small" style={{ marginBottom: 'var(--space-3)' }}>
-          전화번호가 없는 분 <b>{unlinked.length}명</b>. 번호를 채워 두면 그분이 나중에 온데이에 가입했을 때 자동으로 이어져요.{' '}
+          전화번호가 없는 분 <b>{unlinked.length}명</b>. 번호를 채워 두면 그분이 온데이에 가입했을 때 이어질 수 있어요.{' '}
           <button type="button" className="btn btn-ghost small" style={{ minHeight: 0, padding: 0 }} onClick={() => setNoPhoneOnly((v) => !v)}>
             {noPhoneOnly ? '전체 보기' : '번호 없는 분만 보기'}
           </button>
@@ -104,7 +104,7 @@ export function LedgerPage() {
             )}
             <div style={{ flex: 1 }}>
               <b>{e.counterpart_name}</b> {e.group_label && <span className="badge">{e.group_label}</span>}{' '}
-              {e.counterpart_profile_id && <span className="badge" title="온데이에 가입한 분과 이어졌어요">가입</span>}
+              {e.counterpart_profile_id && <span className="badge" title="그분이 허락해 계정과 이어졌어요">가입</span>}
               <div className="small">{describeHistoryForOwner(e)}</div>
               {e.memo && <div className="small muted">{e.memo}</div>}
             </div>
@@ -339,7 +339,7 @@ function PhoneField({
         <input className="input" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="010-1234-5678" />
       </label>
       <small className="muted">
-        번호를 적어 두면 그분이 나중에 온데이에 가입했을 때 자동으로 이어져요. 번호가 틀리면 <b>다른 사람과 이어질 수 있으니</b> 꼭 확인해 주세요.
+        번호를 적어 두면 그분이 온데이에 가입했을 때 <b>내 이름으로 '이어질까요?' 요청</b>이 가고, 그분이 허락하면 이어져요. 번호가 틀리면 <b>모르는 사람에게 내 이름이 보일 수 있으니</b> 꼭 확인해 주세요.
       </small>
       {conflictName && (
         <small style={{ color: 'var(--status-warn)', display: 'block' }}>이 번호는 장부에 '{conflictName}'(으)로도 적혀 있어요. 같은 분인지 확인해 주세요.</small>

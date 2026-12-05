@@ -215,7 +215,7 @@ function ImportPanel({ entries, onDone }: { entries: LedgerEntry[]; onDone: () =
                 <label className="notice small row" style={{ margin: 0, gap: 'var(--space-2)', flexWrap: 'nowrap', alignItems: 'flex-start' }}>
                   <input type="checkbox" checked={phonesChecked} onChange={(e) => setPhonesChecked(e.target.checked)} style={{ width: 24, height: 24, flex: 'none' }} />
                   <span>
-                    전화번호가 있는 기록 <b>{withPhone}건</b>. 그분이 온데이에 가입하면 자동으로 이어지는데, 번호가 틀리면 <b>다른 사람과 이어질 수 있어요.</b> 엑셀의 번호를 확인했어요.
+                    전화번호가 있는 기록 <b>{withPhone}건</b>. 그분이 온데이에 가입하면 내 이름으로 '이어질까요?' 요청이 가요. 번호가 틀리면 <b>모르는 사람에게 내 이름이 보일 수 있어요.</b> 엑셀의 번호를 확인했어요.
                   </span>
                 </label>
               )}

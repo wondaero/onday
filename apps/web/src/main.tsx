@@ -9,6 +9,7 @@ import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { PhoneVerifyPage } from './pages/PhoneVerifyPage';
 import { ClaimPage } from './pages/ClaimPage';
+import { LinkRequestsPage } from './pages/LinkRequestsPage';
 import { GuestEventPage } from './pages/guest/GuestEventPage';
 import { InvitationPage } from './pages/invite/InvitationPage';
 import { HostLayout } from './components/HostLayout';
@@ -31,6 +32,7 @@ const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/phone', element: <PhoneVerifyPage /> },
   { path: '/me/claim', element: <ClaimPage /> },
+  { path: '/me/links', element: <LinkRequestsPage /> },
   // 주최자
   {
     path: '/host',

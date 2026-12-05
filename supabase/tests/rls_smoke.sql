@@ -181,22 +181,43 @@ set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select count(*) as other_ledger_photos_0 from get_my_ledger_photos();
 reset role;
 
--- 전화번호 자동 연결: 33…(신부)은 아직 번호 미인증. 하객 22…가 '신부 010-5555-6666'으로 적어 둠
+-- 전화번호 연결 (본인 허락 방식): 22…(하객)가 '신부 010-5555-6666'으로 적어 둠, 33…(신부)은 아직 번호 미인증
 set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount)
   values (auth.uid(), '신부', '01055556666', 'given', 50000) returning id as pl_id \gset
-select counterpart_profile_id is null as not_linked_before_signup from ledger_entries where id = :'pl_id';
+do $$ begin
+  perform 1 from public.ledger_link_consents;
+  raise exception 'should fail';
+exception when others then raise notice 'owner cannot read consents: %', sqlerrm; end $$;
 reset role;
 update auth.users set phone = '821055556666', phone_confirmed_at = now() where id = '33333333-3333-3333-3333-333333333333';
-select counterpart_profile_id = '33333333-3333-3333-3333-333333333333' as linked_after_verify from ledger_entries where id = :'pl_id';
+select counterpart_profile_id is null as not_auto_linked_after_verify from ledger_entries where id = :'pl_id';
+set role authenticated; set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select owner_name, entry_count, status from get_my_link_requests();
+select decide_link_request('22222222-2222-2222-2222-222222222222', true);
+reset role;
+select counterpart_profile_id = '33333333-3333-3333-3333-333333333333' as linked_after_accept from ledger_entries where id = :'pl_id';
 set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
-update ledger_entries set counterpart_phone = '01099998888' where id = :'pl_id';
-select counterpart_profile_id is null as unlinked_after_fix from ledger_entries where id = :'pl_id';
 insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount)
-  values (auth.uid(), '주최자', '01012345678', 'received', 10000) returning counterpart_profile_id = '11111111-1111-1111-1111-111111111111' as linked_on_insert \gset
-select :'linked_on_insert' as linked_on_insert;
+  values (auth.uid(), '신부', '01055556666', 'received', 1000) returning (counterpart_profile_id is not null)::text as later_linked \gset
+select :'later_linked' as later_entry_linked_after_accept;
+update ledger_entries set counterpart_phone = '01099998888' where id = :'pl_id';
+select counterpart_profile_id is null as unlinked_after_number_fix from ledger_entries where id = :'pl_id';
+-- 이미 가입한 번호(11…)로 새로 적어도 바로 연결되지 않는다 → 11…에게 요청
+insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount)
+  values (auth.uid(), '주최자', '01012345678', 'given', 30000) returning (counterpart_profile_id is null)::text as pend \gset
+select :'pend' as existing_member_not_linked_until_accept;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select owner_name, status from get_my_link_requests();
+select decide_link_request('22222222-2222-2222-2222-222222222222', false);
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select count(*) as linked_to_decliner_0 from ledger_entries where counterpart_profile_id = '11111111-1111-1111-1111-111111111111' and counterpart_phone = '01012345678';
 do $$ begin
   insert into public.ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount) values (auth.uid(), 'x', '010-1234', 'given', 1);
   raise exception 'should fail';
 exception when others then raise notice 'bad phone rejected: %', sqlerrm; end $$;
+do $$ begin
+  perform public.decide_link_request('11111111-1111-1111-1111-111111111111', true);
+  raise exception 'should fail';
+exception when others then raise notice 'cannot decide others request: %', sqlerrm; end $$;
 reset role;

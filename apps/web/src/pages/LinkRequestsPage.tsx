@@ -1,0 +1,102 @@
+import { useState } from 'react';
+import { Link, Navigate } from 'react-router';
+import { useAuth } from '../lib/auth';
+import { requireSupabase, supabase } from '../lib/supabase';
+import { useQuery } from '../lib/useQuery';
+
+interface LinkRequest {
+  owner_id: string;
+  owner_name: string | null;
+  entry_count: number;
+  status: 'pending' | 'accepted' | 'declined';
+}
+
+const DEMO: LinkRequest[] = [
+  { owner_id: 'd1', owner_name: '김민수', entry_count: 2, status: 'pending' },
+  { owner_id: 'd2', owner_name: '이영희', entry_count: 1, status: 'pending' },
+];
+
+export async function fetchLinkRequests(): Promise<LinkRequest[]> {
+  if (!supabase) return DEMO;
+  const { data } = await supabase.rpc('get_my_link_requests');
+  return (data ?? []) as LinkRequest[];
+}
+
+/**
+ * 연결 요청 /me/links
+ * 내 전화번호로 장부에 나를 적어 둔 분들. 사람마다 "이어지기 / 모르는 분"을 고른다.
+ * 이어지기 전에는 그분 장부에 내 가입 여부가 드러나지 않는다. 금액·행사 같은 내용은 여기서도 보여 주지 않는다.
+ */
+export function LinkRequestsPage() {
+  const { session } = useAuth();
+  const { data, reload } = useQuery(fetchLinkRequests, []);
+  const [local, setLocal] = useState<Record<string, LinkRequest['status']>>({});
+  if (supabase && !session) return <Navigate to="/login" replace />;
+
+  async function decide(r: LinkRequest, accept: boolean) {
+    if (supabase) {
+      const { error } = await requireSupabase().rpc('decide_link_request', { p_owner: r.owner_id, p_accept: accept });
+      if (error) return alert('처리하지 못했습니다. 다시 시도해 주세요.');
+      void reload();
+    }
+    setLocal((m) => ({ ...m, [r.owner_id]: accept ? 'accepted' : 'declined' }));
+  }
+
+  const list = (data ?? []).map((r) => ({ ...r, status: local[r.owner_id] ?? r.status }));
+  const pending = list.filter((r) => r.status === 'pending');
+  const decided = list.filter((r) => r.status !== 'pending');
+
+  return (
+    <main className="page">
+      <h1>나를 장부에 적어 둔 분</h1>
+      <p className="muted">
+        아래 분들이 회원님 전화번호로 경조사 기록을 남겨 두었어요. 아는 분이면 <b>이어지기</b>를 눌러 주세요.
+      </p>
+      <div className="notice small">
+        <b>이어지면</b> 그분 장부에 회원님이 온데이 회원으로 표시되고, 그분이 보내는 청첩장·부고에서 주고받은 이력이 회원님 계정으로 이어져요.
+        <br />
+        <b>모르는 분이면</b> 아무것도 알려지지 않아요. 그분은 회원님이 가입했는지도 알 수 없어요. 나중에 바꿀 수 있어요.
+      </div>
+      {!supabase && <p className="small muted">미리보기: 예시 요청입니다.</p>}
+
+      {pending.length === 0 && <p className="muted">새 요청이 없어요.</p>}
+      <ul className="list">
+        {pending.map((r) => (
+          <li key={r.owner_id} style={{ flexWrap: 'wrap' }}>
+            <div style={{ flex: '1 1 100%' }}>
+              <b>{r.owner_name ?? '이름 없는 회원'}</b>님 <span className="small muted">· 기록 {r.entry_count}건</span>
+            </div>
+            <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => void decide(r, true)}>
+              이어지기
+            </button>
+            <button className="btn" style={{ flex: 1 }} onClick={() => void decide(r, false)}>
+              모르는 분
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {decided.length > 0 && (
+        <details style={{ marginTop: 'var(--space-5)' }}>
+          <summary>정한 분 {decided.length}명 (바꾸기)</summary>
+          <ul className="list">
+            {decided.map((r) => (
+              <li key={r.owner_id}>
+                <div style={{ flex: 1 }}>
+                  <b>{r.owner_name ?? '이름 없는 회원'}</b>님{' '}
+                  <span className="badge">{r.status === 'accepted' ? '이어짐' : '모르는 분'}</span>
+                </div>
+                <button className="btn btn-ghost small" onClick={() => void decide(r, r.status !== 'accepted')}>
+                  {r.status === 'accepted' ? '연결 끊기' : '이어지기'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <Link className="btn btn-block" to="/host" style={{ marginTop: 'var(--space-5)' }}>
+        {pending.length ? '나중에 정하기' : '확인'}
+      </Link>
+    </main>
+  );
+}
