@@ -54,8 +54,9 @@ export function LedgerPage() {
   async function remove(e: LedgerEntry) {
     if (!supabase) return alert('예시 화면이라 지워지지 않아요.');
     if (!confirm(`${e.counterpart_name} 기록을 삭제할까요?`)) return;
-    await requireSupabase().from('ledger_entries').delete().eq('id', e.id);
-    void reload();
+    const { error } = await requireSupabase().from('ledger_entries').delete().eq('id', e.id);
+    if (error) return alert('삭제하지 못했습니다. 다시 시도해 주세요.');
+    close();
   }
 
   function close() {
@@ -71,14 +72,17 @@ export function LedgerPage() {
         다른 행사에 낸 돈 기록하기
       </button>
       <LedgerSheetTools entries={entries ?? []} onImported={() => void reload()} />
-      {editing && <EntryForm key={editing === 'new' ? 'new' : editing.id} entry={editing === 'new' ? null : editing} counterparts={counterparts} onDone={close} />}
-      <div className="card">
-        <p style={{ margin: 0 }}>
-          준 금액 <b>{formatWon(sum('given'))}</b> · 받은 금액 <b>{formatWon(sum('received'))}</b>
-        </p>
-        <p className="small muted" style={{ margin: 0 }}>
-          금액란이 숫자인 기록만 합계에 들어갑니다.
-        </p>
+      {editing && <EntryForm key={editing === 'new' ? 'new' : editing.id} entry={editing === 'new' ? null : editing} counterparts={counterparts} onDone={close} onDelete={editing === 'new' ? undefined : () => void remove(editing)} />}
+      <div className="card stat-pair">
+        <div>
+          <span className="small muted">준 금액</span>
+          <strong>{formatWon(sum('given'))}</strong>
+        </div>
+        <div>
+          <span className="small muted">받은 금액</span>
+          <strong>{formatWon(sum('received'))}</strong>
+        </div>
+        <p className="small muted">금액이 숫자로 적힌 기록만 더했어요.</p>
       </div>
       {unlinked.length > 0 && (
         <div className="notice small" style={{ marginBottom: 'var(--space-3)' }}>
@@ -102,18 +106,16 @@ export function LedgerPage() {
                 <img src={photoUrl(photos[e.id])!} alt="" style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 8, display: 'block' }} />
               </button>
             )}
-            <div style={{ flex: 1 }}>
-              <b>{e.counterpart_name}</b> {e.group_label && <span className="badge">{e.group_label}</span>}{' '}
-              {e.counterpart_profile_id && <span className="badge" title="그분이 허락해 계정과 이어졌어요">가입</span>}
-              <div className="small">{describeHistoryForOwner(e)}</div>
-              {e.memo && <div className="small muted">{e.memo}</div>}
-            </div>
-            <button className="btn btn-ghost small" onClick={() => setEditing(e)}>
-              수정
+            <button type="button" className="row-main" onClick={() => setEditing(e)} aria-label={`${e.counterpart_name} 기록 고치기`}>
+              <span className="row-title">
+                <b>{e.counterpart_name}</b>
+                {e.group_label && <span className="badge">{e.group_label}</span>}
+                {e.counterpart_profile_id && <span className="badge badge-brand" title="그분이 허락해 계정과 이어졌어요">가입</span>}
+              </span>
+              <span className="small">{describeHistoryForOwner(e)}</span>
+              {e.memo && <span className="small muted">{e.memo}</span>}
             </button>
-            <button className="btn btn-ghost small" onClick={() => remove(e)}>
-              삭제
-            </button>
+            <span className="row-chevron" aria-hidden="true">›</span>
           </li>
         ))}
       </ul>
@@ -142,7 +144,7 @@ const QUICK_TYPES: EventType[] = ['wedding', 'funeral', 'first_birthday'];
  * 기록 입력. 처음엔 꼭 필요한 것만(누구에게 · 얼마 · 무슨 행사), 나머지는 "더 적기"에 접어 둔다.
  * 날짜는 오늘, 방향은 "내가 줌", 행사는 결혼으로 미리 채운다.
  */
-function EntryForm({ entry, counterparts, onDone }: { entry: LedgerEntry | null; counterparts: Counterpart[]; onDone: () => void }) {
+function EntryForm({ entry, counterparts, onDone, onDelete }: { entry: LedgerEntry | null; counterparts: Counterpart[]; onDone: () => void; onDelete?: () => void }) {
   const { session, profile } = useAuth();
   const [direction, setDirection] = useState<LedgerDirection>(entry?.direction ?? 'given');
   const [name, setName] = useState(entry?.counterpart_name ?? '');
@@ -320,6 +322,11 @@ function EntryForm({ entry, counterparts, onDone }: { entry: LedgerEntry | null;
           닫기
         </button>
       </div>
+      {onDelete && (
+        <button type="button" className="btn btn-ghost btn-danger btn-block" onClick={onDelete}>
+          이 기록 삭제
+        </button>
+      )}
     </form>
   );
 }

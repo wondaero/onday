@@ -38,7 +38,7 @@ export function LedgerSheetTools({ entries, onImported }: { entries: LedgerEntry
     <section style={{ marginBottom: 'var(--space-4)' }}>
       <div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
         <button type="button" className="btn" style={{ flex: 1 }} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-          엑셀로 올리기
+          엑셀 올리기
         </button>
         <button
           type="button"
@@ -47,7 +47,7 @@ export function LedgerSheetTools({ entries, onImported }: { entries: LedgerEntry
           disabled={!entries.length}
           onClick={() => void writeSheet(ledgerToSheetRows(entries), `온데이_장부_${kstDateKey(new Date())}.xlsx`)}
         >
-          엑셀로 내려받기
+          엑셀 내려받기
         </button>
       </div>
       {open && <ImportPanel entries={entries} onDone={() => { setOpen(false); onImported(); }} />}

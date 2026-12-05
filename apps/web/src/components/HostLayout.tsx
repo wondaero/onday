@@ -5,7 +5,7 @@ import { HAS_API } from '../lib/url';
 
 export function HostLayout() {
   return (
-    <>
+    <div className="has-tabbar">
       <div className="topbar">
         <Link to="/host" className="brand">
           {BRAND.name}
@@ -15,10 +15,8 @@ export function HostLayout() {
         </Link>
       </div>
       {!supabase && (
-        <p className="notice small" style={{ margin: 0, borderRadius: 0 }}>
-          {HAS_API
-            ? 'Supabase가 연결되지 않았습니다. apps/web/.env.local 을 설정하세요 (README 참고). 지금은 화면 뼈대만 보입니다.'
-            : '미리보기 화면입니다. 예시 데이터이며 저장되지 않습니다.'}
+        <p className="demo-banner" role="status">
+          {HAS_API ? 'Supabase 미연결: apps/web/.env.local 설정 필요 (README)' : '미리보기 · 예시 데이터라 저장되지 않아요'}
         </p>
       )}
       <Outlet />
@@ -30,6 +28,6 @@ export function HostLayout() {
         <NavLink to="/host/ledger">장부</NavLink>
         <NavLink to="/host/events/new">새 행사</NavLink>
       </nav>
-    </>
+    </div>
   );
 }

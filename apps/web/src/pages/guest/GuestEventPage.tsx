@@ -141,16 +141,8 @@ function AccountBox({ side, slug }: { side: Side; slug: string }) {
 /** 이 버튼은 송금이 아니라는 안내. 눈에 띄게, 조의 모드에서는 이모지 없이 */
 function NotTransferNotice({ text, condolence }: { text: string; condolence: boolean }) {
   return (
-    <div
-      role="note"
-      style={{
-        border: '2px solid var(--color-accent)',
-        borderRadius: 'var(--radius)',
-        padding: 'var(--space-3) var(--space-4)',
-        background: 'var(--color-surface)',
-      }}
-    >
-      <b>{condolence ? '안내' : '⚠ 꼭 읽어 주세요'}</b>
+    <div role="note" className="notice" style={{ margin: 0 }}>
+      <b>{condolence ? '안내' : '꼭 읽어 주세요'}</b>
       <p style={{ margin: 'var(--space-1) 0 0' }}>{text}</p>
     </div>
   );
@@ -277,17 +269,16 @@ function LoginBar({ slug }: { slug: string }) {
       </p>
     );
   return (
-    <div className="row small" style={{ justifyContent: 'space-between', marginBottom: 'var(--space-4)' }}>
-      <span className="muted">로그인하고 남기면 내 장부에도 저장돼요. 로그인하지 않아도 기록은 전달됩니다.</span>
+    <div className="stack" style={{ marginBottom: 'var(--space-4)' }}>
+      <p className="small muted" style={{ margin: 0 }}>로그인하고 남기면 내 장부에도 저장돼요. 로그인하지 않아도 기록은 전달됩니다.</p>
       <button
         type="button"
-        className="btn btn-kakao"
-        style={{ minHeight: 44, padding: '0 var(--space-4)' }}
+        className="btn btn-kakao btn-block"
         onClick={() => (supabase ? void signInWithKakao(`/e/${slug}`) : setDemoNote(true))}
       >
         카카오 로그인
       </button>
-      {demoNote && <span className="muted">예시 화면에서는 로그인할 수 없습니다.</span>}
+      {demoNote && <p className="small muted" style={{ margin: 0 }}>예시 화면에서는 로그인할 수 없습니다.</p>}
     </div>
   );
 }

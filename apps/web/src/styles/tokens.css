@@ -50,6 +50,8 @@
   --radius-lg: 18px;
   --touch-min: 52px;
   --content-max: 560px;
+  --tabbar-h: 64px;
+  --shadow-card: 0 1px 2px rgba(20, 40, 32, 0.04), 0 4px 16px rgba(20, 40, 32, 0.05);
 }
 
 /* ── 축하 모드 (기본) */
@@ -60,7 +62,9 @@
   --color-surface-muted: var(--brand-sage-100);
   --color-text: var(--gray-900);
   --color-text-muted: var(--gray-600);
-  --color-border: #cfdcd4;
+  --color-border: #d6e2db;
+  --color-border-strong: #a9bfb3;
+  --color-primary-soft: var(--brand-sage-100);
   --color-primary: var(--brand-forest-700);
   --color-primary-hover: var(--brand-forest-900);
   --color-on-primary: var(--white);
@@ -77,6 +81,8 @@
   --color-text: var(--gray-900);
   --color-text-muted: var(--gray-600);
   --color-border: var(--gray-200);
+  --color-border-strong: var(--gray-400);
+  --color-primary-soft: var(--gray-100);
   --color-primary: var(--gray-700);
   --color-primary-hover: var(--gray-900);
   --color-on-primary: var(--white);
