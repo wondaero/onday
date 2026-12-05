@@ -19,6 +19,7 @@ import { groupCounterparts, type Counterpart } from '../../lib/counterparts';
 import { DEMO_LEDGER, DEMO_LEDGER_PHOTOS } from '../../lib/demo';
 import { photoUrl } from '../../lib/photo';
 import { NamePicker, sameNameCount } from '../../components/NamePicker';
+import { LedgerSheetTools } from '../../components/LedgerSheetTools';
 
 /** 장부: 확인된 신고는 자동 저장, 그 외(온데이를 안 쓴 행사 포함)는 직접 기록 */
 export function LedgerPage() {
@@ -62,6 +63,7 @@ export function LedgerPage() {
       <button className="btn btn-primary btn-block" onClick={() => setEditing('new')} style={{ marginBottom: 'var(--space-4)' }}>
         다른 행사에 낸 돈 기록하기
       </button>
+      <LedgerSheetTools entries={entries ?? []} onImported={() => void reload()} />
       {editing && <EntryForm key={editing === 'new' ? 'new' : editing.id} entry={editing === 'new' ? null : editing} counterparts={counterparts} onDone={close} />}
       <div className="card">
         <p style={{ margin: 0 }}>

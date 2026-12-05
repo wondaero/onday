@@ -1,0 +1,212 @@
+import { useState } from 'react';
+import {
+  LEDGER_SHEET_COLUMNS,
+  LEDGER_SHEET_EXAMPLES,
+  describeHistoryForOwner,
+  kstDateKey,
+  ledgerDupKey,
+  ledgerToSheetRows,
+  parseLedgerSheet,
+  type LedgerDirection,
+  type LedgerDraft,
+  type LedgerEntry,
+  type ParsedSheet,
+  type SheetCell,
+} from '@onday/shared';
+import { requireSupabase, supabase } from '../lib/supabase';
+import { useAuth } from '../lib/auth';
+
+const WIDTHS = [8, 14, 12, 10, 12, 12, 15, 14, 20];
+
+/** 엑셀 쓰기 (라이브러리는 누를 때만 불러온다) */
+async function writeSheet(rows: Array<Array<string | number | null>>, fileName: string) {
+  const { default: writeXlsxFile } = await import('write-excel-file/browser');
+  const header = LEDGER_SHEET_COLUMNS.map((c) => ({ value: c, fontWeight: 'bold' as const, backgroundColor: '#E8F0EC' }));
+  const body = rows.map((r) => r.map((v) => (v === null || v === '' ? null : { value: v, type: typeof v === 'number' ? Number : String })));
+  await writeXlsxFile([header, ...body], { sheet: '장부', columns: WIDTHS.map((width) => ({ width })) }).toFile(fileName);
+}
+
+/**
+ * 장부 엑셀 내려받기 · 양식 받기 · 올리기.
+ * 올리기는 미리보기 → 확인 후 저장. 같은 파일을 두 번 올려도 이미 있는 기록(구분·이름·금액·날짜가 같음)은 건너뛴다.
+ */
+export function LedgerSheetTools({ entries, onImported }: { entries: LedgerEntry[]; onImported: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section style={{ marginBottom: 'var(--space-4)' }}>
+      <div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
+        <button type="button" className="btn" style={{ flex: 1 }} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+          엑셀로 올리기
+        </button>
+        <button
+          type="button"
+          className="btn"
+          style={{ flex: 1 }}
+          disabled={!entries.length}
+          onClick={() => void writeSheet(ledgerToSheetRows(entries), `온데이_장부_${kstDateKey(new Date())}.xlsx`)}
+        >
+          엑셀로 내려받기
+        </button>
+      </div>
+      {open && <ImportPanel entries={entries} onDone={() => { setOpen(false); onImported(); }} />}
+    </section>
+  );
+}
+
+function ImportPanel({ entries, onDone }: { entries: LedgerEntry[]; onDone: () => void }) {
+  const { session } = useAuth();
+  const [raw, setRaw] = useState<SheetCell[][] | null>(null);
+  const [fileName, setFileName] = useState('');
+  const [defaultDir, setDefaultDir] = useState<LedgerDirection | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function readFile(f: File) {
+    setError(null);
+    setRaw(null);
+    setDefaultDir(null);
+    if (!/\.xlsx$/i.test(f.name)) return setError('엑셀(.xlsx) 파일만 올릴 수 있어요. 엑셀에서 [다른 이름으로 저장 → Excel 통합 문서]로 저장해 주세요.');
+    try {
+      const { readSheet } = await import('read-excel-file/browser');
+      setRaw((await readSheet(f)) as SheetCell[][]);
+      setFileName(f.name);
+    } catch {
+      setError('파일을 읽지 못했어요. 엑셀에서 연 뒤 다시 저장해서 올려 주세요.');
+    }
+  }
+
+  const parsed: ParsedSheet | { error: string } | null = raw ? parseLedgerSheet(raw, defaultDir) : null;
+  const existing = new Set(entries.map(ledgerDupKey));
+  const ok = parsed && !('error' in parsed) ? parsed.rows.filter((r) => r.draft) : [];
+  const fresh: LedgerDraft[] = [];
+  const seen = new Set<string>();
+  let dupCount = 0;
+  for (const r of ok) {
+    const k = ledgerDupKey(r.draft!);
+    if (existing.has(k) || seen.has(k)) dupCount++;
+    else {
+      seen.add(k);
+      fresh.push(r.draft!);
+    }
+  }
+  const bad = parsed && !('error' in parsed) ? parsed.rows.filter((r) => !r.draft) : [];
+  const warned = parsed && !('error' in parsed) ? parsed.rows.filter((r) => r.draft && r.warnings.length) : [];
+  const needDirection = parsed && !('error' in parsed) && !parsed.hasDirectionColumn && !defaultDir;
+
+  async function save() {
+    if (!fresh.length) return;
+    if (!supabase) {
+      alert(`예시 화면이라 저장되지 않아요.\n실제로는 ${fresh.length}건이 장부에 추가됩니다.`);
+      return onDone();
+    }
+    setBusy(true);
+    const sb = requireSupabase();
+    for (let i = 0; i < fresh.length; i += 200) {
+      const { error } = await sb.from('ledger_entries').insert(fresh.slice(i, i + 200).map((d) => ({ ...d, owner_id: session!.user.id })));
+      if (error) {
+        setBusy(false);
+        return setError(`${i}건까지 저장하고 멈췄어요. 다시 올리면 저장된 기록은 건너뜁니다.`);
+      }
+    }
+    setBusy(false);
+    alert(`${fresh.length}건을 장부에 추가했어요.`);
+    onDone();
+  }
+
+  return (
+    <div className="card stack" style={{ marginTop: 'var(--space-3)' }}>
+      <p className="small" style={{ margin: 0 }}>
+        종이 장부나 엑셀로 정리해 둔 기록을 한 번에 올려요. 제목 줄에 <b>이름·금액</b>이 있으면 되고, 구분(냄/받음)·행사·날짜·관계·전화번호·선물·메모는 있으면 같이 읽어요.
+      </p>
+      <button
+        type="button"
+        className="btn btn-ghost"
+        onClick={() => void writeSheet(LEDGER_SHEET_EXAMPLES, '온데이_장부_양식.xlsx')}
+      >
+        빈 양식 받기 (예시 줄 포함, 올릴 때 예시는 빠져요)
+      </button>
+      <label className="btn btn-primary btn-block" style={{ cursor: 'pointer' }}>
+        {fileName ? `다른 파일 고르기 (지금: ${fileName})` : '엑셀 파일 고르기'}
+        <input
+          type="file"
+          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (f) void readFile(f);
+          }}
+        />
+      </label>
+      {error && <p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>{error}</p>}
+      {parsed && 'error' in parsed && <p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>{parsed.error}</p>}
+
+      {parsed && !('error' in parsed) && (
+        <>
+          <p className="small muted" style={{ margin: 0 }}>
+            읽은 열: {parsed.columns.filter((c) => c.field).map((c) => c.header).join(', ')}
+            {parsed.columns.some((c) => c.header && !c.field) && ` · 무시한 열: ${parsed.columns.filter((c) => c.header && !c.field).map((c) => c.header).join(', ')}`}
+          </p>
+          {!parsed.hasDirectionColumn && (
+            <div className="field" style={{ margin: 0 }}>
+              <span>'구분' 열이 없어요. 이 파일의 기록은 모두</span>
+              <div className="chips">
+                <button type="button" className="chip" aria-pressed={defaultDir === 'received'} onClick={() => setDefaultDir('received')}>
+                  내가 받은 기록 (방명록 등)
+                </button>
+                <button type="button" className="chip" aria-pressed={defaultDir === 'given'} onClick={() => setDefaultDir('given')}>
+                  내가 낸 기록
+                </button>
+              </div>
+            </div>
+          )}
+          {!needDirection && (
+            <>
+              <div className="notice small" style={{ margin: 0 }}>
+                추가할 기록 <b>{fresh.length}건</b>
+                {dupCount > 0 && <> · 이미 있는 기록 {dupCount}건은 건너뜀</>}
+                {bad.length > 0 && <> · 고쳐야 할 줄 <b>{bad.length}건</b> (빼고 올림)</>}
+              </div>
+              {bad.length > 0 && (
+                <details>
+                  <summary className="small">고쳐야 할 줄 보기</summary>
+                  <ul className="small" style={{ paddingLeft: '1.25rem' }}>
+                    {bad.slice(0, 50).map((r) => (
+                      <li key={r.rowNumber}>{r.rowNumber}번째 줄: {r.errors.join(', ')}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              {warned.length > 0 && (
+                <details>
+                  <summary className="small">참고할 줄 {warned.length}건</summary>
+                  <ul className="small" style={{ paddingLeft: '1.25rem' }}>
+                    {warned.slice(0, 50).map((r) => (
+                      <li key={r.rowNumber}>{r.rowNumber}번째 줄: {r.warnings.join(', ')}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              {fresh.length > 0 && (
+                <ul className="list">
+                  {fresh.slice(0, 5).map((d, i) => (
+                    <li key={i}>
+                      <div style={{ flex: 1 }}>
+                        <b>{d.counterpart_name}</b> {d.group_label && <span className="badge">{d.group_label}</span>}
+                        <div className="small">{describeHistoryForOwner(d)}</div>
+                      </div>
+                    </li>
+                  ))}
+                  {fresh.length > 5 && <li className="small muted">… 외 {fresh.length - 5}건</li>}
+                </ul>
+              )}
+              <button type="button" className="btn btn-primary btn-block" disabled={!fresh.length || busy} onClick={save}>
+                {busy ? '저장 중…' : `${fresh.length}건 장부에 추가`}
+              </button>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
