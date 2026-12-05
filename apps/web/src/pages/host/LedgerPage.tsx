@@ -17,7 +17,7 @@ import { useAuth } from '../../lib/auth';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
 import { groupCounterparts, type Counterpart } from '../../lib/counterparts';
-import { DEMO_LEDGER, DEMO_LEDGER_PHOTOS } from '../../lib/demo';
+import { DEMO_LEDGER, DEMO_LEDGER_NOTES, DEMO_LEDGER_PHOTOS } from '../../lib/demo';
 import { photoUrl } from '../../lib/photo';
 import { NamePicker, sameNameCount } from '../../components/NamePicker';
 import { LedgerSheetTools } from '../../components/LedgerSheetTools';
@@ -36,6 +36,12 @@ export function LedgerPage() {
     if (!supabase) return DEMO_LEDGER_PHOTOS;
     const { data } = await supabase.rpc('get_my_ledger_photos');
     return Object.fromEntries(((data ?? []) as Array<{ entry_id: string; cover_photo_path: string }>).map((r) => [r.entry_id, r.cover_photo_path]));
+  }, []);
+  // 그 행사 화면에서 남긴 '나만 보는 메모'
+  const { data: notes } = useQuery(async (): Promise<Record<string, string>> => {
+    if (!supabase) return DEMO_LEDGER_NOTES;
+    const { data } = await supabase.rpc('get_my_ledger_notes');
+    return Object.fromEntries(((data ?? []) as Array<{ entry_id: string; note: string }>).map((r) => [r.entry_id, r.note]));
   }, []);
   const [viewing, setViewing] = useState<{ src: string; title: string } | null>(null);
   const [editing, setEditing] = useState<LedgerEntry | 'new' | null>(params.get('new') ? 'new' : null);
@@ -114,6 +120,7 @@ export function LedgerPage() {
               </span>
               <span className="small">{describeHistoryForOwner(e)}</span>
               {e.memo && <span className="small muted">{e.memo}</span>}
+              {notes?.[e.id] && <span className="small private-note">나만 보는 메모 · {notes[e.id]}</span>}
             </button>
             <span className="row-chevron" aria-hidden="true">›</span>
           </li>

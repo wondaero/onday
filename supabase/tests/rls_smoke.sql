@@ -181,6 +181,29 @@ set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select count(*) as other_ledger_photos_0 from get_my_ledger_photos();
 reset role;
 
+-- 하객 본인 메모: 본인만 읽고, 주최 측(33…, 행사 멤버)은 못 읽는다. 장부 '냄' 기록에 붙는다.
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select set_my_event_note(:'ev_slug', '예식장 주차장 불편, 지하철 추천');
+select get_my_event_note(:'ev_slug') as my_note;
+select count(*) as guest_ledger_notes from get_my_ledger_notes();
+do $$ begin
+  insert into public.guest_event_notes (profile_id, event_id, note) values (auth.uid(), current_setting('test.ev')::uuid, 'x');
+  raise exception 'should fail';
+exception when others then raise notice 'direct note insert blocked: %', sqlerrm; end $$;
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select count(*) as host_sees_guest_notes_0 from guest_event_notes;
+select get_my_event_note(:'ev_slug') is null as host_note_null;
+select count(*) as host_ledger_notes_0 from get_my_ledger_notes();
+reset role;
+set role anon;
+do $$ begin perform public.set_my_event_note('x', 'y'); raise exception 'should fail'; exception when others then raise notice 'anon note blocked: %', sqlerrm; end $$;
+reset role;
+-- 직접 전달(봉투) 기록
+set role service_role;
+select (submit_contribution(:'ev_slug', null, '봉투하객', 50000, null, null, 'iphash-ip', 'in_person') ->> 'id') as ip_id \gset
+reset role;
+select method as handed_method from contributions where id = :'ip_id';
+
 -- 전화번호 연결: 양쪽 모두 '번호로 서로 찾기'를 켰을 때만 요청, 받은 사람이 사람별로 허락
 set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount)

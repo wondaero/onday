@@ -24,6 +24,7 @@ export interface SubmitInput {
   amount: number;
   memo: string;
   message: string;
+  method: 'transfer' | 'in_person';
 }
 
 export type SubmitResult =

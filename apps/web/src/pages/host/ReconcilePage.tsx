@@ -84,13 +84,20 @@ export function ReconcilePage() {
                 <div>
                   <b>{c.guest_name}</b> <span className="small muted">{sideLabel(c.side_id)}</span>
                 </div>
-                <div>{formatWon(c.amount)}</div>
+                <div>
+                  {formatWon(c.amount)}{' '}
+                  {c.method === 'in_person' && (
+                    <span className="badge" title="계좌이체가 아니라 봉투로 직접 냈어요. 방명록과 맞춰 보세요.">
+                      봉투
+                    </span>
+                  )}
+                </div>
                 {c.memo && <div className="small muted">{c.memo}</div>}
                 {c.message && <div className="small">“{c.message}”</div>}
               </div>
               {c.status === 'reported' ? (
                 <button className="btn btn-primary" onClick={() => setStatus(c, 'confirmed')}>
-                  입금 확인
+                  {c.method === 'in_person' ? '받음 확인' : '입금 확인'}
                 </button>
               ) : (
                 <button className="btn btn-ghost small" onClick={() => setStatus(c, 'reported')}>

@@ -79,6 +79,7 @@ async function submitContribution(req: Request, env: Env): Promise<Response> {
     p_memo: str(body.memo, 100),
     p_message: str(body.message, 1000),
     p_ip_hash: await ipHash(req, env),
+    p_method: body.method === 'in_person' ? 'in_person' : 'transfer',
   });
   if (res.ok) return json(await res.json());
 

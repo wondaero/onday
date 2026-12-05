@@ -15,6 +15,9 @@ export interface Terms {
   thanks: string;
   /** 기록 버튼이 송금이 아니라는 안내 (반드시 기록 영역에 노출) */
   notTransferNotice: string;
+  /** 봉투로 직접 낸 경우 */
+  inPersonNotice: string;
+  inPersonLabel: string;
   recordSection: string;
 }
 
@@ -30,6 +33,8 @@ export const TERMS: Record<EventMode, Terms> = {
     thanks: '기록을 남겼어요. 감사합니다.',
     notTransferNotice: '이 버튼을 눌러도 돈은 보내지지 않아요. 송금은 위 계좌로 은행 앱·토스·카카오페이에서 따로 해 주세요. 기록을 남기면 주최 측이 누가 보냈는지 쉽게 확인할 수 있어요.',
     recordSection: '보낸 기록 남기기 (선택)',
+    inPersonNotice: '봉투는 축의대에 직접 내 주세요. 여기 기록을 남기면 주최 측이 방명록과 맞춰 보기 쉽고, 로그인하셨다면 내 장부에도 남아요.',
+    inPersonLabel: '봉투로 직접 냈어요',
   },
   condolence: {
     money: '조의금',
@@ -42,6 +47,8 @@ export const TERMS: Record<EventMode, Terms> = {
     thanks: '기록을 남겼습니다. 감사합니다.',
     notTransferNotice: '이 버튼을 눌러도 조의금은 보내지지 않습니다. 송금은 위 계좌로 은행 앱·토스·카카오페이에서 따로 해 주십시오. 기록을 남기시면 상주 측이 누가 마음을 전했는지 확인하기 쉽습니다.',
     recordSection: '전한 기록 남기기 (선택)',
+    inPersonNotice: '부의 봉투는 접수대에 직접 전해 주십시오. 여기 기록을 남기시면 상주 측이 방명록과 맞춰 보기 쉽고, 로그인하셨다면 내 장부에도 남습니다.',
+    inPersonLabel: '봉투로 직접 전했어요',
   },
 };
 

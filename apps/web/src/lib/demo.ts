@@ -96,3 +96,5 @@ export const DEMO_FOLLOWUPS: CalendarItem[] = [
 
 /** 예시: 내가 낸 결혼식(박지훈)에 주최 측이 올린 대표 사진 */
 export const DEMO_LEDGER_PHOTOS: Record<string, string> = { l3: 'demo/wedding-cover.svg' };
+/** 하객 본인만 보는 메모 (그 행사 화면에서 남긴 것) */
+export const DEMO_LEDGER_NOTES: Record<string, string> = { l3: '주차장 좁음. 다음엔 지하철 2번 출구로' };

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { BRAND, formatWon, parseAmount, sanitizeRemitLink, type PublicEvent, type Terms } from '@onday/shared';
+import { GuestNoteCard } from '../../components/GuestNoteCard';
 import { fetchPublicEvent, savePendingClaim, submitContribution, trackMetric } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { useEventMode } from '../../lib/theme';
@@ -86,6 +87,9 @@ export function GuestEventPage() {
       {/* 2) 기록 남기기 (선택) */}
       <RecordSection event={event} slug={slug} side={side} terms={terms} />
 
+      {/* 3) 하객 본인만 보는 메모 (주차·교통·식사 등) */}
+      <GuestNoteCard slug={slug} />
+
       {/* 수요 검증: 화환 버튼 자리만. 조의 모드에서는 상업적 요소를 두지 않는다. */}
       {!isCondolence && <WreathPlaceholder slug={slug} />}
 
@@ -165,6 +169,7 @@ function RecordSection({ event, slug, side, terms }: { event: PublicEvent; slug:
   const [amountText, setAmountText] = useState(draft.amountText ?? '');
   const [memo, setMemo] = useState(draft.memo ?? '');
   const [message, setMessage] = useState(draft.message ?? '');
+  const [method, setMethod] = useState<'transfer' | 'in_person' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState<null | { linked: boolean }>(null);
@@ -183,11 +188,12 @@ function RecordSection({ event, slug, side, terms }: { event: PublicEvent; slug:
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (event.sides.length > 0 && !side) return setError('위에서 누구 측인지 먼저 골라 주세요.');
+    if (!method) return setError('어떻게 전하셨는지 골라 주세요.');
     if (!name.trim()) return setError('이름을 입력해 주세요.');
     if (!amount) return setError('보내신 금액을 숫자로 입력해 주세요.');
     setError(null);
     setSubmitting(true);
-    const res = await submitContribution({ slug, sideId: side?.id ?? null, guestName: name, amount, memo, message });
+    const res = await submitContribution({ slug, sideId: side?.id ?? null, guestName: name, amount, memo, message, method });
     if (!res.ok) {
       setSubmitting(false);
       return setError(
@@ -214,7 +220,20 @@ function RecordSection({ event, slug, side, terms }: { event: PublicEvent; slug:
   return (
     <form className="card" onSubmit={submit} noValidate>
       <h2>{terms.recordSection}</h2>
-      <NotTransferNotice text={terms.notTransferNotice} condolence={condolence} />
+      <div className="field">
+        <span>
+          어떻게 전하셨어요?<b className="req">*</b>
+        </span>
+        <div className="chips" role="group" aria-label="전한 방법">
+          <button type="button" className="chip" aria-pressed={method === 'transfer'} onClick={() => setMethod('transfer')}>
+            계좌로 보냈어요
+          </button>
+          <button type="button" className="chip" aria-pressed={method === 'in_person'} onClick={() => setMethod('in_person')}>
+            {terms.inPersonLabel}
+          </button>
+        </div>
+      </div>
+      <NotTransferNotice text={method === 'in_person' ? terms.inPersonNotice : terms.notTransferNotice} condolence={condolence} />
       <div style={{ marginTop: 'var(--space-4)' }}>
         <LoginBar slug={slug} />
       </div>
@@ -227,7 +246,7 @@ function RecordSection({ event, slug, side, terms }: { event: PublicEvent; slug:
       </label>
       <label className="field">
         <span>
-          보내신 금액<b className="req">*</b>
+          {method === 'in_person' ? '봉투에 넣은 금액' : '보내신 금액'}<b className="req">*</b>
         </span>
         <input
           className="input"
@@ -249,7 +268,7 @@ function RecordSection({ event, slug, side, terms }: { event: PublicEvent; slug:
 
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
       <p className="small" style={{ fontWeight: 700, marginBottom: 'var(--space-2)' }}>
-        ※ 기록만 남습니다. 돈은 이체되지 않습니다.
+        {method === 'in_person' ? '※ 기록만 남습니다.' : '※ 기록만 남습니다. 돈은 이체되지 않습니다.'}
       </p>
       <button className="btn btn-primary btn-block" disabled={submitting}>
         {submitting ? '기록 중…' : terms.reportedCta}

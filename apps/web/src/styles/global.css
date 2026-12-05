@@ -486,3 +486,13 @@ textarea.input {
   font-size: var(--text-2xl);
   margin-bottom: var(--space-2);
 }
+
+/* 하객 본인만 보는 메모 */
+.private-note {
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: 8px;
+  background: var(--color-surface-muted);
+  color: var(--gray-700);
+  white-space: pre-line;
+}

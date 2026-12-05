@@ -67,9 +67,13 @@ export interface Contribution {
   message: string | null;
   status: ContributionStatus;
   source: ContributionSource;
+  /** 계좌이체 / 봉투 직접 전달 */
+  method: ContributionMethod;
   created_at: string;
   confirmed_at: string | null;
 }
+
+export type ContributionMethod = 'transfer' | 'in_person';
 
 export interface LedgerEntry {
   id: string;
