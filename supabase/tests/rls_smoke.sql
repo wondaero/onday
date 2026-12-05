@@ -57,3 +57,9 @@ select count(*) as my_calendar_items, max(counterpart_name) as from_whom from ca
 set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select count(*) as stranger_calendar_items from calendar_items;
 reset role;
+
+-- 측별 코드: 공개 페이지에 code 노출, 행사 안에서 유일
+set role anon;
+select jsonb_array_length(get_public_event(:'public_slug') -> 'sides') as sides,
+       length(get_public_event(:'public_slug') -> 'sides' -> 0 ->> 'code') as code_len;
+reset role;

@@ -15,12 +15,12 @@ const wedding: PublicEvent = {
   venue_name: '예시웨딩홀 3층 그랜드홀',
   venue_address: '서울 강남구 테헤란로 1',
   map_url: null,
-  detail_url: null,
+  detail_url: 'https://example.com/',  // 예시: 실제로는 주최자가 넣은 모바일 청첩장 주소
   sides: [
-    { id: 'd1', label: '신랑', bank_name: '예시은행', account_number: '000-0000-0000', account_holder: '김민수', toss_link: null, kakaopay_link: null },
-    { id: 'd2', label: '신부', bank_name: '예시은행', account_number: '111-1111-1111', account_holder: '이지은', toss_link: null, kakaopay_link: null },
-    { id: 'd3', label: '신랑 부모', bank_name: '예시은행', account_number: '222-2222-2222', account_holder: '김철수', toss_link: null, kakaopay_link: null },
-    { id: 'd4', label: '신부 부모', bank_name: '예시은행', account_number: '333-3333-3333', account_holder: '이영희', toss_link: null, kakaopay_link: null },
+    { id: 'd1', code: 'gr', label: '신랑', bank_name: '예시은행', account_number: '000-0000-0000', account_holder: '김민수', toss_link: null, kakaopay_link: null },
+    { id: 'd2', code: 'br', label: '신부', bank_name: '예시은행', account_number: '111-1111-1111', account_holder: '이지은', toss_link: null, kakaopay_link: null },
+    { id: 'd3', code: 'grp', label: '신랑 부모', bank_name: '예시은행', account_number: '222-2222-2222', account_holder: '김철수', toss_link: null, kakaopay_link: null },
+    { id: 'd4', code: 'brp', label: '신부 부모', bank_name: '예시은행', account_number: '333-3333-3333', account_holder: '이영희', toss_link: null, kakaopay_link: null },
   ],
 };
 
@@ -34,8 +34,8 @@ const funeral: PublicEvent = {
   venue_name: '예시병원 장례식장 3호실',
   venue_address: '서울 종로구 예시로 1',
   map_url: null,
-  detail_url: null,
-  sides: [{ id: 'd5', label: '상주', bank_name: '예시은행', account_number: '444-4444-4444', account_holder: '김철수', toss_link: null, kakaopay_link: null }],
+  detail_url: 'https://example.com/',
+  sides: [{ id: 'd5', code: 'sj', label: '상주', bank_name: '예시은행', account_number: '444-4444-4444', account_holder: '김철수', toss_link: null, kakaopay_link: null }],
 };
 
 export const DEMO_EVENTS: Record<string, PublicEvent> = { demo: wedding, 'demo-funeral': funeral };

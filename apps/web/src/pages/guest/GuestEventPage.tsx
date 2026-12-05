@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { useParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { BRAND, formatWon, parseAmount, sanitizeRemitLink, type PublicEvent, type Terms } from '@onday/shared';
 import { fetchPublicEvent, savePendingClaim, submitContribution, trackMetric } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
@@ -13,6 +13,7 @@ type Side = PublicEvent['sides'][number];
  * 하객 페이지 /e/:slug (QR로 들어오는 곳) — 설치·로그인 없이 끝까지.
  *
  *  1) 계좌가 먼저: 측을 고르면 바로 계좌·송금 버튼이 보인다.
+ *     측별 QR(/e/:slug?s=:code)로 들어오면 그 측 계좌가 바로 보이고, 다른 측은 접어 둔다.
  *  2) 기록 남기기는 선택: 이름·금액을 적고 버튼을 누르면 주최 측 명단에 기록된다.
  *     이 버튼은 송금이 아니다 → 기록 영역 위와 버튼 바로 위, 두 곳에 반드시 안내한다.
  *  3) 로그인도 선택:
@@ -25,15 +26,21 @@ export function GuestEventPage() {
   const [event, setEvent] = useState<PublicEvent | null | undefined>(undefined);
   const terms = useEventMode(event?.mode);
   const [sideId, setSideId] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const presetCode = params.get('s');
+  const [showAllSides, setShowAllSides] = useState(false);
 
   useEffect(() => {
     fetchPublicEvent(slug).then(setEvent, () => setEvent(null));
   }, [slug]);
 
-  // 측이 하나뿐이면 자동 선택
+  // 측별 QR로 들어왔으면 그 측, 측이 하나뿐이면 그 측을 자동 선택
   useEffect(() => {
-    if (event && event.sides.length === 1) setSideId(event.sides[0]!.id);
-  }, [event]);
+    if (!event) return;
+    const preset = presetCode ? event.sides.find((s) => s.code === presetCode) : undefined;
+    if (preset) setSideId(preset.id);
+    else if (event.sides.length === 1) setSideId(event.sides[0]!.id);
+  }, [event, presetCode]);
 
   if (event === undefined) return <p className="page muted">불러오는 중…</p>;
   if (event === null)
@@ -46,6 +53,8 @@ export function GuestEventPage() {
 
   const isCondolence = event.mode === 'condolence';
   const side = event.sides.find((s) => s.id === sideId) ?? null;
+  const cameByPreset = !!presetCode && side?.code === presetCode;
+  const showChips = event.sides.length > 1 && (!cameByPreset || showAllSides);
 
   return (
     <main className="page">
@@ -54,7 +63,8 @@ export function GuestEventPage() {
       {/* 1) 계좌 먼저 */}
       <section className="card stack">
         <h2>{terms.accountSection}</h2>
-        {event.sides.length > 1 && (
+        {cameByPreset && !showAllSides && <p style={{ margin: 0, fontWeight: 700 }}>{side!.label}</p>}
+        {showChips && (
           <div className="chips" role="group" aria-label="누구 측">
             {event.sides.map((s) => (
               <button type="button" key={s.id} className="chip" aria-pressed={sideId === s.id} onClick={() => setSideId(s.id)}>
@@ -64,6 +74,11 @@ export function GuestEventPage() {
           </div>
         )}
         {side ? <AccountBox side={side} slug={slug} /> : <p className="muted">누구 측인지 고르시면 계좌가 보입니다.</p>}
+        {cameByPreset && !showAllSides && event.sides.length > 1 && (
+          <button type="button" className="btn btn-ghost btn-block" onClick={() => setShowAllSides(true)}>
+            다른 분 계좌 보기
+          </button>
+        )}
       </section>
 
       {/* 2) 기록 남기기 (선택) */}

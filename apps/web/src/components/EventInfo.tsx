@@ -1,4 +1,4 @@
-import { eventTypeLabel, type PublicEvent } from '@onday/shared';
+import { detailLinkLabel, eventTypeLabel, type PublicEvent } from '@onday/shared';
 
 const dateFmt = new Intl.DateTimeFormat('ko-KR', {
   year: 'numeric',
@@ -32,15 +32,15 @@ export function EventInfo({ event }: { event: PublicEvent }) {
           {event.venue_address && <span className="muted small"> · {event.venue_address}</span>}
         </p>
       )}
-      <div className="row">
-        {mapHref && (
-          <a className="btn" href={mapHref} target="_blank" rel="noopener noreferrer">
-            지도 보기
+      <div className="stack">
+        {event.detail_url && (
+          <a className="btn btn-block" href={event.detail_url} target="_blank" rel="noopener noreferrer">
+            {detailLinkLabel(event.type)}
           </a>
         )}
-        {event.detail_url && (
-          <a className="btn" href={event.detail_url} target="_blank" rel="noopener noreferrer">
-            자세히 보기
+        {mapHref && (
+          <a className="btn btn-block" href={mapHref} target="_blank" rel="noopener noreferrer">
+            지도 보기
           </a>
         )}
       </div>

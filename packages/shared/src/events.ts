@@ -40,6 +40,20 @@ export const EVENT_TYPE_META: Record<EventType, EventTypeMeta> = {
   other: { label: '기타', defaultMode: 'celebration', defaultSides: ['주최자'] },
 };
 
+/** 하객 화면의 외부 링크(모바일 청첩장 등) 버튼 이름 */
+export function detailLinkLabel(type: EventType): string {
+  if (type === 'wedding') return '모바일 청첩장 보기';
+  if (type === 'funeral') return '부고 보기';
+  return '초대장 보기';
+}
+
+/** 행사 등록 화면의 외부 링크 입력칸 이름 */
+export function detailLinkFieldLabel(type: EventType): string {
+  if (type === 'wedding') return '모바일 청첩장 링크';
+  if (type === 'funeral') return '부고 링크';
+  return '초대장·안내 링크';
+}
+
 export function eventTypeLabel(type: EventType, customType?: string | null): string {
   if (type === 'other' && customType?.trim()) return customType.trim();
   return EVENT_TYPE_META[type].label;

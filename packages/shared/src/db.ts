@@ -36,6 +36,8 @@ export interface OndayEvent {
 export interface EventSide {
   id: string;
   event_id: string;
+  /** 측별 QR용 짧은 코드 (/e/:slug?s=:code) */
+  code: string;
   label: string;
   sort_order: number;
   bank_name: string | null;
@@ -94,6 +96,7 @@ export interface PublicEvent {
     Pick<
       EventSide,
       | 'id'
+      | 'code'
       | 'label'
       | 'bank_name'
       | 'account_number'

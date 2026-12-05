@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { EVENT_TYPES, EVENT_TYPE_META, sanitizeRemitLink, type EventMode, type EventType } from '@onday/shared';
+import { EVENT_TYPES, EVENT_TYPE_META, detailLinkFieldLabel, sanitizeRemitLink, type EventMode, type EventType } from '@onday/shared';
 import { useAuth } from '../../lib/auth';
-import { requireSupabase } from '../../lib/supabase';
+import { requireSupabase, supabase } from '../../lib/supabase';
 
 interface SideDraft {
   label: string;
@@ -58,6 +58,8 @@ export function EventFormPage() {
       if (s.kakaopay_link && !sanitizeRemitLink(s.kakaopay_link, 'kakaopay'))
         return setError(`${s.label}: 카카오페이 링크 형식을 확인해 주세요.`);
     }
+    // 미리보기(Supabase 미연결): 저장하지 않고 예시 행사의 QR 화면으로 이동
+    if (!supabase) return navigate('/host/events/demo');
     if (!session) return setError('로그인이 필요합니다.');
     setBusy(true);
     setError(null);
@@ -104,7 +106,9 @@ export function EventFormPage() {
   return (
     <main className="page">
       <h1>행사 등록</h1>
+      {!supabase && <p className="notice small">미리보기: 입력해도 저장되지 않습니다. 등록 버튼을 누르면 예시 QR 화면으로 이동합니다.</p>}
       <form onSubmit={submit} noValidate>
+        <h2>행사 정보</h2>
         <section className="card">
           <label className="field">
             <span>
@@ -164,13 +168,13 @@ export function EventFormPage() {
             <input className="input" type="url" value={mapUrl} onChange={(e) => setMapUrl(e.target.value)} placeholder="https://" />
           </label>
           <label className="field">
-            <span>자세히 보기 링크 (모바일 청첩장 등, 선택)</span>
+            <span>{detailLinkFieldLabel(type)} (선택)</span>
             <input className="input" type="url" value={detailUrl} onChange={(e) => setDetailUrl(e.target.value)} placeholder="https://" />
           </label>
         </section>
 
-        <h2>받는 곳</h2>
-        <p className="small muted">하객이 고른 측에 따라 보여 줄 계좌가 바뀝니다. 토스·카카오페이 링크는 각 앱에서 만든 본인 송금 링크를 붙여 넣어 주세요.</p>
+        <h2>받는 곳 (측별 계좌)</h2>
+        <p className="small muted">측마다 QR이 따로 만들어집니다. 그 QR을 찍은 하객에게는 해당 측 계좌가 바로 보입니다. 토스·카카오페이 링크는 각 앱에서 만든 본인 송금 링크를 붙여 넣어 주세요.</p>
         {sides.map((s, i) => (
           <section className="card" key={i}>
             <label className="field">
