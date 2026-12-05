@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
   LEDGER_SHEET_COLUMNS,
+  decodeCsvBytes,
+  parseCsv,
   LEDGER_SHEET_EXAMPLES,
   describeHistoryForOwner,
   kstDateKey,
@@ -60,15 +62,21 @@ function ImportPanel({ entries, onDone }: { entries: LedgerEntry[]; onDone: () =
   const [defaultDir, setDefaultDir] = useState<LedgerDirection | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [phonesChecked, setPhonesChecked] = useState(false);
 
   async function readFile(f: File) {
     setError(null);
     setRaw(null);
     setDefaultDir(null);
-    if (!/\.xlsx$/i.test(f.name)) return setError('엑셀(.xlsx) 파일만 올릴 수 있어요. 엑셀에서 [다른 이름으로 저장 → Excel 통합 문서]로 저장해 주세요.');
+    const isCsv = /\.csv$/i.test(f.name);
+    if (!isCsv && !/\.xlsx$/i.test(f.name))
+      return setError('엑셀(.xlsx)이나 CSV 파일을 올려 주세요. 예전 엑셀(.xls)은 엑셀에서 [다른 이름으로 저장 → Excel 통합 문서]로 저장한 뒤 올려 주세요.');
     try {
-      const { readSheet } = await import('read-excel-file/browser');
-      setRaw((await readSheet(f)) as SheetCell[][]);
+      if (isCsv) setRaw(parseCsv(decodeCsvBytes(new Uint8Array(await f.arrayBuffer()))));
+      else {
+        const { readSheet } = await import('read-excel-file/browser');
+        setRaw((await readSheet(f)) as SheetCell[][]);
+      }
       setFileName(f.name);
     } catch {
       setError('파일을 읽지 못했어요. 엑셀에서 연 뒤 다시 저장해서 올려 주세요.');
@@ -93,8 +101,11 @@ function ImportPanel({ entries, onDone }: { entries: LedgerEntry[]; onDone: () =
   const warned = parsed && !('error' in parsed) ? parsed.rows.filter((r) => r.draft && r.warnings.length) : [];
   const needDirection = parsed && !('error' in parsed) && !parsed.hasDirectionColumn && !defaultDir;
 
+  const withPhone = fresh.filter((d) => d.counterpart_phone).length;
+
   async function save() {
     if (!fresh.length) return;
+    if (withPhone && !phonesChecked) return setError('전화번호를 확인했다고 표시해 주세요.');
     if (!supabase) {
       alert(`예시 화면이라 저장되지 않아요.\n실제로는 ${fresh.length}건이 장부에 추가됩니다.`);
       return onDone();
@@ -116,7 +127,7 @@ function ImportPanel({ entries, onDone }: { entries: LedgerEntry[]; onDone: () =
   return (
     <div className="card stack" style={{ marginTop: 'var(--space-3)' }}>
       <p className="small" style={{ margin: 0 }}>
-        종이 장부나 엑셀로 정리해 둔 기록을 한 번에 올려요. 제목 줄에 <b>이름·금액</b>이 있으면 되고, 구분(냄/받음)·행사·날짜·관계·전화번호·선물·메모는 있으면 같이 읽어요.
+        종이 장부나 엑셀로 정리해 둔 기록을 한 번에 올려요. 엑셀(.xlsx)이나 CSV, 제목 줄에 <b>이름·금액</b>이 있으면 되고, 구분(냄/받음)·행사·날짜·관계·전화번호·선물·메모는 있으면 같이 읽어요.
       </p>
       <button
         type="button"
@@ -129,7 +140,7 @@ function ImportPanel({ entries, onDone }: { entries: LedgerEntry[]; onDone: () =
         {fileName ? `다른 파일 고르기 (지금: ${fileName})` : '엑셀 파일 고르기'}
         <input
           type="file"
-          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
           hidden
           onChange={(e) => {
             const f = e.target.files?.[0];
@@ -200,7 +211,15 @@ function ImportPanel({ entries, onDone }: { entries: LedgerEntry[]; onDone: () =
                   {fresh.length > 5 && <li className="small muted">… 외 {fresh.length - 5}건</li>}
                 </ul>
               )}
-              <button type="button" className="btn btn-primary btn-block" disabled={!fresh.length || busy} onClick={save}>
+              {withPhone > 0 && (
+                <label className="notice small row" style={{ margin: 0, gap: 'var(--space-2)', flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+                  <input type="checkbox" checked={phonesChecked} onChange={(e) => setPhonesChecked(e.target.checked)} style={{ width: 24, height: 24, flex: 'none' }} />
+                  <span>
+                    전화번호가 있는 기록 <b>{withPhone}건</b>. 그분이 온데이에 가입하면 자동으로 이어지는데, 번호가 틀리면 <b>다른 사람과 이어질 수 있어요.</b> 엑셀의 번호를 확인했어요.
+                  </span>
+                </label>
+              )}
+              <button type="button" className="btn btn-primary btn-block" disabled={!fresh.length || busy || (withPhone > 0 && !phonesChecked)} onClick={save}>
                 {busy ? '저장 중…' : `${fresh.length}건 장부에 추가`}
               </button>
             </>

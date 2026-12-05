@@ -6,6 +6,7 @@ import {
   describeHistoryForOwner,
   formatWon,
   kstDateKey,
+  formatPhone,
   normalizePhone,
   parseAmount,
   type EventType,
@@ -39,9 +40,15 @@ export function LedgerPage() {
   const [viewing, setViewing] = useState<{ src: string; title: string } | null>(null);
   const [editing, setEditing] = useState<LedgerEntry | 'new' | null>(params.get('new') ? 'new' : null);
   const [q, setQ] = useState('');
+  const [noPhoneOnly, setNoPhoneOnly] = useState(false);
   const counterparts = useMemo(() => groupCounterparts(entries ?? []), [entries]);
+  // 번호도 없고 가입자 연결도 없는 분: 나중에 가입해도 자동으로 이어지지 않는다
+  const unlinked = counterparts.filter((c) => !c.phone && !c.profileId);
+  const unlinkedIds = new Set(unlinked.flatMap((c) => c.entries.map((e) => e.id)));
 
-  const list = (entries ?? []).filter((e) => !q || e.counterpart_name.includes(q) || e.group_label?.includes(q) || e.memo?.includes(q));
+  const list = (entries ?? []).filter(
+    (e) => (!noPhoneOnly || unlinkedIds.has(e.id)) && (!q || e.counterpart_name.includes(q) || e.group_label?.includes(q) || e.memo?.includes(q)),
+  );
   const sum = (d: LedgerDirection) => list.filter((e) => e.direction === d).reduce((s, e) => s + (e.amount ?? 0), 0);
 
   async function remove(e: LedgerEntry) {
@@ -73,6 +80,14 @@ export function LedgerPage() {
           금액란이 숫자인 기록만 합계에 들어갑니다.
         </p>
       </div>
+      {unlinked.length > 0 && (
+        <div className="notice small" style={{ marginBottom: 'var(--space-3)' }}>
+          전화번호가 없는 분 <b>{unlinked.length}명</b>. 번호를 채워 두면 그분이 나중에 온데이에 가입했을 때 자동으로 이어져요.{' '}
+          <button type="button" className="btn btn-ghost small" style={{ minHeight: 0, padding: 0 }} onClick={() => setNoPhoneOnly((v) => !v)}>
+            {noPhoneOnly ? '전체 보기' : '번호 없는 분만 보기'}
+          </button>
+        </div>
+      )}
       <input className="input" placeholder="이름·관계·메모로 찾기" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 'var(--space-4)' }} />
       <ul className="list">
         {list.map((e) => (
@@ -88,7 +103,8 @@ export function LedgerPage() {
               </button>
             )}
             <div style={{ flex: 1 }}>
-              <b>{e.counterpart_name}</b> {e.group_label && <span className="badge">{e.group_label}</span>}
+              <b>{e.counterpart_name}</b> {e.group_label && <span className="badge">{e.group_label}</span>}{' '}
+              {e.counterpart_profile_id && <span className="badge" title="온데이에 가입한 분과 이어졌어요">가입</span>}
               <div className="small">{describeHistoryForOwner(e)}</div>
               {e.memo && <div className="small muted">{e.memo}</div>}
             </div>
@@ -140,6 +156,14 @@ function EntryForm({ entry, counterparts, onDone }: { entry: LedgerEntry | null;
   const [memo, setMemo] = useState(entry?.memo ?? '');
   const [more, setMore] = useState(!!entry);
   const [error, setError] = useState<string | null>(null);
+  const [phoneChecked, setPhoneChecked] = useState(false);
+
+  // 전화번호: 새로 적거나 바꾼 번호는 "확인했어요"를 받아야 저장 (틀린 번호는 엉뚱한 가입자와 이어진다)
+  const phoneDigits = normalizePhone(phone);
+  const phoneValid = /^0\d{8,10}$/.test(phoneDigits);
+  const origPhone = picked?.phone ?? entry?.counterpart_phone ?? '';
+  const phoneIsNew = !!phoneDigits && phoneDigits !== origPhone;
+  const phoneOwner = phoneValid ? counterparts.find((c) => c.phone === phoneDigits && c.key !== picked?.key && !c.entries.some((x) => x.id === entry?.id)) : undefined;
 
   // 고르지 않고 입력한 이름이 장부의 다른 사람과 같으면 관계로 구분해야 한다 (수정 중인 본인 기록은 제외)
   const others = entry ? counterparts.filter((c) => !c.entries.some((x) => x.id === entry.id)) : counterparts;
@@ -160,11 +184,13 @@ function EntryForm({ entry, counterparts, onDone }: { entry: LedgerEntry | null;
     e.preventDefault();
     if (!name.trim()) return setError('이름을 입력해 주세요.');
     if (amount == null && !gift.trim()) return setError('금액이나 선물 중 하나는 입력해 주세요.');
+    if (phoneDigits && !phoneValid) return setError('전화번호를 다시 확인해 주세요. 예: 010-1234-5678');
+    if (phoneIsNew && !phoneChecked) return setError("전화번호가 맞는지 확인하고 '번호 확인했어요'에 표시해 주세요.");
     if (needGroup) return setError(`장부에 같은 이름(${name.trim()})이 있어요. 같은 분이면 목록에서 고르고, 다른 분이면 관계를 적어 주세요.`);
     const row = {
       direction,
       counterpart_name: name.trim(),
-      counterpart_phone: phone ? normalizePhone(phone) : null,
+      counterpart_phone: phoneDigits || null,
       ...(picked ? { counterpart_profile_id: picked.profileId } : {}),
       amount,
       gift_note: gift.trim() || null,
@@ -182,6 +208,11 @@ function EntryForm({ entry, counterparts, onDone }: { entry: LedgerEntry | null;
       ? await sb.from('ledger_entries').update(row).eq('id', entry.id)
       : await sb.from('ledger_entries').insert({ ...row, owner_id: session!.user.id });
     if (error) return setError('저장하지 못했습니다.');
+    // 같은 분의 다른 기록에 번호가 없으면 같이 채운다
+    if (phoneIsNew && phoneValid) {
+      const same = (picked ?? counterparts.find((c) => c.entries.some((x) => x.id === entry?.id)))?.entries.filter((x) => !x.counterpart_phone && x.id !== entry?.id) ?? [];
+      if (same.length) await sb.from('ledger_entries').update({ counterpart_phone: phoneDigits }).in('id', same.map((x) => x.id));
+    }
     onDone();
   }
 
@@ -204,6 +235,19 @@ function EntryForm({ entry, counterparts, onDone }: { entry: LedgerEntry | null;
           <input className="input" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="예: 회사, 대학 동기, 친척" />
         </label>
       )}
+
+      <PhoneField
+        phone={phone}
+        setPhone={(v) => {
+          setPhone(v);
+          setPhoneChecked(false);
+        }}
+        valid={phoneValid}
+        isNew={phoneIsNew}
+        checked={phoneChecked}
+        setChecked={setPhoneChecked}
+        conflictName={phoneOwner?.name}
+      />
 
       <label className="field">
         <span>얼마</span>
@@ -244,7 +288,7 @@ function EntryForm({ entry, counterparts, onDone }: { entry: LedgerEntry | null;
 
       {!more ? (
         <button type="button" className="btn btn-ghost btn-block" onClick={() => setMore(true)}>
-          날짜 {date === kstDateKey(new Date()) ? '오늘' : date || '없음'} · 더 적기 (관계, 전화번호, 선물, 메모)
+          날짜 {date === kstDateKey(new Date()) ? '오늘' : date || '없음'} · 더 적기 (관계, 선물, 메모)
         </button>
       ) : (
         <>
@@ -255,10 +299,6 @@ function EntryForm({ entry, counterparts, onDone }: { entry: LedgerEntry | null;
           <label className="field">
             <span>관계 {dupes > 0 && <b style={{ color: 'var(--status-warn)' }}>(같은 이름이 있어 구분이 필요해요)</b>}</span>
             <input className="input" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="예: 회사, 대학 동기, 친척" />
-          </label>
-          <label className="field">
-            <span>전화번호 (선택)</span>
-            <input className="input" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </label>
           <label className="field">
             <span>현금이 아닌 것 (선택)</span>
@@ -280,5 +320,38 @@ function EntryForm({ entry, counterparts, onDone }: { entry: LedgerEntry | null;
         </button>
       </div>
     </form>
+  );
+}
+
+/**
+ * 전화번호: 선택이지만 눈에 띄게. 적으면 그분이 나중에 가입했을 때 장부가 그 계정과 자동으로 이어진다.
+ * 틀린 번호는 다른 가입자와 이어질 수 있으므로 새로 적은 번호는 크게 다시 보여 주고 확인을 받는다.
+ */
+function PhoneField({
+  phone, setPhone, valid, isNew, checked, setChecked, conflictName,
+}: {
+  phone: string; setPhone: (v: string) => void; valid: boolean; isNew: boolean; checked: boolean; setChecked: (v: boolean) => void; conflictName?: string;
+}) {
+  return (
+    <div className="field">
+      <label>
+        <span>전화번호 (선택, 꼭 확인)</span>
+        <input className="input" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="010-1234-5678" />
+      </label>
+      <small className="muted">
+        번호를 적어 두면 그분이 나중에 온데이에 가입했을 때 자동으로 이어져요. 번호가 틀리면 <b>다른 사람과 이어질 수 있으니</b> 꼭 확인해 주세요.
+      </small>
+      {conflictName && (
+        <small style={{ color: 'var(--status-warn)', display: 'block' }}>이 번호는 장부에 '{conflictName}'(으)로도 적혀 있어요. 같은 분인지 확인해 주세요.</small>
+      )}
+      {isNew && valid && (
+        <label className="row" style={{ marginTop: 'var(--space-2)', gap: 'var(--space-2)', alignItems: 'center', flexWrap: 'nowrap' }}>
+          <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} style={{ width: 24, height: 24, flex: 'none' }} />
+          <span>
+            <b style={{ fontSize: 'var(--text-lg)' }}>{formatPhone(phone)}</b> 번호 확인했어요
+          </span>
+        </label>
+      )}
+    </div>
   );
 }

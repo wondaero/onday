@@ -180,3 +180,23 @@ select count(*) as guest_ledger_photos, max(cover_photo_path) like '%/a.jpg' as 
 set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select count(*) as other_ledger_photos_0 from get_my_ledger_photos();
 reset role;
+
+-- 전화번호 자동 연결: 33…(신부)은 아직 번호 미인증. 하객 22…가 '신부 010-5555-6666'으로 적어 둠
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount)
+  values (auth.uid(), '신부', '01055556666', 'given', 50000) returning id as pl_id \gset
+select counterpart_profile_id is null as not_linked_before_signup from ledger_entries where id = :'pl_id';
+reset role;
+update auth.users set phone = '821055556666', phone_confirmed_at = now() where id = '33333333-3333-3333-3333-333333333333';
+select counterpart_profile_id = '33333333-3333-3333-3333-333333333333' as linked_after_verify from ledger_entries where id = :'pl_id';
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+update ledger_entries set counterpart_phone = '01099998888' where id = :'pl_id';
+select counterpart_profile_id is null as unlinked_after_fix from ledger_entries where id = :'pl_id';
+insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount)
+  values (auth.uid(), '주최자', '01012345678', 'received', 10000) returning counterpart_profile_id = '11111111-1111-1111-1111-111111111111' as linked_on_insert \gset
+select :'linked_on_insert' as linked_on_insert;
+do $$ begin
+  insert into public.ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount) values (auth.uid(), 'x', '010-1234', 'given', 1);
+  raise exception 'should fail';
+exception when others then raise notice 'bad phone rejected: %', sqlerrm; end $$;
+reset role;

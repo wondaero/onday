@@ -83,3 +83,14 @@ test('내려받은 파일을 다시 올리면 같은 기록 (예시 줄은 건�
   assert.equal(d.group_label, '회사');
   assert.equal(d.event_type, 'wedding');
 });
+
+import { decodeCsvBytes, parseCsv } from './csv.ts';
+test('CSV: 따옴표·줄바꿈·EUC-KR', () => {
+  assert.deepEqual(parseCsv('이름,금액,메모\r\n김철수,"100,000","식권 ""2""장\n추가"\n'), [
+    ['이름', '금액', '메모'],
+    ['김철수', '100,000', '식권 "2"장\n추가'],
+  ]);
+  // '김' in EUC-KR = 0xB1 0xE8
+  assert.equal(decodeCsvBytes(new Uint8Array([0xb1, 0xe8])), '김');
+  assert.equal(decodeCsvBytes(new TextEncoder().encode('﻿김')), '김');
+});
