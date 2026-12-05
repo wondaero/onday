@@ -13,6 +13,9 @@ export interface Terms {
   sendCta: string;
   reportedCta: string;
   thanks: string;
+  /** 기록 버튼이 송금이 아니라는 안내 (반드시 기록 영역에 노출) */
+  notTransferNotice: string;
+  recordSection: string;
 }
 
 export const TERMS: Record<EventMode, Terms> = {
@@ -23,8 +26,10 @@ export const TERMS: Record<EventMode, Terms> = {
     guest: '하객',
     accountSection: '계좌 안내',
     sendCta: '마음 보내기',
-    reportedCta: '보냈어요',
-    thanks: '보내 주신 마음이 전달되었어요.',
+    reportedCta: '보낸 기록 남기기',
+    thanks: '기록을 남겼어요. 감사합니다.',
+    notTransferNotice: '이 버튼을 눌러도 돈은 보내지지 않아요. 송금은 위 계좌로 은행 앱·토스·카카오페이에서 따로 해 주세요. 기록을 남기면 주최 측이 누가 보냈는지 쉽게 확인할 수 있어요.',
+    recordSection: '보낸 기록 남기기 (선택)',
   },
   condolence: {
     money: '조의금',
@@ -33,8 +38,10 @@ export const TERMS: Record<EventMode, Terms> = {
     guest: '조문객',
     accountSection: '마음 전하실 곳',
     sendCta: '마음 전하기',
-    reportedCta: '전했습니다',
-    thanks: '전해 주신 마음이 전달되었습니다.',
+    reportedCta: '전한 기록 남기기',
+    thanks: '기록을 남겼습니다. 감사합니다.',
+    notTransferNotice: '이 버튼을 눌러도 조의금은 보내지지 않습니다. 송금은 위 계좌로 은행 앱·토스·카카오페이에서 따로 해 주십시오. 기록을 남기시면 상주 측이 누가 마음을 전했는지 확인하기 쉽습니다.',
+    recordSection: '전한 기록 남기기 (선택)',
   },
 };
 

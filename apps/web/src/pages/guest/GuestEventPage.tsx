@@ -1,74 +1,34 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router';
-import {
-  BRAND,
-  accountCopyText,
-  formatWon,
-  parseAmount,
-  sanitizeRemitLink,
-  type PublicEvent,
-} from '@onday/shared';
+import { BRAND, formatWon, parseAmount, sanitizeRemitLink, type PublicEvent, type Terms } from '@onday/shared';
 import { fetchPublicEvent, savePendingClaim, submitContribution, trackMetric } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { useEventMode } from '../../lib/theme';
 import { useAuth } from '../../lib/auth';
 import { EventInfo } from '../../components/EventInfo';
 
-type Step = 'form' | 'send' | 'done';
+type Side = PublicEvent['sides'][number];
 
 /**
- * 하객 페이지 /e/:slug — 설치·로그인 없이 끝까지.
- * 입력 → 송금(토스/카카오페이 링크 또는 계좌 복사) → "보냈어요" → (선택) 가입 권유.
- * 송금 전에는 절대 가입을 요구하지 않는다.
+ * 하객 페이지 /e/:slug (QR로 들어오는 곳) — 설치·로그인 없이 끝까지.
  *
- * 로그인은 선택: 페이지 어디서든 카카오 로그인할 수 있다.
- *  - 로그인 상태로 "보냈어요" → 그 신고를 바로 내 계정에 연결 (claim_contribution)
- *  - 비로그인 → 신고는 주최자에게 그대로 전달되지만 내 계정과는 연결되지 않는다.
- *    (이 기기에 claim 토큰을 보관해 두었다가, 나중에 가입하면 연결할 수 있다)
+ *  1) 계좌가 먼저: 측을 고르면 바로 계좌·송금 버튼이 보인다.
+ *  2) 기록 남기기는 선택: 이름·금액을 적고 버튼을 누르면 주최 측 명단에 기록된다.
+ *     이 버튼은 송금이 아니다 → 기록 영역 위와 버튼 바로 위, 두 곳에 반드시 안내한다.
+ *  3) 로그인도 선택:
+ *     - 로그인 상태로 기록 → 그 기록을 바로 내 계정에 연결 (claim_contribution)
+ *     - 비로그인 → 기록은 주최자에게 전달되지만 내 계정과 연결되지 않는다.
+ *       (이 기기에 claim 토큰을 보관해 두었다가 나중에 가입하면 연결할 수 있다)
  */
 export function GuestEventPage() {
   const { slug = '' } = useParams();
   const [event, setEvent] = useState<PublicEvent | null | undefined>(undefined);
   const terms = useEventMode(event?.mode);
-  const { session, profile } = useAuth();
-  const draftKey = `onday.draft.${slug}`;
-  const draft = useMemo(() => {
-    try {
-      return JSON.parse(sessionStorage.getItem(draftKey) ?? '{}') as Partial<Record<'sideId' | 'name' | 'amountText' | 'memo' | 'message', string>>;
-    } catch {
-      return {};
-    }
-  }, [draftKey]);
+  const [sideId, setSideId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchPublicEvent(slug).then(setEvent, () => setEvent(null));
   }, [slug]);
-
-  const [step, setStep] = useState<Step>('form');
-  // 로그인하러 카카오에 다녀와도 입력값이 남도록 sessionStorage에 임시 보관
-  const [sideId, setSideId] = useState<string | null>(draft.sideId ?? null);
-  const [name, setName] = useState(draft.name ?? '');
-  const [amountText, setAmountText] = useState(draft.amountText ?? '');
-  const [memo, setMemo] = useState(draft.memo ?? '');
-  const [message, setMessage] = useState(draft.message ?? '');
-  const [linked, setLinked] = useState(false);
-
-  useEffect(() => {
-    sessionStorage.setItem(draftKey, JSON.stringify({ sideId: sideId ?? undefined, name, amountText, memo, message }));
-  }, [draftKey, sideId, name, amountText, memo, message]);
-
-  // 로그인한 경우 이름 미리 채우기
-  useEffect(() => {
-    if (profile?.name && !name) setName(profile.name);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile]);
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [copied, setCopied] = useState(false);
-
-  const amount = parseAmount(amountText);
-  const side = useMemo(() => event?.sides.find((s) => s.id === sideId) ?? null, [event, sideId]);
-  const isCondolence = event?.mode === 'condolence';
 
   // 측이 하나뿐이면 자동 선택
   useEffect(() => {
@@ -84,181 +44,224 @@ export function GuestEventPage() {
       </main>
     );
 
-  function goSend(e: FormEvent) {
-    e.preventDefault();
-    if (!name.trim()) return setError('이름을 입력해 주세요.');
-    if (event!.sides.length > 0 && !sideId) return setError('누구 측인지 선택해 주세요.');
-    if (!amount) return setError('금액을 숫자로 입력해 주세요.');
-    setError(null);
-    setStep('send');
-    window.scrollTo(0, 0);
-  }
-
-  async function copyAccount() {
-    if (!side) return;
-    await navigator.clipboard.writeText(side.account_number ?? '');
-    setCopied(true);
-    trackMetric(slug, 'account_copy');
-  }
-
-  async function report() {
-    setSubmitting(true);
-    const res = await submitContribution({ slug, sideId, guestName: name, amount: amount!, memo, message });
-    setSubmitting(false);
-    if (res.ok) {
-      sessionStorage.removeItem(draftKey);
-      if (res.id !== 'demo') {
-        // 로그인 상태면 바로 내 계정에 연결, 아니면 나중에 가입할 때 연결하도록 보관
-        const claimed = session && supabase ? !(await supabase.rpc('claim_contribution', { p_id: res.id, p_token: res.claimToken })).error : false;
-        if (!claimed) savePendingClaim(res.id, res.claimToken);
-        setLinked(claimed);
-      }
-      setStep('done');
-      window.scrollTo(0, 0);
-    } else {
-      setError(
-        res.error === 'rate_limited'
-          ? '잠시 후 다시 시도해 주세요.'
-          : res.error === 'network'
-            ? '인터넷 연결을 확인해 주세요.'
-            : '전달하지 못했습니다. 다시 시도해 주세요.',
-      );
-    }
-  }
-
-  const toss = sanitizeRemitLink(side?.toss_link, 'toss');
-  const kakaopay = sanitizeRemitLink(side?.kakaopay_link, 'kakaopay');
+  const isCondolence = event.mode === 'condolence';
+  const side = event.sides.find((s) => s.id === sideId) ?? null;
 
   return (
     <main className="page">
       <EventInfo event={event} />
-      {step !== 'done' && <LoginBar slug={slug} />}
 
-      {step === 'form' && (
-        <form className="card" onSubmit={goSend} noValidate>
-          <h2>{terms.money} 전하기</h2>
-
-          <label className="field">
-            <span>
-              이름<b className="req">*</b>
-            </span>
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={40} />
-          </label>
-
-          {event.sides.length > 1 && (
-            <fieldset className="field" style={{ border: 0, padding: 0, margin: '0 0 var(--space-4)' }}>
-              <span style={{ display: 'block', fontWeight: 700, marginBottom: 'var(--space-2)' }}>
-                누구 측<b className="req">*</b>
-              </span>
-              <div className="chips">
-                {event.sides.map((s) => (
-                  <button type="button" key={s.id} className="chip" aria-pressed={sideId === s.id} onClick={() => setSideId(s.id)}>
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-          )}
-
-          <label className="field">
-            <span>
-              금액<b className="req">*</b>
-            </span>
-            <input
-              className="input"
-              inputMode="numeric"
-              value={amount ? amount.toLocaleString('ko-KR') : ''}
-              onChange={(e) => setAmountText(e.target.value)}
-              placeholder="예: 100,000"
-            />
-            {amount ? <small className="muted">{formatWon(amount)}</small> : null}
-          </label>
-
-          <label className="field">
-            <span>메모 (선택)</span>
-            <input className="input" value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={100} placeholder="예: ○○팀 일동, 부모님 대신" />
-          </label>
-
-          <label className="field">
-            <span>{terms.message} (선택)</span>
-            <textarea className="input" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={1000} placeholder={terms.messagePlaceholder} />
-          </label>
-
-          {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
-          <button className="btn btn-primary btn-block" type="submit">
-            다음
-          </button>
-        </form>
-      )}
-
-      {step === 'send' && (
-        <section className="card stack">
-          <h2>{terms.accountSection}</h2>
-          <p>
-            <b>{side?.label}</b> · {formatWon(amount!)}
-          </p>
-
-          {toss && (
-            <a className="btn btn-block" href={toss} target="_blank" rel="noopener noreferrer" onClick={() => trackMetric(slug, 'toss_click')}>
-              토스로 보내기
-            </a>
-          )}
-          {kakaopay && (
-            <a className="btn btn-block" href={kakaopay} target="_blank" rel="noopener noreferrer" onClick={() => trackMetric(slug, 'kakaopay_click')}>
-              카카오페이로 보내기
-            </a>
-          )}
-          {(toss || kakaopay) && <p className="small muted">송금 앱에서 금액을 직접 입력해 주세요.</p>}
-
-          {side?.account_number && (
-            <div className="notice">
-              <p style={{ margin: 0 }}>{accountCopyText(side.bank_name, side.account_number, side.account_holder)}</p>
-              <button type="button" className="btn btn-block" style={{ marginTop: 'var(--space-3)' }} onClick={copyAccount}>
-                {copied ? '복사했어요' : '계좌번호 복사'}
+      {/* 1) 계좌 먼저 */}
+      <section className="card stack">
+        <h2>{terms.accountSection}</h2>
+        {event.sides.length > 1 && (
+          <div className="chips" role="group" aria-label="누구 측">
+            {event.sides.map((s) => (
+              <button type="button" key={s.id} className="chip" aria-pressed={sideId === s.id} onClick={() => setSideId(s.id)}>
+                {s.label}
               </button>
-              <p className="small muted" style={{ margin: 'var(--space-2) 0 0' }}>
-                복사한 뒤 사용하시는 은행 앱에서 보내 주세요.
-              </p>
-            </div>
-          )}
+            ))}
+          </div>
+        )}
+        {side ? <AccountBox side={side} slug={slug} /> : <p className="muted">누구 측인지 고르시면 계좌가 보입니다.</p>}
+      </section>
 
-          <hr style={{ border: 0, borderTop: '1px solid var(--color-border)' }} />
-          <p>보내신 뒤 아래 버튼을 눌러 주세요. 주최 측 명단에 기록됩니다.</p>
-          {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
-          <button className="btn btn-primary btn-block" onClick={report} disabled={submitting}>
-            {submitting ? '전달 중…' : terms.reportedCta}
-          </button>
-          <button className="btn btn-ghost btn-block" onClick={() => setStep('form')}>
-            입력 내용 고치기
-          </button>
-        </section>
-      )}
-
-      {step === 'done' && <DoneStep thanks={terms.thanks} slug={slug} condolence={isCondolence} linked={linked} loggedIn={!!session} />}
+      {/* 2) 기록 남기기 (선택) */}
+      <RecordSection event={event} slug={slug} side={side} terms={terms} />
 
       {/* 수요 검증: 화환 버튼 자리만. 조의 모드에서는 상업적 요소를 두지 않는다. */}
-      {!isCondolence && step !== 'send' && (
-        <WreathPlaceholder slug={slug} />
-      )}
+      {!isCondolence && <WreathPlaceholder slug={slug} />}
 
       <p className="footer-brand">{isCondolence ? BRAND.name : BRAND.slogan}</p>
     </main>
   );
 }
 
-/** 선택 로그인 띠: 로그인하면 보낸 기록이 내 장부에 연결된다는 것만 알린다. 송금을 막지 않는다. */
+function AccountBox({ side, slug }: { side: Side; slug: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setCopied(false), [side.id]);
+  const toss = sanitizeRemitLink(side.toss_link, 'toss');
+  const kakaopay = sanitizeRemitLink(side.kakaopay_link, 'kakaopay');
+
+  async function copy() {
+    await navigator.clipboard.writeText(side.account_number ?? '');
+    setCopied(true);
+    trackMetric(slug, 'account_copy');
+  }
+
+  return (
+    <div className="stack">
+      {side.account_number ? (
+        <div className="notice" style={{ margin: 0 }}>
+          <p style={{ margin: 0, fontSize: 'var(--text-lg)', fontWeight: 700 }}>{side.account_number}</p>
+          <p style={{ margin: 0 }}>
+            {side.bank_name} {side.account_holder && `· 예금주 ${side.account_holder}`}
+          </p>
+          <button type="button" className="btn btn-primary btn-block" style={{ marginTop: 'var(--space-3)' }} onClick={copy}>
+            {copied ? '복사했어요' : '계좌번호 복사'}
+          </button>
+        </div>
+      ) : (
+        <p className="muted">등록된 계좌가 없습니다.</p>
+      )}
+      {toss && (
+        <a className="btn btn-block" href={toss} target="_blank" rel="noopener noreferrer" onClick={() => trackMetric(slug, 'toss_click')}>
+          토스로 보내기
+        </a>
+      )}
+      {kakaopay && (
+        <a className="btn btn-block" href={kakaopay} target="_blank" rel="noopener noreferrer" onClick={() => trackMetric(slug, 'kakaopay_click')}>
+          카카오페이로 보내기
+        </a>
+      )}
+      <p className="small muted" style={{ margin: 0 }}>
+        송금은 사용하시는 은행 앱{toss || kakaopay ? '이나 위 버튼' : ''}에서 직접 해 주세요. 금액은 송금 앱에서 입력합니다.
+      </p>
+    </div>
+  );
+}
+
+/** 이 버튼은 송금이 아니라는 안내. 눈에 띄게, 조의 모드에서는 이모지 없이 */
+function NotTransferNotice({ text, condolence }: { text: string; condolence: boolean }) {
+  return (
+    <div
+      role="note"
+      style={{
+        border: '2px solid var(--color-accent)',
+        borderRadius: 'var(--radius)',
+        padding: 'var(--space-3) var(--space-4)',
+        background: 'var(--color-surface)',
+      }}
+    >
+      <b>{condolence ? '안내' : '⚠ 꼭 읽어 주세요'}</b>
+      <p style={{ margin: 'var(--space-1) 0 0' }}>{text}</p>
+    </div>
+  );
+}
+
+function RecordSection({ event, slug, side, terms }: { event: PublicEvent; slug: string; side: Side | null; terms: Terms }) {
+  const { session, profile } = useAuth();
+  const condolence = event.mode === 'condolence';
+
+  // 로그인하러 카카오에 다녀와도 입력값이 남도록 sessionStorage에 임시 보관
+  const draftKey = `onday.draft.${slug}`;
+  const draft = useMemo(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(draftKey) ?? '{}') as Partial<Record<'name' | 'amountText' | 'memo' | 'message', string>>;
+    } catch {
+      return {};
+    }
+  }, [draftKey]);
+  const [name, setName] = useState(draft.name ?? '');
+  const [amountText, setAmountText] = useState(draft.amountText ?? '');
+  const [memo, setMemo] = useState(draft.memo ?? '');
+  const [message, setMessage] = useState(draft.message ?? '');
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [done, setDone] = useState<null | { linked: boolean }>(null);
+  const amount = parseAmount(amountText);
+
+  useEffect(() => {
+    sessionStorage.setItem(draftKey, JSON.stringify({ name, amountText, memo, message }));
+  }, [draftKey, name, amountText, memo, message]);
+
+  // 로그인한 경우 이름 미리 채우기
+  useEffect(() => {
+    if (profile?.name && !name) setName(profile.name);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile]);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (event.sides.length > 0 && !side) return setError('위에서 누구 측인지 먼저 골라 주세요.');
+    if (!name.trim()) return setError('이름을 입력해 주세요.');
+    if (!amount) return setError('보내신 금액을 숫자로 입력해 주세요.');
+    setError(null);
+    setSubmitting(true);
+    const res = await submitContribution({ slug, sideId: side?.id ?? null, guestName: name, amount, memo, message });
+    if (!res.ok) {
+      setSubmitting(false);
+      return setError(
+        res.error === 'rate_limited'
+          ? '잠시 후 다시 시도해 주세요.'
+          : res.error === 'network'
+            ? '인터넷 연결을 확인해 주세요.'
+            : '기록하지 못했습니다. 다시 시도해 주세요.',
+      );
+    }
+    sessionStorage.removeItem(draftKey);
+    let linked = false;
+    if (res.id !== 'demo') {
+      // 로그인 상태면 바로 내 계정에 연결, 아니면 나중에 가입할 때 연결하도록 보관
+      linked = !!(session && supabase) && !(await supabase.rpc('claim_contribution', { p_id: res.id, p_token: res.claimToken })).error;
+      if (!linked) savePendingClaim(res.id, res.claimToken);
+    }
+    setSubmitting(false);
+    setDone({ linked });
+  }
+
+  if (done) return <DoneCard terms={terms} slug={slug} linked={done.linked} loggedIn={!!session} />;
+
+  return (
+    <form className="card" onSubmit={submit} noValidate>
+      <h2>{terms.recordSection}</h2>
+      <NotTransferNotice text={terms.notTransferNotice} condolence={condolence} />
+      <div style={{ marginTop: 'var(--space-4)' }}>
+        <LoginBar slug={slug} />
+      </div>
+
+      <label className="field">
+        <span>
+          이름<b className="req">*</b>
+        </span>
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={40} />
+      </label>
+      <label className="field">
+        <span>
+          보내신 금액<b className="req">*</b>
+        </span>
+        <input
+          className="input"
+          inputMode="numeric"
+          value={amount ? amount.toLocaleString('ko-KR') : ''}
+          onChange={(e) => setAmountText(e.target.value)}
+          placeholder="예: 100,000"
+        />
+        {amount ? <small className="muted">{formatWon(amount)}</small> : null}
+      </label>
+      <label className="field">
+        <span>메모 (선택)</span>
+        <input className="input" value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={100} placeholder="예: ○○팀 일동, 부모님 대신" />
+      </label>
+      <label className="field">
+        <span>{terms.message} (선택)</span>
+        <textarea className="input" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={1000} placeholder={terms.messagePlaceholder} />
+      </label>
+
+      {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
+      <p className="small" style={{ fontWeight: 700, marginBottom: 'var(--space-2)' }}>
+        ※ 기록만 남습니다. 돈은 이체되지 않습니다.
+      </p>
+      <button className="btn btn-primary btn-block" disabled={submitting}>
+        {submitting ? '기록 중…' : terms.reportedCta}
+      </button>
+    </form>
+  );
+}
+
+/** 선택 로그인: 로그인하면 남긴 기록이 내 계정(장부)에 연결된다. 송금·기록을 막지 않는다. */
 function LoginBar({ slug }: { slug: string }) {
   const { session, profile, signInWithKakao } = useAuth();
   const [demoNote, setDemoNote] = useState(false);
   if (session)
     return (
-      <p className="small muted" style={{ margin: '0 0 var(--space-4)' }}>
-        <b>{profile?.name ?? '내 계정'}</b>으로 로그인됨 · 보내신 기록이 내 장부에 연결됩니다.
+      <p className="small muted">
+        <b>{profile?.name ?? '내 계정'}</b>으로 로그인됨 · 남기신 기록이 내 장부에 연결됩니다.
       </p>
     );
   return (
-    <div className="row small" style={{ justifyContent: 'space-between', margin: '0 0 var(--space-4)' }}>
-      <span className="muted">로그인하면 보낸 기록이 내 장부에 저장돼요. (선택)</span>
+    <div className="row small" style={{ justifyContent: 'space-between', marginBottom: 'var(--space-4)' }}>
+      <span className="muted">로그인하고 남기면 내 장부에도 저장돼요. 로그인하지 않아도 기록은 전달됩니다.</span>
       <button
         type="button"
         className="btn btn-kakao"
@@ -272,37 +275,34 @@ function LoginBar({ slug }: { slug: string }) {
   );
 }
 
-function DoneStep({ thanks, slug, condolence, linked, loggedIn }: { thanks: string; slug: string; condolence: boolean; linked: boolean; loggedIn: boolean }) {
+function DoneCard({ terms, slug, linked, loggedIn }: { terms: Terms; slug: string; linked: boolean; loggedIn: boolean }) {
   const { signInWithKakao } = useAuth();
-  if (linked)
-    return (
-      <section className="card stack">
-        <h2>{thanks}</h2>
+  return (
+    <section className="card stack">
+      <h2>{terms.thanks}</h2>
+      <p className="small muted" style={{ margin: 0 }}>
+        아직 송금하지 않으셨다면 위 계좌로 보내 주세요. 기록만으로는 돈이 보내지지 않습니다.
+      </p>
+      {linked ? (
         <p className="notice" style={{ margin: 0 }}>
           내 계정에 연결했어요. 주최 측이 입금을 확인하면 내 장부에 "보낸 기록"으로 저장됩니다.
         </p>
-      </section>
-    );
-  return (
-    <section className="card stack">
-      <h2>{thanks}</h2>
-      {loggedIn && <p className="small" style={{ color: 'var(--danger)' }}>내 계정 연결에 실패했습니다. 전달은 정상적으로 되었습니다.</p>}
-      <div className="notice">
-        <p style={{ fontWeight: 700 }}>보낸 기록 저장하기</p>
-        <p className="small">
-          가입하면 오늘 보낸 기록이 내 장부에 남아, 다음 경조사 때 이력을 바로 확인할 수 있어요. 가입하지 않아도 전달은 이미 끝났습니다.
-        </p>
-        <button
-          className="btn btn-kakao btn-block"
-          onClick={() => {
-            trackMetric(slug, 'signup_prompt_click');
-            void signInWithKakao('/me/claim');
-          }}
-        >
-          카카오로 1초 가입
-        </button>
-      </div>
-      {!condolence && <p className="small muted">창을 닫으셔도 됩니다.</p>}
+      ) : (
+        <div className="notice" style={{ margin: 0 }}>
+          {loggedIn && <p className="small" style={{ color: 'var(--danger)' }}>내 계정 연결에 실패했습니다. 기록은 정상적으로 전달되었습니다.</p>}
+          <p style={{ fontWeight: 700 }}>내 장부에도 저장하기</p>
+          <p className="small">가입하면 이 기록이 내 장부에 남아, 다음 경조사 때 이력을 바로 확인할 수 있어요.</p>
+          <button
+            className="btn btn-kakao btn-block"
+            onClick={() => {
+              trackMetric(slug, 'signup_prompt_click');
+              if (supabase) void signInWithKakao('/me/claim');
+            }}
+          >
+            카카오로 1초 가입
+          </button>
+        </div>
+      )}
     </section>
   );
 }
