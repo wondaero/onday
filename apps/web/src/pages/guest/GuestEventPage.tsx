@@ -9,6 +9,7 @@ import {
   type PublicEvent,
 } from '@onday/shared';
 import { fetchPublicEvent, savePendingClaim, submitContribution, trackMetric } from '../../lib/api';
+import { supabase } from '../../lib/supabase';
 import { useEventMode } from '../../lib/theme';
 import { useAuth } from '../../lib/auth';
 import { EventInfo } from '../../components/EventInfo';
@@ -19,22 +20,48 @@ type Step = 'form' | 'send' | 'done';
  * 하객 페이지 /e/:slug — 설치·로그인 없이 끝까지.
  * 입력 → 송금(토스/카카오페이 링크 또는 계좌 복사) → "보냈어요" → (선택) 가입 권유.
  * 송금 전에는 절대 가입을 요구하지 않는다.
+ *
+ * 로그인은 선택: 페이지 어디서든 카카오 로그인할 수 있다.
+ *  - 로그인 상태로 "보냈어요" → 그 신고를 바로 내 계정에 연결 (claim_contribution)
+ *  - 비로그인 → 신고는 주최자에게 그대로 전달되지만 내 계정과는 연결되지 않는다.
+ *    (이 기기에 claim 토큰을 보관해 두었다가, 나중에 가입하면 연결할 수 있다)
  */
 export function GuestEventPage() {
   const { slug = '' } = useParams();
   const [event, setEvent] = useState<PublicEvent | null | undefined>(undefined);
   const terms = useEventMode(event?.mode);
+  const { session, profile } = useAuth();
+  const draftKey = `onday.draft.${slug}`;
+  const draft = useMemo(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(draftKey) ?? '{}') as Partial<Record<'sideId' | 'name' | 'amountText' | 'memo' | 'message', string>>;
+    } catch {
+      return {};
+    }
+  }, [draftKey]);
 
   useEffect(() => {
     fetchPublicEvent(slug).then(setEvent, () => setEvent(null));
   }, [slug]);
 
   const [step, setStep] = useState<Step>('form');
-  const [sideId, setSideId] = useState<string | null>(null);
-  const [name, setName] = useState('');
-  const [amountText, setAmountText] = useState('');
-  const [memo, setMemo] = useState('');
-  const [message, setMessage] = useState('');
+  // 로그인하러 카카오에 다녀와도 입력값이 남도록 sessionStorage에 임시 보관
+  const [sideId, setSideId] = useState<string | null>(draft.sideId ?? null);
+  const [name, setName] = useState(draft.name ?? '');
+  const [amountText, setAmountText] = useState(draft.amountText ?? '');
+  const [memo, setMemo] = useState(draft.memo ?? '');
+  const [message, setMessage] = useState(draft.message ?? '');
+  const [linked, setLinked] = useState(false);
+
+  useEffect(() => {
+    sessionStorage.setItem(draftKey, JSON.stringify({ sideId: sideId ?? undefined, name, amountText, memo, message }));
+  }, [draftKey, sideId, name, amountText, memo, message]);
+
+  // 로그인한 경우 이름 미리 채우기
+  useEffect(() => {
+    if (profile?.name && !name) setName(profile.name);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -79,7 +106,13 @@ export function GuestEventPage() {
     const res = await submitContribution({ slug, sideId, guestName: name, amount: amount!, memo, message });
     setSubmitting(false);
     if (res.ok) {
-      if (res.id !== 'demo') savePendingClaim(res.id, res.claimToken);
+      sessionStorage.removeItem(draftKey);
+      if (res.id !== 'demo') {
+        // 로그인 상태면 바로 내 계정에 연결, 아니면 나중에 가입할 때 연결하도록 보관
+        const claimed = session && supabase ? !(await supabase.rpc('claim_contribution', { p_id: res.id, p_token: res.claimToken })).error : false;
+        if (!claimed) savePendingClaim(res.id, res.claimToken);
+        setLinked(claimed);
+      }
       setStep('done');
       window.scrollTo(0, 0);
     } else {
@@ -99,6 +132,7 @@ export function GuestEventPage() {
   return (
     <main className="page">
       <EventInfo event={event} />
+      {step !== 'done' && <LoginBar slug={slug} />}
 
       {step === 'form' && (
         <form className="card" onSubmit={goSend} noValidate>
@@ -200,7 +234,7 @@ export function GuestEventPage() {
         </section>
       )}
 
-      {step === 'done' && <DoneStep thanks={terms.thanks} slug={slug} condolence={isCondolence} />}
+      {step === 'done' && <DoneStep thanks={terms.thanks} slug={slug} condolence={isCondolence} linked={linked} loggedIn={!!session} />}
 
       {/* 수요 검증: 화환 버튼 자리만. 조의 모드에서는 상업적 요소를 두지 않는다. */}
       {!isCondolence && step !== 'send' && (
@@ -212,11 +246,47 @@ export function GuestEventPage() {
   );
 }
 
-function DoneStep({ thanks, slug, condolence }: { thanks: string; slug: string; condolence: boolean }) {
+/** 선택 로그인 띠: 로그인하면 보낸 기록이 내 장부에 연결된다는 것만 알린다. 송금을 막지 않는다. */
+function LoginBar({ slug }: { slug: string }) {
+  const { session, profile, signInWithKakao } = useAuth();
+  const [demoNote, setDemoNote] = useState(false);
+  if (session)
+    return (
+      <p className="small muted" style={{ margin: '0 0 var(--space-4)' }}>
+        <b>{profile?.name ?? '내 계정'}</b>으로 로그인됨 · 보내신 기록이 내 장부에 연결됩니다.
+      </p>
+    );
+  return (
+    <div className="row small" style={{ justifyContent: 'space-between', margin: '0 0 var(--space-4)' }}>
+      <span className="muted">로그인하면 보낸 기록이 내 장부에 저장돼요. (선택)</span>
+      <button
+        type="button"
+        className="btn btn-kakao"
+        style={{ minHeight: 44, padding: '0 var(--space-4)' }}
+        onClick={() => (supabase ? void signInWithKakao(`/e/${slug}`) : setDemoNote(true))}
+      >
+        카카오 로그인
+      </button>
+      {demoNote && <span className="muted">예시 화면에서는 로그인할 수 없습니다.</span>}
+    </div>
+  );
+}
+
+function DoneStep({ thanks, slug, condolence, linked, loggedIn }: { thanks: string; slug: string; condolence: boolean; linked: boolean; loggedIn: boolean }) {
   const { signInWithKakao } = useAuth();
+  if (linked)
+    return (
+      <section className="card stack">
+        <h2>{thanks}</h2>
+        <p className="notice" style={{ margin: 0 }}>
+          내 계정에 연결했어요. 주최 측이 입금을 확인하면 내 장부에 "보낸 기록"으로 저장됩니다.
+        </p>
+      </section>
+    );
   return (
     <section className="card stack">
       <h2>{thanks}</h2>
+      {loggedIn && <p className="small" style={{ color: 'var(--danger)' }}>내 계정 연결에 실패했습니다. 전달은 정상적으로 되었습니다.</p>}
       <div className="notice">
         <p style={{ fontWeight: 700 }}>보낸 기록 저장하기</p>
         <p className="small">
