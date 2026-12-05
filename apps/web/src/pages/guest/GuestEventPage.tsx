@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabase';
 import { useEventMode } from '../../lib/theme';
 import { useAuth } from '../../lib/auth';
 import { EventInfo } from '../../components/EventInfo';
+import { photoUrl } from '../../lib/photo';
 
 type Side = PublicEvent['sides'][number];
 
@@ -58,6 +59,7 @@ export function GuestEventPage() {
 
   return (
     <main className="page">
+      <ThanksCard event={event} />
       <EventInfo event={event} />
 
       {/* 1) 계좌 먼저 */}
@@ -337,5 +339,23 @@ function WreathPlaceholder({ slug }: { slug: string }) {
       </button>
       {clicked && <p className="small muted" style={{ marginTop: 'var(--space-2)' }}>준비 중인 기능이에요. 관심 가져 주셔서 감사합니다.</p>}
     </div>
+  );
+}
+
+/** 행사가 끝난 뒤: 주최 측이 올린 대표 사진 1장 + 감사 인사 (get_public_event가 행사 시작 뒤에만 준다) */
+function ThanksCard({ event }: { event: PublicEvent }) {
+  const src = photoUrl(event.cover_photo_path);
+  if (!src && !event.thanks_message) return null;
+  return (
+    <section className="card" style={{ padding: 0, overflow: 'hidden' }}>
+      {src && (
+        <img
+          src={src}
+          alt={`${event.title} 대표 사진`}
+          style={{ display: 'block', width: '100%', maxHeight: '55vh', objectFit: 'cover' }}
+        />
+      )}
+      {event.thanks_message && <p style={{ margin: 0, padding: 'var(--space-4)', whiteSpace: 'pre-line' }}>{event.thanks_message}</p>}
+    </section>
   );
 }

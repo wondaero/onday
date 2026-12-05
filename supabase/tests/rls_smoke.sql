@@ -143,3 +143,33 @@ do $$ begin
   raise exception 'should fail';
 exception when others then raise notice 'stranger cannot record: %', sqlerrm; end $$;
 reset role;
+
+-- 대표 사진: 구성원은 자기 행사 폴더에만 올리고, 하객 페이지에는 행사 시작 뒤에만 나온다
+select id as ev_id, public_slug as ev_slug from events limit 1 \gset
+update events set starts_at = now() + interval '30 days';
+set role authenticated; set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+insert into storage.objects (bucket_id, name) values ('event-photos', :'ev_id' || '/a.jpg');
+select count(*) as member_photo_uploaded from storage.objects;
+update events set cover_photo_path = id::text || '/a.jpg', thanks_message = '감사합니다';
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select set_config('test.ev', :'ev_id', false);
+do $$ begin
+  insert into storage.objects (bucket_id, name) values ('event-photos', current_setting('test.ev') || '/x.jpg');
+  raise exception 'should fail';
+exception when others then raise notice 'non-member upload blocked: %', sqlerrm; end $$;
+do $$ begin
+  insert into storage.objects (bucket_id, name) values ('event-photos', 'not-a-uuid/x.jpg');
+  raise exception 'should fail';
+exception when others then raise notice 'bad folder blocked: %', sqlerrm; end $$;
+reset role;
+set role anon;
+select (get_public_event(:'ev_slug') ->> 'title') is not null as found, get_public_event(:'ev_slug') ->> 'cover_photo_path' is null as hidden_before_event;
+reset role;
+update events set starts_at = now() - interval '1 day';
+set role anon;
+select get_public_event(:'ev_slug') ->> 'thanks_message' as shown_after_event;
+reset role;
+do $$ begin
+  update public.events set cover_photo_path = 'other/a.jpg';
+  raise exception 'should fail';
+exception when others then raise notice 'path outside event folder blocked: %', sqlerrm; end $$;

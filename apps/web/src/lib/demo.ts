@@ -38,7 +38,16 @@ const funeral: PublicEvent = {
   sides: [{ id: 'd5', code: 'sj', label: '상주', bank_name: '예시은행', account_number: '444-4444-4444', account_holder: '김철수', toss_link: null, kakaopay_link: null }],
 };
 
-export const DEMO_EVENTS: Record<string, PublicEvent> = { demo: wedding, 'demo-funeral': funeral };
+/** 행사가 끝난 뒤의 하객 화면 (대표 사진 + 감사 인사) */
+const weddingAfter: PublicEvent = {
+  ...wedding,
+  slug: 'demo-after',
+  starts_at: new Date(Date.now() - 2 * 86400000).toISOString(),
+  cover_photo_path: 'demo/wedding-cover.svg',
+  thanks_message: '바쁘신 중에도 함께해 주셔서 감사합니다. 보내 주신 마음 잊지 않고 잘 살겠습니다.',
+};
+
+export const DEMO_EVENTS: Record<string, PublicEvent> = { demo: wedding, 'demo-funeral': funeral, 'demo-after': weddingAfter };
 
 export const DEMO_INVITATIONS: Record<string, Invitation> = {
   demo: {

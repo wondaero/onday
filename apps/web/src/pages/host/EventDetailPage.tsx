@@ -9,6 +9,7 @@ import { formatEventDate } from '../../components/EventInfo';
 import { useEventMode } from '../../lib/theme';
 import { appUrl } from '../../lib/url';
 import { DEMO_EVENTS } from '../../lib/demo';
+import { PHOTO_BUCKET, photoUrl, shrinkImage } from '../../lib/photo';
 
 interface Detail {
   id: string;
@@ -20,6 +21,8 @@ interface Detail {
   starts_at: string;
   owner_id: string;
   join_token: string;
+  cover_photo_path: string | null;
+  thanks_message: string | null;
   sides: Array<{ code: string; label: string; bank_name: string | null; account_number: string | null }>;
 }
 
@@ -34,7 +37,7 @@ export function EventDetailPage() {
     if (!supabase) {
       // 미리보기: 예시 행사
       const d = DEMO_EVENTS.demo!;
-      return { id: 'demo', ...d, owner_id: 'demo-owner', join_token: 'demo', sides: d.sides.map((s) => ({ code: s.code, label: s.label, bank_name: s.bank_name, account_number: s.account_number })) };
+      return { id: 'demo', ...d, owner_id: 'demo-owner', join_token: 'demo', cover_photo_path: null, thanks_message: null, sides: d.sides.map((s) => ({ code: s.code, label: s.label, bank_name: s.bank_name, account_number: s.account_number })) };
     }
     const { data } = await supabase.from('events').select('*, event_sides(code, label, bank_name, account_number, sort_order)').eq('id', id).maybeSingle();
     if (!data) return null;
@@ -47,6 +50,8 @@ export function EventDetailPage() {
   if (!ev) return <p className="page muted">불러오는 중…</p>;
   const allUrl = appUrl(`/e/${ev.slug}`);
   const isOwner = !supabase || ev.owner_id === session?.user.id;
+  const started = Date.parse(ev.starts_at) <= Date.now();
+  const photo = ev.mode === 'celebration' && <CoverPhotoCard ev={ev} started={started} />;
 
   return (
     <main className="page">
@@ -60,6 +65,8 @@ export function EventDetailPage() {
         {isOwner ? '행사 정보·계좌 수정' : '내 계좌 추가·수정'}
       </Link>
       {isOwner && <InviteCard eventId={ev.id} initialToken={ev.join_token} title={ev.title} />}
+
+      {started && photo}
 
       <h2>측별 QR (종이 청첩장용)</h2>
       <p className="small muted">각 청첩장에 해당하는 QR을 넣으세요. 찍으면 그 계좌가 바로 보입니다.</p>
@@ -85,6 +92,7 @@ export function EventDetailPage() {
           알릴 사람 고르기
         </Link>
       </div>
+      {!started && photo}
     </main>
   );
 }
@@ -181,6 +189,115 @@ function InviteCard({ eventId, initialToken, title }: { eventId: string; initial
           링크 새로 만들기 (이전 링크 무효)
         </button>
       )}
+    </section>
+  );
+}
+
+/**
+ * 대표 사진 1장 + 감사 인사. 행사가 끝나면 하객 페이지 맨 위에 보인다.
+ * 구성원 누구나 올리고 바꿀 수 있다. 새로 올리면 이전 사진은 지운다 (대표 1장).
+ */
+function CoverPhotoCard({ ev, started }: { ev: Detail; started: boolean }) {
+  const [path, setPath] = useState(ev.cover_photo_path);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [thanks, setThanks] = useState(ev.thanks_message ?? '');
+  const [savedThanks, setSavedThanks] = useState(ev.thanks_message ?? '');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const src = preview ?? photoUrl(path);
+
+  async function upload(file: File) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const blob = await shrinkImage(file);
+      if (!supabase) {
+        setPreview(URL.createObjectURL(blob));
+        setMsg('예시 화면이라 저장되지 않아요.');
+        return;
+      }
+      const sb = requireSupabase();
+      const next = `${ev.id}/${crypto.randomUUID()}.jpg`;
+      const up = await sb.storage.from(PHOTO_BUCKET).upload(next, blob, { contentType: 'image/jpeg' });
+      if (up.error) throw up.error;
+      const { error } = await sb.from('events').update({ cover_photo_path: next }).eq('id', ev.id);
+      if (error) {
+        await sb.storage.from(PHOTO_BUCKET).remove([next]);
+        throw error;
+      }
+      if (path) await sb.storage.from(PHOTO_BUCKET).remove([path]); // 이전 대표 사진 정리
+      setPath(next);
+      setPreview(null);
+      setMsg('올렸어요.');
+    } catch {
+      setMsg('사진을 올리지 못했습니다. 다시 시도해 주세요.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removePhoto() {
+    if (!confirm('대표 사진을 지울까요?')) return;
+    if (supabase && path) {
+      const sb = requireSupabase();
+      await sb.from('events').update({ cover_photo_path: null }).eq('id', ev.id);
+      await sb.storage.from(PHOTO_BUCKET).remove([path]);
+    }
+    setPath(null);
+    setPreview(null);
+  }
+
+  async function saveThanks() {
+    if (!supabase) return setMsg('예시 화면이라 저장되지 않아요.');
+    const { error } = await requireSupabase().from('events').update({ thanks_message: thanks.trim() || null }).eq('id', ev.id);
+    if (error) return setMsg('감사 인사를 저장하지 못했습니다.');
+    setSavedThanks(thanks);
+    setMsg('저장했어요.');
+  }
+
+  return (
+    <section className="card stack">
+      <h2 style={{ margin: 0 }}>대표 사진 · 감사 인사</h2>
+      <p className="small muted" style={{ margin: 0 }}>
+        {started ? '하객 페이지 맨 위에 보이고 있어요.' : '행사가 끝나면 하객 페이지 맨 위에 보여요. 그 전에는 하객에게 보이지 않아요.'} 사진은 1장만 둘 수 있어요.
+      </p>
+      {src && <img src={src} alt="대표 사진" style={{ width: '100%', maxHeight: 320, objectFit: 'cover', borderRadius: 8 }} />}
+      <label className="btn btn-primary btn-block" style={{ cursor: busy ? 'wait' : 'pointer' }}>
+        {busy ? '올리는 중…' : src ? '사진 바꾸기' : '사진 올리기'}
+        <input
+          type="file"
+          accept="image/*"
+          hidden
+          disabled={busy}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (f) void upload(f);
+          }}
+        />
+      </label>
+      {src && (
+        <button type="button" className="btn btn-ghost" onClick={removePhoto}>
+          사진 지우기
+        </button>
+      )}
+      <label className="field" style={{ margin: 0 }}>
+        <span>감사 인사 (선택, 300자)</span>
+        <textarea
+          className="input"
+          rows={3}
+          maxLength={300}
+          value={thanks}
+          onChange={(e) => setThanks(e.target.value)}
+          placeholder="예: 함께해 주셔서 감사합니다. 보내 주신 마음 잊지 않겠습니다."
+        />
+      </label>
+      {thanks !== savedThanks && (
+        <button type="button" className="btn" onClick={saveThanks}>
+          감사 인사 저장
+        </button>
+      )}
+      {msg && <p className="small" role="status" style={{ margin: 0 }}>{msg}</p>}
     </section>
   );
 }

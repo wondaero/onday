@@ -17,6 +17,7 @@ export function HomePage() {
         <h2>예시 화면 보기</h2>
         <p className="small muted">저장되지 않는 예시입니다.</p>
         <Link className="btn btn-block" to="/e/demo">하객 화면 (결혼식)</Link>
+        <Link className="btn btn-block" to="/e/demo-after">결혼식이 끝난 뒤 하객 화면 (대표 사진)</Link>
         <Link className="btn btn-block" to="/e/demo-funeral">조문객 화면 (장례식)</Link>
         <Link className="btn btn-block" to="/i/demo">알림 받는 분 화면 (결혼식)</Link>
         <Link className="btn btn-block" to="/i/demo-funeral">알림 받는 분 화면 (장례식)</Link>

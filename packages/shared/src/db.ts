@@ -32,6 +32,10 @@ export interface OndayEvent {
   public_slug: string;
   /** 공동 관리자 초대 링크 토큰 (/host/join/:token) */
   join_token: string;
+  /** 대표 사진 (Storage event-photos 버킷 경로). 행사 뒤 하객 페이지에 보인다 */
+  cover_photo_path: string | null;
+  /** 대표 사진과 함께 보이는 감사 인사 */
+  thanks_message: string | null;
   created_at: string;
 }
 
@@ -107,6 +111,9 @@ export interface PublicEvent {
       | 'kakaopay_link'
     >
   >;
+  /** 행사 시작 이후에만 채워진다 */
+  cover_photo_path?: string | null;
+  thanks_message?: string | null;
 }
 
 /** 알림 받는 사람 화면용: get_invitation(token) RPC 응답 */

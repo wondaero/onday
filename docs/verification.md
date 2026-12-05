@@ -74,6 +74,16 @@
 | Supabase 무료 플랜 비활성 일시정지 기준 | 브리프 기준을 따름, 재확인 안 함 | Worker Cron(매일 1회 `ping()` RPC)으로 대응했다 |
 | iOS 웹 푸시 (16.4+, 홈 화면 추가 시에만) | 브리프 기준을 따름 | 설치 안내 화면에 반영했다 |
 
+## 7. Supabase Storage (대표 사진) — 일부 확인
+
+이 세션에서 supabase.com 문서를 직접 열 수 없었다(네트워크 차단). 그래서 검색 결과에 인용된 공식 문서 내용으로만 확인했다.
+- 공개 버킷은 URL로 내려받을 때 정책이 필요 없다. 덮어쓰기와 삭제에는 SELECT 정책도 필요하다. → 확인됨 (검색 인용). 그래서 SELECT 정책을 구성원과 행사 폴더 범위로 좁혀 두었다.
+- `storage.foldername(name)`은 폴더 경로를 배열로 돌려주고, `[1]`이 첫 폴더다. → 확인됨 (검색 인용). 다만 구현에서는 쓰지 않고 `split_part`와 uuid 형식 검사를 썼다. 형변환 오류를 피하기 위해서다.
+- `getPublicUrl`은 정책이 필요 없고, 버킷이 공개인지 검사하지 않는다. → 확인됨 (검색 인용).
+- 무료 플랜: 파일 저장 1GB, 파일 하나에 최대 50MB(전역 상한, 버킷 상한은 이보다 낮게만 설정 가능). → 확인됨 (검색 인용). 그래서 브라우저에서 긴 변 1600px JPEG로 줄여 올리고, 버킷 상한은 2MB로 두었다.
+- SQL `insert into storage.buckets (id, name, public)`는 문서 예시에 있다. `file_size_limit`, `allowed_mime_types` 열이 있다는 것도 문서에 나온다. 그러나 이 열들을 SQL insert에 넣는 예시는 찾지 못했다(JS `createBucket` 옵션으로만 나옴). → **확인 필요**: 마이그레이션 적용이 실패하면 버킷을 대시보드에서 만들고(공개, 2MB, image/jpeg·image/webp), insert 문은 지운다.
+- 정책 동작은 실제 Supabase가 아니라 로컬 스텁(`storage.objects`만 흉내)에서 시험했다. 실제 업로드는 연결 후 다시 확인해야 한다.
+
 ## 출처
 - 토스 송금 딥링크 (비공식): https://github.com/nemokoala/TossMe , https://github.com/orca-svg/agent-settlement/pull/13
 - 토스 QR 송금 링크 예시: https://techchat.tosspayments.com/m/1331065347226206320
@@ -82,3 +92,8 @@
 - 카카오페이 계좌송금 앱링크 가이드 (원문 미확인): https://t1.daumcdn.net/kakaopay/static/guide/account-remittance-app-link/index.html
 - App Review Guidelines 4.8: https://developer.apple.com/app-store/review/guidelines/
 - Cloudflare SPA 라우팅: https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/
+- Supabase Storage 업로드 한도: https://supabase.com/docs/guides/storage/uploads/file-limits
+- Supabase Storage 접근 제어: https://supabase.com/docs/guides/storage/security/access-control
+- Supabase 버킷 만들기: https://supabase.com/docs/guides/storage/buckets/creating-buckets
+- Supabase getPublicUrl: https://supabase.com/docs/reference/javascript/storage-from-getpublicurl
+- Supabase 요금: https://supabase.com/pricing

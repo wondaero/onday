@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6e7df"/><stop offset="1" stop-color="#dfe9e3"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#g)"/>
+  <g fill="none" stroke="#2f5d50" stroke-width="6" opacity=".55">
+    <circle cx="540" cy="390" r="120"/><circle cx="660" cy="390" r="120"/>
+  </g>
+  <text x="600" y="640" text-anchor="middle" font-family="sans-serif" font-size="44" fill="#2f5d50">예시 대표 사진</text>
+</svg>
