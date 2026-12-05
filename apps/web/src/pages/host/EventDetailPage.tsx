@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
 import { formatEventDate } from '../../components/EventInfo';
 import { useEventMode } from '../../lib/theme';
+import { appUrl } from '../../lib/url';
 
 /** 행사 상세: 하객 링크 + QR (종이 청첩장용 고해상도 PNG 다운로드) */
 export function EventDetailPage() {
@@ -17,7 +18,7 @@ export function EventDetailPage() {
   }, [id]);
 
   useEventMode(ev?.mode);
-  const guestUrl = ev ? `${window.location.origin}/e/${ev.public_slug}` : '';
+  const guestUrl = ev ? appUrl(`/e/${ev.public_slug}`) : '';
   const [qr, setQr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 

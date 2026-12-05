@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { BRAND, describeHistoryForRecipient, type Invitation } from '@onday/shared';
 import { fetchInvitation } from '../../lib/api';
-import { supabase } from '../../lib/supabase';
 import { useEventMode } from '../../lib/theme';
 import { EventInfo } from '../../components/EventInfo';
 
@@ -16,7 +15,6 @@ export function InvitationPage() {
   const terms = useEventMode(inv?.event.mode);
 
   useEffect(() => {
-    if (!supabase) return setInv(null);
     fetchInvitation(token).then(setInv, () => setInv(null));
   }, [token]);
 

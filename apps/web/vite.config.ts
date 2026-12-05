@@ -2,7 +2,11 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// GitHub Pages 미리보기는 /onday/ 아래에 올라간다. Cloudflare 배포는 '/' (기본값)
+const base = process.env.VITE_BASE ?? '/';
+
 export default defineConfig({
+  base,
   plugins: [
     react(),
     VitePWA({
@@ -17,15 +21,15 @@ export default defineConfig({
         short_name: '온데이',
         description: '경조사 장부 · 모바일 청첩장',
         lang: 'ko',
-        start_url: '/host',
-        scope: '/',
+        start_url: `${base}host`,
+        scope: base,
         display: 'standalone',
         background_color: '#F7FAF8',
         theme_color: '#2F5D50',
         icons: [
-          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/icons/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       injectManifest: {

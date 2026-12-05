@@ -4,6 +4,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router';
 import './styles/global.css';
 import { AuthProvider, RequireHost } from './lib/auth';
 import { setupPwa } from './lib/pwa';
+import { ROUTER_BASENAME } from './lib/url';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { PhoneVerifyPage } from './pages/PhoneVerifyPage';
@@ -46,7 +47,7 @@ const router = createBrowserRouter([
     ],
   },
   { path: '*', element: <main className="page"><h1>페이지를 찾을 수 없습니다</h1></main> },
-]);
+], { basename: ROUTER_BASENAME });
 
 setupPwa();
 

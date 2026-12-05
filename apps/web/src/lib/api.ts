@@ -1,13 +1,17 @@
 import type { Invitation, PublicEvent } from '@onday/shared';
-import { requireSupabase } from './supabase';
+import { requireSupabase, supabase } from './supabase';
+import { DEMO_EVENTS, DEMO_INVITATIONS, isDemoSlug } from './demo';
+import { HAS_API } from './url';
 
 export async function fetchPublicEvent(slug: string): Promise<PublicEvent | null> {
+  if (!supabase) return DEMO_EVENTS[slug] ?? null;
   const { data, error } = await requireSupabase().rpc('get_public_event', { p_slug: slug });
   if (error) throw error;
   return (data as PublicEvent | null) ?? null;
 }
 
 export async function fetchInvitation(token: string): Promise<Invitation | null> {
+  if (!supabase) return DEMO_INVITATIONS[token] ?? null;
   const { data, error } = await requireSupabase().rpc('get_invitation', { p_token: token });
   if (error) throw error;
   return (data as Invitation | null) ?? null;
@@ -28,6 +32,8 @@ export type SubmitResult =
 
 /** 하객 신고는 Worker(/api)를 거친다. 브라우저가 테이블에 직접 쓰지 않는다. */
 export async function submitContribution(input: SubmitInput): Promise<SubmitResult> {
+  // 미리보기(예시 행사 또는 API 없는 정적 배포): 저장하지 않고 성공 처리
+  if (isDemoSlug(input.slug) || !HAS_API) return { ok: true, id: 'demo', claimToken: 'demo' };
   try {
     const res = await fetch('/api/guest/contributions', {
       method: 'POST',
@@ -44,6 +50,7 @@ export async function submitContribution(input: SubmitInput): Promise<SubmitResu
 
 /** 수요 검증용 클릭 집계. 실패해도 사용자 흐름을 막지 않는다. */
 export function trackMetric(slug: string, action: string): void {
+  if (!HAS_API || isDemoSlug(slug)) return;
   const body = JSON.stringify({ slug, action });
   if (navigator.sendBeacon) {
     navigator.sendBeacon('/api/guest/metric', new Blob([body], { type: 'application/json' }));

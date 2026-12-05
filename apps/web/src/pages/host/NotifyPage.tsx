@@ -15,6 +15,7 @@ import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
 import { useEventMode } from '../../lib/theme';
 import { EventInfo } from '../../components/EventInfo';
+import { appUrl } from '../../lib/url';
 
 type Filter = { kind: 'all' } | { kind: 'recent5' } | { kind: 'group'; group: string };
 type Step = 'select' | 'confirm' | 'sent';
@@ -100,7 +101,7 @@ export function NotifyPage() {
     const { data: inserted, error } = await requireSupabase().from('notifications_sent').insert(rows).select('recipient_name, recipient_phone, token');
     setBusy(false);
     if (error || !inserted) return alert('발송 준비에 실패했습니다.');
-    setSent(inserted.map((r) => ({ name: r.recipient_name, phone: r.recipient_phone, url: `${location.origin}/i/${r.token}` })));
+    setSent(inserted.map((r) => ({ name: r.recipient_name, phone: r.recipient_phone, url: appUrl(`/i/${r.token}`) })));
     setStep('sent');
   }
 

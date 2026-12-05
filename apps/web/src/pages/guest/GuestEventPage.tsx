@@ -11,7 +11,6 @@ import {
 import { fetchPublicEvent, savePendingClaim, submitContribution, trackMetric } from '../../lib/api';
 import { useEventMode } from '../../lib/theme';
 import { useAuth } from '../../lib/auth';
-import { supabase } from '../../lib/supabase';
 import { EventInfo } from '../../components/EventInfo';
 
 type Step = 'form' | 'send' | 'done';
@@ -27,7 +26,6 @@ export function GuestEventPage() {
   const terms = useEventMode(event?.mode);
 
   useEffect(() => {
-    if (!supabase) return setEvent(null);
     fetchPublicEvent(slug).then(setEvent, () => setEvent(null));
   }, [slug]);
 
@@ -81,7 +79,7 @@ export function GuestEventPage() {
     const res = await submitContribution({ slug, sideId, guestName: name, amount: amount!, memo, message });
     setSubmitting(false);
     if (res.ok) {
-      savePendingClaim(res.id, res.claimToken);
+      if (res.id !== 'demo') savePendingClaim(res.id, res.claimToken);
       setStep('done');
       window.scrollTo(0, 0);
     } else {

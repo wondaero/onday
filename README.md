@@ -125,6 +125,14 @@ GitHub 연결 자동 배포 (Cloudflare 대시보드 → Workers & Pages → 저
 - 빌드 변수: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
 - 대시보드 메뉴 이름과 필드 이름은 바뀔 수 있다. 연결할 때 Cloudflare 문서(Workers Builds)를 기준으로 맞출 것.
 
+## 미리보기 (GitHub Pages)
+
+`main`에 push하면 `.github/workflows/pages.yml`이 https://wondaero.github.io/onday/ 에 정적 미리보기를 올린다.
+- Worker(`/api`)는 없으므로 하객 "보냈어요"는 저장되지 않는다 (`VITE_STATIC_PREVIEW=true`).
+- Supabase가 연결되지 않은 상태에서는 예시 화면(`/e/demo`, `/e/demo-funeral`, `/i/demo`, `/i/demo-funeral`)만 동작한다.
+- Supabase를 붙이려면 저장소 Settings → Secrets and variables → Actions → **Variables**에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`를 넣는다.
+- GitHub Pages는 무료 플랜에서 **공개 저장소**에만 제공된다. 저장소를 비공개로 바꾸면 미리보기가 멈춘다.
+
 ## 송금 버튼 정책 (요약)
 
 자세한 근거는 [`docs/verification.md`](docs/verification.md)에 있다.

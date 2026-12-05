@@ -1,0 +1,52 @@
+# GitHub Pages 미리보기: https://wondaero.github.io/onday/
+# 정적 화면만 올라간다. Worker(/api)는 없으므로 하객 "보냈어요"는 저장되지 않는다.
+# 정식 운영 배포는 Cloudflare Workers (README 참고).
+name: Pages preview
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @onday/web build
+        env:
+          VITE_BASE: /onday/
+          VITE_STATIC_PREVIEW: 'true'
+          # Supabase를 붙이려면 저장소 Settings → Secrets and variables → Actions → Variables에 추가
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      # GitHub Pages는 SPA fallback이 없으므로 404.html로 index.html을 내보낸다
+      - run: cp apps/web/dist/index.html apps/web/dist/404.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

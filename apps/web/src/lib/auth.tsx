@@ -3,6 +3,7 @@ import { Navigate, useLocation } from 'react-router';
 import type { Session } from '@supabase/supabase-js';
 import type { Profile } from '@onday/shared';
 import { supabase } from './supabase';
+import { appUrl } from './url';
 
 interface AuthState {
   loading: boolean;
@@ -55,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!supabase) return;
       await supabase.auth.signInWithOAuth({
         provider: 'kakao',
-        options: { redirectTo: `${window.location.origin}${redirectPath}` },
+        options: { redirectTo: appUrl(redirectPath) },
       });
     },
     async signOut() {
