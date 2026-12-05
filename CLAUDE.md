@@ -1,0 +1,41 @@
+# 온데이 (Onday) — 작업 규칙
+
+온데이: 마음을 기억하다. 경조사 장부 · 모바일 청첩장 서비스.
+pnpm 모노레포 (`apps/web` React + Vite PWA · Cloudflare Worker `apps/web/worker`, `packages/shared`, `supabase/migrations`).
+
+## 요청을 받으면: 의견 먼저, 그다음 진행
+
+사용자가 기능·변경을 요청하면 **작업 전에 전문가 의견을 짧게 남기고 진행한다.**
+
+1. **의견**: 요청이 맞는지, 근거와 함께. 동의하면 분명히 동의하고, 아니면 왜 아닌지 말한다.
+2. **리스크**: 발생 가능성 × 영향 크기. 개인정보·법·돈 관련은 빠뜨리지 않는다.
+3. **진행**: 요청대로 만든다. 더 나은 방법은 제안하되 임의로 바꾸지 않는다.
+   되돌리기 어려운 문제(개인정보 노출, 데이터 손실 등)가 있을 때만 먼저 묻는다.
+
+답은 한국어로, 결론부터. 사실·추정·의견을 구분하고, 확인하지 못한 것은 확인하지 못했다고 밝힌다.
+외부 서비스 사양(Supabase, 카카오 등)은 공식 문서로 확인하고 추측하지 않는다. 확인 못 한 항목은 `docs/verification.md`에 남긴다.
+
+## 배포 흐름
+
+- 작업 브랜치에 커밋 → 같은 커밋을 `main`에도 push (main 병합 승인됨).
+- push 후 GitHub Pages 워크플로가 끝날 때까지 기다린다: `gh api repos/wondaero/onday/actions/runs?per_page=1`.
+- 미리보기: https://wondaero.github.io/onday/ (Supabase 없이 예시 데이터로 동작).
+
+## 검증
+
+- 타입: `cd apps/web && npx tsc --noEmit -p .` (CI는 증분 캐시가 없으니 로컬 통과만 믿지 말 것)
+- 단위 테스트: `pnpm -r test`
+- DB/RLS: 일반 Postgres 16에서 `PGHOST=/tmp PGPORT=5499 PGUSER=postgres ./supabase/tests/run.sh`
+  (auth·storage는 `supabase/tests/supabase_stub.sql`이 흉내 냄). 마이그레이션을 바꾸면 `rls_smoke.sql`에 테스트를 추가한다.
+- 화면: `vite build` → `vite preview --port 4317` → Playwright로 390px 폭 스크린샷 확인.
+
+## 지켜야 할 원칙
+
+- **개인정보**: 행사 전체 합계는 만들지 않는다. 측(계좌)별 금액은 그 측 관리자만 본다.
+  전화번호로 서로 찾기는 양쪽 모두 켰을 때만, 요청에는 이름만. 하객 '나만 보는 메모'는 주최 측이 어떤 경로로도 읽지 못한다.
+- **DB**: 모든 테이블 RLS. SECURITY DEFINER 함수는 `set search_path = ''`. 하객 쓰기는 Worker(service_role) 경유.
+- **장부**: 주최 측 '받음'은 대조 확인 후 반영. 하객 '냄'은 확인을 기다리지 않고 바로 남긴다.
+- **디자인**: 색·글자·간격은 `apps/web/src/styles/tokens.css`의 토큰만 쓴다.
+  50~60대 사용자 → 기본 글자 18px, 터치 영역 52px 이상. 주 버튼만 꽉 찬 색, 보조는 옅은 바탕.
+  조의 모드는 회색 톤만(브랜드·포인트 색·이모지 금지). 카카오 노랑·네이버 초록·당근 주황은 브랜드 색으로 쓰지 않는다.
+- 커밋 메시지·코드에 모델 이름을 적지 않는다.
