@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router';
+import { Link, Navigate, useNavigate } from 'react-router';
 import { toE164KR } from '@onday/shared';
 import { useAuth } from '../lib/auth';
 import { requireSupabase } from '../lib/supabase';
@@ -48,7 +48,9 @@ export function PhoneVerifyPage() {
   return (
     <main className="page">
       <h1>전화번호 인증</h1>
-      <p className="muted">주고받은 분들과 기록을 이어 주는 기준이 됩니다. 비밀번호는 없습니다.</p>
+      <p className="muted">
+        지인이 장부에 내 번호로 적어 둔 기록이 내 계정에 이어지는 기준이 됩니다. 본인 번호인지 확인하려고 인증번호를 보냅니다 (다른 사람 번호로 남의 기록을 가져가지 못하게). 비밀번호는 없습니다.
+      </p>
       {!sent ? (
         <form className="card" onSubmit={send}>
           <label className="field">
@@ -72,6 +74,9 @@ export function PhoneVerifyPage() {
           </button>
         </form>
       )}
+      <Link className="btn btn-ghost btn-block" to="/host">
+        나중에 하기
+      </Link>
     </main>
   );
 }

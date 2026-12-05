@@ -73,13 +73,19 @@ export function useAuth(): AuthState {
   return ctx;
 }
 
-/** 주최자 화면 보호: 로그인 + 전화번호 인증까지 마쳐야 들어간다. */
+/**
+ * 주최자 화면 보호: 로그인 필수. 전화번호 인증은 기본 선택 (대시보드에서 권유).
+ * 문자 공급자 설정 전에도 카카오 로그인만으로 쓸 수 있게 한다.
+ * VITE_REQUIRE_PHONE=true 로 빌드하면 다시 필수가 된다.
+ */
+const REQUIRE_PHONE = import.meta.env.VITE_REQUIRE_PHONE === 'true';
+
 export function RequireHost({ children }: { children: ReactNode }) {
   const { loading, session, profile } = useAuth();
   const location = useLocation();
   if (!supabase) return <>{children}</>; // 미연결 상태에서는 화면 뼈대를 그대로 보여준다 (개발용)
   if (loading) return <p className="page muted">불러오는 중…</p>;
   if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  if (profile && !profile.phone_verified) return <Navigate to="/phone" replace />;
+  if (REQUIRE_PHONE && profile && !profile.phone_verified) return <Navigate to="/phone" replace />;
   return <>{children}</>;
 }

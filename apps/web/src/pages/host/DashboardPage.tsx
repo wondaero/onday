@@ -8,7 +8,7 @@ import { GiftFollowups } from '../../components/GiftFollowups';
 
 /** 주최자 대시보드: 내 행사 목록 */
 export function DashboardPage() {
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const { data: events, loading } = useQuery(async () => {
     if (!supabase) return [] as OndayEvent[];
     const { data, error } = await supabase.from('events').select('*').order('starts_at', { ascending: false });
@@ -18,6 +18,12 @@ export function DashboardPage() {
 
   return (
     <main className="page">
+      {profile && !profile.phone_verified && (
+        <div className="notice small" style={{ marginBottom: 'var(--space-4)' }}>
+          전화번호를 등록하면 지인이 내 번호로 남긴 기록이 내 장부에 이어져요.{' '}
+          <Link to="/phone">등록하기</Link>
+        </div>
+      )}
       <GiftFollowups />
       <Link className="btn btn-block" to="/host/ledger?new=1" style={{ marginBottom: 'var(--space-5)' }}>
         다른 행사에 낸 돈 기록하기

@@ -28,7 +28,7 @@ onday/
 |---|---|---|
 | `/e/:slug` | 하객 (QR, 비로그인 가능) | 계좌 먼저 → (선택) 보낸 기록 남기기. 기록 버튼은 송금이 아님을 두 곳에 안내. 로그인 상태로 기록하면 내 계정에 연결 |
 | `/i/:token` | 알림 받는 사람 (비로그인) | 행사 정보 + 과거 이력 (조의 모드는 접어 둠) |
-| `/login`, `/phone` | 주최자 | 카카오 로그인 → 전화번호 문자 인증 |
+| `/login`, `/phone` | 주최자 | 카카오 로그인 → (선택) 전화번호 문자 인증. 번호는 남이 적은 기록과 내 계정을 잇는 열쇠라 본인 확인이 필요 |
 | `/me/claim` | 가입한 하객 | 이 기기에서 보낸 신고를 내 장부에 연결 |
 | `/host` | 주최자 | 행사 목록 |
 | `/host/events/new` | 주최자 | 행사 등록 (측별 계좌·송금 링크) |
@@ -99,6 +99,7 @@ PGHOST=/tmp PGPORT=5432 PGUSER=postgres ./supabase/tests/run.sh   # 마이그레
 |---|---|---|
 | `VITE_SUPABASE_URL` | `apps/web/.env.local` / 빌드 환경 | Supabase 프로젝트 URL |
 | `VITE_SUPABASE_ANON_KEY` | 〃 | anon(public) 키. RLS를 전제로 공개되어도 되는 키 |
+| `VITE_REQUIRE_PHONE` | 〃 | `true`면 전화번호 문자 인증을 마쳐야 주최자 화면에 들어간다. 기본은 선택 (문자 공급자 없이도 카카오 로그인만으로 사용) |
 | `VITE_VAPID_PUBLIC_KEY` | 〃 | 웹 푸시 공개키 (선택, 푸시 발송 구현 시) |
 | `SUPABASE_URL` | Worker (`wrangler.jsonc` vars 또는 secret) | Worker가 RPC를 호출할 주소 |
 | `SUPABASE_SERVICE_ROLE_KEY` | Worker **secret** | 하객 신고 RPC 호출용. 절대 프런트에 넣지 않는다 |
