@@ -48,3 +48,12 @@ select count(*) as ledger_after_revert from ledger_entries;
 -- rate limit
 set role service_role;
 do $$ declare i int; begin for i in 1..12 loop perform public.submit_contribution((select public_slug from public.events limit 1), null, 'x', 1000, null, null, 'spam'); end loop; exception when others then raise notice 'rate limit hit at %: %', i, sqlerrm; end $$;
+
+-- 달력: 받은 알림 저장 (가입한 하객 22…가 주최자 11…의 알림을 저장)
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select save_invitation_to_calendar(:'token') is not null as saved;
+select save_invitation_to_calendar(:'token') is not null as saved_again_idempotent;
+select count(*) as my_calendar_items, max(counterpart_name) as from_whom from calendar_items;
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select count(*) as stranger_calendar_items from calendar_items;
+reset role;

@@ -1,0 +1,343 @@
+import { useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
+import {
+  EVENT_TYPES,
+  EVENT_TYPE_META,
+  eventTypeLabel,
+  formatWonShort,
+  kstDateKey,
+  type CalendarItem,
+  type EventMode,
+  type EventType,
+  type LedgerEntry,
+  type OndayEvent,
+} from '@onday/shared';
+import { useAuth } from '../../lib/auth';
+import { requireSupabase, supabase } from '../../lib/supabase';
+import { useQuery } from '../../lib/useQuery';
+
+/**
+ * 달력: 한 화면에서 경조사 일정을 본다.
+ *  - 내 행사: 내가 등록한 행사 (events)
+ *  - 갈 곳: 받은 알림에서 저장했거나 직접 적어 둔 경조사 (calendar_items)
+ *  - 장부: 과거에 주고받은 날 (ledger_entries.event_date)
+ * 날짜는 모두 한국 시간 기준.
+ */
+type Kind = 'mine' | 'going' | 'ledger';
+interface CalEntry {
+  id: string;
+  date: string; // YYYY-MM-DD (KST)
+  kind: Kind;
+  title: string;
+  sub: string;
+  mode: EventMode;
+  to?: string; // 누르면 이동할 앱 내부 경로
+  deletable?: boolean;
+}
+
+const KIND_LABEL: Record<Kind, string> = { mine: '내 행사', going: '갈 곳', ledger: '장부' };
+const KIND_COLOR: Record<Kind, string> = {
+  mine: 'var(--brand-forest-700)',
+  going: 'var(--brand-terracotta-600)',
+  ledger: 'var(--gray-400)',
+};
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+
+const timeFmt = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' });
+
+function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: LedgerEntry[]): CalEntry[] {
+  return [
+    ...events.map<CalEntry>((e) => ({
+      id: `e:${e.id}`,
+      date: kstDateKey(e.starts_at),
+      kind: 'mine',
+      title: e.title,
+      sub: `${eventTypeLabel(e.type, e.custom_type)} · ${timeFmt.format(new Date(e.starts_at))}`,
+      mode: e.mode,
+      to: `/host/events/${e.id}`,
+    })),
+    ...items.map<CalEntry>((c) => ({
+      id: `c:${c.id}`,
+      date: kstDateKey(c.starts_at),
+      kind: 'going',
+      title: c.counterpart_name ? `${c.counterpart_name}님 ${c.event_type ? EVENT_TYPE_META[c.event_type].label : '경조사'}` : c.title,
+      sub: [c.all_day ? null : timeFmt.format(new Date(c.starts_at)), c.venue_name, c.memo].filter(Boolean).join(' · '),
+      mode: c.mode,
+      to: c.event_slug ? `/e/${c.event_slug}` : undefined,
+      deletable: true,
+    })),
+    ...ledger
+      .filter((l) => l.event_date)
+      .map<CalEntry>((l) => ({
+        id: `l:${l.id}`,
+        date: l.event_date!,
+        kind: 'ledger',
+        title: `${l.counterpart_name}${l.event_type ? ` ${EVENT_TYPE_META[l.event_type].label}` : ''}`,
+        sub: `${l.amount != null ? formatWonShort(l.amount) : (l.gift_note ?? '')} ${l.direction === 'given' ? '줌' : '받음'}`,
+        mode: l.event_type === 'funeral' ? 'condolence' : 'celebration',
+      })),
+  ];
+}
+
+/** Supabase 미연결(미리보기)용 예시 일정: 이번 달 기준 */
+function demoEntries(): CalEntry[] {
+  const now = new Date();
+  const ym = kstDateKey(now).slice(0, 8);
+  const d = (n: number) => `${ym}${String(n).padStart(2, '0')}`;
+  return [
+    { id: 'd1', date: d(6), kind: 'going', title: '박지훈님 결혼식', sub: '오후 12:30 · 예시웨딩홀', mode: 'celebration', to: '/e/demo' },
+    { id: 'd2', date: d(13), kind: 'going', title: '이영희님 장례식', sub: '예시병원 장례식장', mode: 'condolence', to: '/e/demo-funeral' },
+    { id: 'd3', date: d(20), kind: 'mine', title: '김민수 ♥ 이지은 결혼식', sub: '결혼식 · 오후 12:30', mode: 'celebration' },
+    { id: 'd4', date: d(3), kind: 'ledger', title: '최수진 돌잔치', sub: '5만 원 줌', mode: 'celebration' },
+    { id: 'd5', date: d(20), kind: 'going', title: '회사 동기 개업', sub: '오후 6:00', mode: 'celebration' },
+  ];
+}
+
+export function CalendarPage() {
+  const todayKey = kstDateKey(new Date());
+  const [month, setMonth] = useState(() => todayKey.slice(0, 7)); // "YYYY-MM"
+  const [selected, setSelected] = useState(todayKey);
+  const [adding, setAdding] = useState(false);
+
+  const { data: entries, reload } = useQuery(async () => {
+    if (!supabase) return demoEntries();
+    const [ev, items, ledger] = await Promise.all([
+      supabase.from('events').select('*'),
+      supabase.from('calendar_items').select('*'),
+      supabase.from('ledger_entries').select('*').not('event_date', 'is', null),
+    ]);
+    return toEntries((ev.data ?? []) as OndayEvent[], (items.data ?? []) as CalendarItem[], (ledger.data ?? []) as LedgerEntry[]);
+  }, []);
+
+  const byDate = useMemo(() => {
+    const m = new Map<string, CalEntry[]>();
+    for (const e of entries ?? []) m.set(e.date, [...(m.get(e.date) ?? []), e]);
+    return m;
+  }, [entries]);
+
+  const [y, mo] = month.split('-').map(Number) as [number, number];
+  const firstDow = new Date(Date.UTC(y, mo - 1, 1)).getUTCDay();
+  const days = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  const cells: Array<string | null> = [
+    ...Array<null>(firstDow).fill(null),
+    ...Array.from({ length: days }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`),
+  ];
+
+  function shift(delta: number) {
+    const d = new Date(Date.UTC(y, mo - 1 + delta, 1));
+    setMonth(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`);
+  }
+
+  // 다가오는 일정 (오늘 이후, 장부 제외)
+  const upcoming = (entries ?? [])
+    .filter((e) => e.kind !== 'ledger' && e.date >= todayKey)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 5);
+  const dayList = byDate.get(selected) ?? [];
+
+  async function remove(e: CalEntry) {
+    if (!supabase || !confirm(`'${e.title}' 일정을 지울까요?`)) return;
+    await requireSupabase().from('calendar_items').delete().eq('id', e.id.slice(2));
+    void reload();
+  }
+
+  return (
+    <main className="page">
+      <h1>달력</h1>
+
+      {upcoming.length > 0 && (
+        <section className="card">
+          <h2 style={{ fontSize: 'var(--text-base)' }}>다가오는 일정</h2>
+          <ul className="list">
+            {upcoming.map((e) => (
+              <EntryRow key={e.id} e={e} showDate />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="card" style={{ padding: 'var(--space-3)' }}>
+        <div className="row" style={{ justifyContent: 'space-between', marginBottom: 'var(--space-2)' }}>
+          <button className="btn btn-ghost" onClick={() => shift(-1)} aria-label="이전 달">
+            ‹
+          </button>
+          <b style={{ fontSize: 'var(--text-lg)' }}>
+            {y}년 {mo}월
+          </b>
+          <button className="btn btn-ghost" onClick={() => shift(1)} aria-label="다음 달">
+            ›
+          </button>
+        </div>
+        <div className="cal-grid" role="grid">
+          {WEEK.map((w, i) => (
+            <div key={w} className="cal-dow" style={{ color: i === 0 ? 'var(--danger)' : undefined }}>
+              {w}
+            </div>
+          ))}
+          {cells.map((key, i) =>
+            key ? (
+              <button
+                key={key}
+                className="cal-cell"
+                aria-pressed={key === selected}
+                aria-label={`${Number(key.slice(8))}일${byDate.get(key)?.length ? `, 일정 ${byDate.get(key)!.length}개` : ''}`}
+                data-today={key === todayKey || undefined}
+                onClick={() => setSelected(key)}
+              >
+                <span style={{ color: i % 7 === 0 ? 'var(--danger)' : undefined }}>{Number(key.slice(8))}</span>
+                <span className="cal-dots">
+                  {(byDate.get(key) ?? []).slice(0, 3).map((e) => (
+                    <i key={e.id} style={{ background: KIND_COLOR[e.kind] }} />
+                  ))}
+                </span>
+              </button>
+            ) : (
+              <div key={`b${i}`} />
+            ),
+          )}
+        </div>
+        <div className="row small muted" style={{ marginTop: 'var(--space-2)', gap: 'var(--space-4)' }}>
+          {(Object.keys(KIND_LABEL) as Kind[]).map((k) => (
+            <span key={k}>
+              <i className="cal-legend" style={{ background: KIND_COLOR[k] }} /> {KIND_LABEL[k]}
+            </span>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <h2>
+          {Number(selected.slice(5, 7))}월 {Number(selected.slice(8))}일
+        </h2>
+        {dayList.length === 0 ? (
+          <p className="muted">일정이 없습니다.</p>
+        ) : (
+          <ul className="list">
+            {dayList.map((e) => (
+              <EntryRow key={e.id} e={e} onDelete={e.deletable && supabase ? () => remove(e) : undefined} />
+            ))}
+          </ul>
+        )}
+        {adding ? (
+          <AddForm
+            date={selected}
+            onDone={() => {
+              setAdding(false);
+              void reload();
+            }}
+          />
+        ) : (
+          <button className="btn btn-block" style={{ marginTop: 'var(--space-4)' }} onClick={() => setAdding(true)} disabled={!supabase}>
+            이 날에 경조사 적어 두기
+          </button>
+        )}
+      </section>
+    </main>
+  );
+}
+
+function EntryRow({ e, showDate, onDelete }: { e: CalEntry; showDate?: boolean; onDelete?: () => void }) {
+  const body = (
+    <>
+      <span className="badge" style={{ color: e.mode === 'condolence' ? 'var(--gray-700)' : KIND_COLOR[e.kind], flex: 'none' }}>
+        {KIND_LABEL[e.kind]}
+      </span>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontWeight: 700 }}>{e.title}</div>
+        <div className="small muted">
+          {showDate && `${Number(e.date.slice(5, 7))}/${Number(e.date.slice(8))} · `}
+          {e.sub}
+        </div>
+      </div>
+    </>
+  );
+  return (
+    <li>
+      {e.to ? (
+        <Link to={e.to} style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'center', flex: 1, color: 'inherit', textDecoration: 'none' }}>
+          {body}
+        </Link>
+      ) : (
+        body
+      )}
+      {onDelete && (
+        <button className="btn btn-ghost small" onClick={onDelete}>
+          삭제
+        </button>
+      )}
+    </li>
+  );
+}
+
+/** 온데이 알림 없이 들은 경조사를 직접 적어 두기 */
+function AddForm({ date, onDone }: { date: string; onDone: () => void }) {
+  const { session } = useAuth();
+  const [who, setWho] = useState('');
+  const [type, setType] = useState<EventType>('wedding');
+  const [time, setTime] = useState('');
+  const [venue, setVenue] = useState('');
+  const [memo, setMemo] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(ev: FormEvent) {
+    ev.preventDefault();
+    if (!who.trim()) return setError('누구의 경조사인지 적어 주세요.');
+    const { error } = await requireSupabase()
+      .from('calendar_items')
+      .insert({
+        owner_id: session!.user.id,
+        title: `${who.trim()}님 ${EVENT_TYPE_META[type].label}`,
+        counterpart_name: who.trim(),
+        event_type: type,
+        mode: EVENT_TYPE_META[type].defaultMode,
+        starts_at: new Date(`${date}T${time || '00:00'}:00+09:00`).toISOString(),
+        all_day: !time,
+        venue_name: venue.trim() || null,
+        memo: memo.trim() || null,
+      });
+    if (error) return setError('저장하지 못했습니다.');
+    onDone();
+  }
+
+  return (
+    <form className="card" onSubmit={save} style={{ marginTop: 'var(--space-4)' }}>
+      <label className="field">
+        <span>누구의 경조사</span>
+        <input className="input" value={who} onChange={(e) => setWho(e.target.value)} placeholder="예: 박지훈" />
+      </label>
+      <div className="row">
+        <label className="field" style={{ flex: 1 }}>
+          <span>종류</span>
+          <select className="input" value={type} onChange={(e) => setType(e.target.value as EventType)}>
+            {EVENT_TYPES.filter((t) => t !== 'other').map((t) => (
+              <option key={t} value={t}>
+                {EVENT_TYPE_META[t].label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field" style={{ flex: 1 }}>
+          <span>시간 (선택)</span>
+          <input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+        </label>
+      </div>
+      <label className="field">
+        <span>장소 (선택)</span>
+        <input className="input" value={venue} onChange={(e) => setVenue(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>메모 (선택)</span>
+        <input className="input" value={memo} onChange={(e) => setMemo(e.target.value)} />
+      </label>
+      {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
+      <div className="row">
+        <button className="btn btn-primary" style={{ flex: 1 }}>
+          저장
+        </button>
+        <button type="button" className="btn" onClick={onDone}>
+          닫기
+        </button>
+      </div>
+    </form>
+  );
+}

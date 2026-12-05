@@ -52,3 +52,9 @@ test('describeHistoryForRecipient given', () => {
     '2021년 돌잔치 때 김민수님께 5만 원 받으셨어요',
   );
 });
+
+test('kstDateKey uses Korea time', async () => {
+  const { kstDateKey } = await import('./format.ts');
+  assert.equal(kstDateKey('2027-04-30T15:30:00Z'), '2027-05-01');
+  assert.equal(kstDateKey('2027-04-30T14:59:00Z'), '2027-04-30');
+});

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { BRAND, describeHistoryForRecipient, type Invitation } from '@onday/shared';
 import { fetchInvitation } from '../../lib/api';
 import { useEventMode } from '../../lib/theme';
 import { EventInfo } from '../../components/EventInfo';
+import { useAuth } from '../../lib/auth';
+import { supabase } from '../../lib/supabase';
 
 /**
  * 알림 받는 사람 화면 /i/:token
@@ -48,10 +50,56 @@ export function InvitationPage() {
           </section>
         ))}
 
-      <Link className="btn btn-primary btn-block" to={`/e/${inv.event.slug}`}>
-        {terms.sendCta}
-      </Link>
+      <div className="stack">
+        <Link className="btn btn-primary btn-block" to={`/e/${inv.event.slug}`}>
+          {terms.sendCta}
+        </Link>
+        <SaveToCalendar token={token} />
+      </div>
       <p className="footer-brand">{condolence ? BRAND.name : BRAND.slogan}</p>
     </main>
+  );
+}
+
+/**
+ * 받은 알림을 내 달력에 저장. 로그인 안 했으면 카카오 로그인 후 돌아와 자동 저장한다.
+ * 송금·확인 흐름을 막지 않도록 보조 버튼으로만 둔다.
+ */
+function SaveToCalendar({ token }: { token: string }) {
+  const { session, loading, signInWithKakao } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error' | 'demo'>('idle');
+
+  async function save() {
+    if (!supabase) return setState('demo');
+    if (!session) return void signInWithKakao(`/i/${token}?save=1`);
+    setState('saving');
+    const { error } = await supabase.rpc('save_invitation_to_calendar', { p_token: token });
+    setState(error ? 'error' : 'saved');
+  }
+
+  // 로그인하고 돌아온 경우 자동 저장
+  useEffect(() => {
+    if (!loading && session && params.get('save') === '1') {
+      setParams({}, { replace: true });
+      void save();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, session]);
+
+  if (state === 'saved')
+    return (
+      <p className="notice" style={{ margin: 0 }}>
+        내 달력에 저장했어요. <Link to="/host/calendar">달력 보기</Link>
+      </p>
+    );
+  return (
+    <>
+      <button className="btn btn-block" onClick={save} disabled={state === 'saving'}>
+        {state === 'saving' ? '저장 중…' : '내 달력에 저장'}
+      </button>
+      {state === 'demo' && <p className="small muted">예시 화면에서는 저장되지 않습니다.</p>}
+      {state === 'error' && <p className="small" style={{ color: 'var(--danger)' }}>저장하지 못했습니다.</p>}
+    </>
   );
 }

@@ -120,3 +120,20 @@ export interface HistoryLine {
   event_type: EventType | null;
   event_date: string | null;
 }
+
+/** 달력의 "갈 곳" 일정 (받은 알림에서 저장 또는 직접 입력) */
+export interface CalendarItem {
+  id: string;
+  owner_id: string;
+  title: string;
+  event_type: EventType | null;
+  mode: EventMode;
+  starts_at: string;
+  all_day: boolean;
+  venue_name: string | null;
+  counterpart_name: string | null;
+  memo: string | null;
+  notification_id: string | null;
+  event_slug: string | null;
+  created_at: string;
+}

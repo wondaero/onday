@@ -48,3 +48,9 @@ export function isOlderThanYears(dateIso: string, years: number, now = new Date(
   limit.setFullYear(limit.getFullYear() - years);
   return d < limit;
 }
+
+/** 한국 시간 기준 날짜 키 "2027-05-01" (달력 칸 매칭용) */
+export function kstDateKey(iso: string | Date): string {
+  const d = typeof iso === 'string' ? new Date(iso) : iso;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}

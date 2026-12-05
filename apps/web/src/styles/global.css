@@ -261,3 +261,51 @@ textarea.input {
   color: var(--color-text-muted);
   margin-top: var(--space-6);
 }
+
+/* 달력: 칸 높이 52px 이상, 글자 크게 */
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+.cal-dow {
+  text-align: center;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-text-muted);
+  padding: var(--space-1) 0;
+}
+.cal-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  min-height: var(--touch-min);
+  padding: 6px 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  font: inherit;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.cal-cell[data-today] {
+  background: var(--color-surface-muted);
+  font-weight: 800;
+}
+.cal-cell[aria-pressed='true'] {
+  border-color: var(--color-primary);
+}
+.cal-dots {
+  display: flex;
+  gap: 3px;
+  min-height: 8px;
+}
+.cal-dots i,
+.cal-legend {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
