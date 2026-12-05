@@ -1,0 +1,13 @@
+{
+  "name": "onday",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "pnpm --filter @onday/web dev",
+    "build": "pnpm --filter @onday/web build",
+    "deploy": "pnpm --filter @onday/web run deploy",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  }
+}

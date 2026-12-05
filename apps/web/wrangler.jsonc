@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "onday",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    // vite build 결과물. 매칭되는 파일이 없으면 index.html을 200으로 돌려준다 (SPA 라우팅).
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    // /api/* 만 Worker 코드를 먼저 거친다. 나머지는 정적 자산이 바로 응답한다.
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": {
+    "SUPABASE_URL": ""
+  },
+  // 비밀값은 `wrangler secret put SUPABASE_SERVICE_ROLE_KEY` 등으로 넣는다 (README 참고).
+  "triggers": {
+    // Supabase 무료 플랜 일시정지 방지: 매일 1회 가벼운 요청 (UTC 03:17)
+    "crons": ["17 3 * * *"]
+  },
+  "observability": { "enabled": true }
+}

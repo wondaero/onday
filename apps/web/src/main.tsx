@@ -1,0 +1,59 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { createBrowserRouter, RouterProvider } from 'react-router';
+import './styles/global.css';
+import { AuthProvider, RequireHost } from './lib/auth';
+import { setupPwa } from './lib/pwa';
+import { HomePage } from './pages/HomePage';
+import { LoginPage } from './pages/LoginPage';
+import { PhoneVerifyPage } from './pages/PhoneVerifyPage';
+import { ClaimPage } from './pages/ClaimPage';
+import { GuestEventPage } from './pages/guest/GuestEventPage';
+import { InvitationPage } from './pages/invite/InvitationPage';
+import { HostLayout } from './components/HostLayout';
+import { DashboardPage } from './pages/host/DashboardPage';
+import { EventFormPage } from './pages/host/EventFormPage';
+import { EventDetailPage } from './pages/host/EventDetailPage';
+import { ReconcilePage } from './pages/host/ReconcilePage';
+import { LedgerPage } from './pages/host/LedgerPage';
+import { NotifyPage } from './pages/host/NotifyPage';
+import { InstallGuidePage } from './pages/host/InstallGuidePage';
+
+const router = createBrowserRouter([
+  { path: '/', element: <HomePage /> },
+  // 하객·받는 사람: 로그인 없이
+  { path: '/e/:slug', element: <GuestEventPage /> },
+  { path: '/i/:token', element: <InvitationPage /> },
+  { path: '/login', element: <LoginPage /> },
+  { path: '/phone', element: <PhoneVerifyPage /> },
+  { path: '/me/claim', element: <ClaimPage /> },
+  // 주최자
+  {
+    path: '/host',
+    element: (
+      <RequireHost>
+        <HostLayout />
+      </RequireHost>
+    ),
+    children: [
+      { index: true, element: <DashboardPage /> },
+      { path: 'events/new', element: <EventFormPage /> },
+      { path: 'events/:id', element: <EventDetailPage /> },
+      { path: 'events/:id/reconcile', element: <ReconcilePage /> },
+      { path: 'events/:id/notify', element: <NotifyPage /> },
+      { path: 'ledger', element: <LedgerPage /> },
+      { path: 'install', element: <InstallGuidePage /> },
+    ],
+  },
+  { path: '*', element: <main className="page"><h1>페이지를 찾을 수 없습니다</h1></main> },
+]);
+
+setupPwa();
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <AuthProvider>
+      <RouterProvider router={router} />
+    </AuthProvider>
+  </StrictMode>,
+);

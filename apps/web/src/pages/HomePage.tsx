@@ -1,0 +1,18 @@
+import { Link } from 'react-router';
+import { BRAND } from '@onday/shared';
+
+export function HomePage() {
+  return (
+    <main className="page">
+      <h1 style={{ color: 'var(--color-primary)', fontSize: 'var(--text-2xl)' }}>{BRAND.name}</h1>
+      <p style={{ fontSize: 'var(--text-lg)' }}>마음을 기억하다</p>
+      <p className="muted">{BRAND.subtitle}</p>
+      <div className="card stack">
+        <p>경조사에서 주고받은 마음을 자동으로 장부에 남기고, 내 경조사 때 꼭 알릴 분들에게 소식을 전하세요.</p>
+        <Link className="btn btn-primary btn-block" to="/host">
+          시작하기
+        </Link>
+      </div>
+    </main>
+  );
+}

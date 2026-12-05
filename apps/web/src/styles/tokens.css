@@ -1,0 +1,92 @@
+/*
+ * 디자인 토큰. 색·글자·간격은 여기서만 정의하고 컴포넌트는 var(--…)만 쓴다.
+ * 테마는 <html data-mode="celebration|condolence">로 전환한다.
+ *
+ * 주의: 카카오 노랑(#FEE500), 네이버 초록(#03C75A), 당근 주황(#FF6F0F)과 겹치지 않게 한다.
+ * 사용자층에 50~60대가 많다 → 기본 글자 18px, 터치 영역 최소 52px, 본문 대비 7:1 이상 목표.
+ */
+
+:root {
+  /* 브랜드 원색 */
+  --brand-forest-900: #1f3f36;
+  --brand-forest-700: #2f5d50; /* 메인 */
+  --brand-forest-500: #4b7d6e;
+  --brand-sage-100: #e8efea; /* 밝은 배경 */
+  --brand-sage-50: #f7faf8;
+  --brand-coral-400: #e8896b; /* 축하 포인트 */
+  --brand-terracotta-600: #c8673e;
+
+  --gray-900: #1c1c1c;
+  --gray-700: #3d3d3d;
+  --gray-600: #555555;
+  --gray-400: #9a9a9a;
+  --gray-200: #dddddd;
+  --gray-100: #efefef;
+  --gray-50: #f8f8f8;
+  --white: #ffffff;
+
+  --status-ok: #2e7d4f;
+  --status-warn: #a15c00;
+  --status-unknown: #4a5a8a;
+  --danger: #b3261e;
+
+  /* 타이포 (큰 글씨 기본) */
+  --font-sans: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+  --text-sm: 1rem; /* 16px */
+  --text-base: 1.125rem; /* 18px */
+  --text-lg: 1.375rem; /* 22px */
+  --text-xl: 1.75rem; /* 28px */
+  --text-2xl: 2.125rem; /* 34px */
+  --leading: 1.6;
+
+  /* 간격·모양 */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --touch-min: 52px;
+  --content-max: 560px;
+}
+
+/* ── 축하 모드 (기본) */
+:root,
+[data-mode='celebration'] {
+  --color-bg: var(--brand-sage-50);
+  --color-surface: var(--white);
+  --color-surface-muted: var(--brand-sage-100);
+  --color-text: var(--gray-900);
+  --color-text-muted: var(--gray-600);
+  --color-border: #cfdcd4;
+  --color-primary: var(--brand-forest-700);
+  --color-primary-hover: var(--brand-forest-900);
+  --color-on-primary: var(--white);
+  --color-accent: var(--brand-terracotta-600);
+  --color-accent-soft: #fbe9e2;
+  --color-focus: var(--brand-coral-400);
+}
+
+/* ── 조의 모드: 회색 톤만. 브랜드 색·포인트 색 사용 금지 */
+[data-mode='condolence'] {
+  --color-bg: var(--gray-50);
+  --color-surface: var(--white);
+  --color-surface-muted: var(--gray-100);
+  --color-text: var(--gray-900);
+  --color-text-muted: var(--gray-600);
+  --color-border: var(--gray-200);
+  --color-primary: var(--gray-700);
+  --color-primary-hover: var(--gray-900);
+  --color-on-primary: var(--white);
+  --color-accent: var(--gray-700);
+  --color-accent-soft: var(--gray-100);
+  --color-focus: var(--gray-900);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0ms;
+  }
+}

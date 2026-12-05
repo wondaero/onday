@@ -1,0 +1,220 @@
+import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router';
+import { EVENT_TYPES, EVENT_TYPE_META, sanitizeRemitLink, type EventMode, type EventType } from '@onday/shared';
+import { useAuth } from '../../lib/auth';
+import { requireSupabase } from '../../lib/supabase';
+
+interface SideDraft {
+  label: string;
+  bank_name: string;
+  account_number: string;
+  account_holder: string;
+  toss_link: string;
+  kakaopay_link: string;
+}
+
+const emptySide = (label: string): SideDraft => ({
+  label,
+  bank_name: '',
+  account_number: '',
+  account_holder: '',
+  toss_link: '',
+  kakaopay_link: '',
+});
+
+/** 행사 등록: 종류, 일시, 장소, 링크, 측별 계좌·송금 링크 */
+export function EventFormPage() {
+  const { session } = useAuth();
+  const navigate = useNavigate();
+  const [type, setType] = useState<EventType>('wedding');
+  const [customType, setCustomType] = useState('');
+  const [mode, setMode] = useState<EventMode>('celebration');
+  const [title, setTitle] = useState('');
+  const [startsAt, setStartsAt] = useState('');
+  const [venueName, setVenueName] = useState('');
+  const [venueAddress, setVenueAddress] = useState('');
+  const [mapUrl, setMapUrl] = useState('');
+  const [detailUrl, setDetailUrl] = useState('');
+  const [sides, setSides] = useState<SideDraft[]>(EVENT_TYPE_META.wedding.defaultSides.map(emptySide));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  function changeType(t: EventType) {
+    setType(t);
+    setMode(EVENT_TYPE_META[t].defaultMode);
+    setSides(EVENT_TYPE_META[t].defaultSides.map(emptySide));
+  }
+
+  function updateSide(i: number, patch: Partial<SideDraft>) {
+    setSides((prev) => prev.map((s, idx) => (idx === i ? { ...s, ...patch } : s)));
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!title.trim() || !startsAt) return setError('행사 이름과 일시를 입력해 주세요.');
+    if (type === 'other' && !customType.trim()) return setError('행사 종류를 입력해 주세요.');
+    for (const s of sides) {
+      if (s.toss_link && !sanitizeRemitLink(s.toss_link, 'toss')) return setError(`${s.label}: 토스 링크 형식을 확인해 주세요.`);
+      if (s.kakaopay_link && !sanitizeRemitLink(s.kakaopay_link, 'kakaopay'))
+        return setError(`${s.label}: 카카오페이 링크 형식을 확인해 주세요.`);
+    }
+    if (!session) return setError('로그인이 필요합니다.');
+    setBusy(true);
+    setError(null);
+    const sb = requireSupabase();
+    const { data: ev, error: evErr } = await sb
+      .from('events')
+      .insert({
+        owner_id: session.user.id,
+        type,
+        custom_type: type === 'other' ? customType.trim() : null,
+        mode,
+        title: title.trim(),
+        // datetime-local 값은 한국 시간으로 해석한다
+        starts_at: new Date(`${startsAt}:00+09:00`).toISOString(),
+        venue_name: venueName || null,
+        venue_address: venueAddress || null,
+        map_url: mapUrl || null,
+        detail_url: detailUrl || null,
+      })
+      .select('id')
+      .single();
+    if (evErr || !ev) {
+      setBusy(false);
+      return setError('저장하지 못했습니다. 입력값을 확인해 주세요.');
+    }
+    const rows = sides
+      .filter((s) => s.label.trim())
+      .map((s, i) => ({
+        event_id: ev.id,
+        label: s.label.trim(),
+        sort_order: i,
+        bank_name: s.bank_name || null,
+        account_number: s.account_number || null,
+        account_holder: s.account_holder || null,
+        toss_link: sanitizeRemitLink(s.toss_link, 'toss'),
+        kakaopay_link: sanitizeRemitLink(s.kakaopay_link, 'kakaopay'),
+      }));
+    const { error: sideErr } = await sb.from('event_sides').insert(rows);
+    setBusy(false);
+    if (sideErr) return setError('계좌 정보를 저장하지 못했습니다.');
+    navigate(`/host/events/${ev.id}`);
+  }
+
+  return (
+    <main className="page">
+      <h1>행사 등록</h1>
+      <form onSubmit={submit} noValidate>
+        <section className="card">
+          <label className="field">
+            <span>
+              행사 종류<b className="req">*</b>
+            </span>
+            <select className="input" value={type} onChange={(e) => changeType(e.target.value as EventType)}>
+              {EVENT_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {EVENT_TYPE_META[t].label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {type === 'other' && (
+            <>
+              <label className="field">
+                <span>
+                  행사 종류 직접 입력<b className="req">*</b>
+                </span>
+                <input className="input" value={customType} onChange={(e) => setCustomType(e.target.value)} />
+              </label>
+              <fieldset className="field" style={{ border: 0, padding: 0 }}>
+                <span style={{ fontWeight: 700 }}>분위기</span>
+                <div className="chips">
+                  <button type="button" className="chip" aria-pressed={mode === 'celebration'} onClick={() => setMode('celebration')}>
+                    축하
+                  </button>
+                  <button type="button" className="chip" aria-pressed={mode === 'condolence'} onClick={() => setMode('condolence')}>
+                    조의
+                  </button>
+                </div>
+              </fieldset>
+            </>
+          )}
+          <label className="field">
+            <span>
+              행사 이름<b className="req">*</b>
+            </span>
+            <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="예: 김민수 ♥ 이지은 결혼식" />
+          </label>
+          <label className="field">
+            <span>
+              일시<b className="req">*</b>
+            </span>
+            <input className="input" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>장소 이름</span>
+            <input className="input" value={venueName} onChange={(e) => setVenueName(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>주소</span>
+            <input className="input" value={venueAddress} onChange={(e) => setVenueAddress(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>지도 링크 (선택)</span>
+            <input className="input" type="url" value={mapUrl} onChange={(e) => setMapUrl(e.target.value)} placeholder="https://" />
+          </label>
+          <label className="field">
+            <span>자세히 보기 링크 (모바일 청첩장 등, 선택)</span>
+            <input className="input" type="url" value={detailUrl} onChange={(e) => setDetailUrl(e.target.value)} placeholder="https://" />
+          </label>
+        </section>
+
+        <h2>받는 곳</h2>
+        <p className="small muted">하객이 고른 측에 따라 보여 줄 계좌가 바뀝니다. 토스·카카오페이 링크는 각 앱에서 만든 본인 송금 링크를 붙여 넣어 주세요.</p>
+        {sides.map((s, i) => (
+          <section className="card" key={i}>
+            <label className="field">
+              <span>측 이름</span>
+              <input className="input" value={s.label} onChange={(e) => updateSide(i, { label: e.target.value })} />
+            </label>
+            <div className="row">
+              <label className="field" style={{ flex: 1 }}>
+                <span>은행</span>
+                <input className="input" value={s.bank_name} onChange={(e) => updateSide(i, { bank_name: e.target.value })} />
+              </label>
+              <label className="field" style={{ flex: 1 }}>
+                <span>예금주</span>
+                <input className="input" value={s.account_holder} onChange={(e) => updateSide(i, { account_holder: e.target.value })} />
+              </label>
+            </div>
+            <label className="field">
+              <span>계좌번호</span>
+              <input className="input" inputMode="numeric" value={s.account_number} onChange={(e) => updateSide(i, { account_number: e.target.value })} />
+            </label>
+            <label className="field">
+              <span>토스 송금 링크 (선택)</span>
+              <input className="input" type="url" value={s.toss_link} onChange={(e) => updateSide(i, { toss_link: e.target.value })} placeholder="https://" />
+            </label>
+            <label className="field">
+              <span>카카오페이 송금 링크 (선택)</span>
+              <input className="input" type="url" value={s.kakaopay_link} onChange={(e) => updateSide(i, { kakaopay_link: e.target.value })} placeholder="https://qr.kakaopay.com/…" />
+            </label>
+            {sides.length > 1 && (
+              <button type="button" className="btn btn-ghost" onClick={() => setSides((p) => p.filter((_, idx) => idx !== i))}>
+                이 측 삭제
+              </button>
+            )}
+          </section>
+        ))}
+        <button type="button" className="btn btn-block" onClick={() => setSides((p) => [...p, emptySide('')])}>
+          측 추가
+        </button>
+
+        {error && <p role="alert" style={{ color: 'var(--danger)', marginTop: 'var(--space-4)' }}>{error}</p>}
+        <button className="btn btn-primary btn-block" style={{ marginTop: 'var(--space-4)' }} disabled={busy}>
+          {busy ? '저장 중…' : '등록하고 하객 링크 만들기'}
+        </button>
+      </form>
+    </main>
+  );
+}

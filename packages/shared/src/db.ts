@@ -1,0 +1,122 @@
+/**
+ * DB 행 타입. supabase/migrations 의 스키마와 손으로 맞춘다.
+ * 스키마가 커지면 `supabase gen types typescript`로 생성한 타입으로 바꾼다.
+ */
+import type { EventMode, EventType } from './events.ts';
+
+export type ContributionStatus = 'reported' | 'confirmed' | 'unmatched';
+export type ContributionSource = 'qr' | 'manual' | 'reception';
+export type LedgerDirection = 'given' | 'received';
+export type NotifyChannel = 'share_link' | 'push' | 'alimtalk' | 'sms';
+
+export interface Profile {
+  id: string;
+  name: string | null;
+  phone: string | null;
+  phone_verified: boolean;
+  created_at: string;
+}
+
+export interface OndayEvent {
+  id: string;
+  owner_id: string;
+  type: EventType;
+  custom_type: string | null;
+  mode: EventMode;
+  title: string;
+  starts_at: string;
+  venue_name: string | null;
+  venue_address: string | null;
+  map_url: string | null;
+  detail_url: string | null;
+  public_slug: string;
+  created_at: string;
+}
+
+export interface EventSide {
+  id: string;
+  event_id: string;
+  label: string;
+  sort_order: number;
+  bank_name: string | null;
+  account_number: string | null;
+  account_holder: string | null;
+  toss_link: string | null;
+  kakaopay_link: string | null;
+  owner_profile_id: string | null;
+}
+
+export interface Contribution {
+  id: string;
+  event_id: string;
+  side_id: string | null;
+  guest_name: string;
+  guest_profile_id: string | null;
+  amount: number;
+  memo: string | null;
+  message: string | null;
+  status: ContributionStatus;
+  source: ContributionSource;
+  created_at: string;
+  confirmed_at: string | null;
+}
+
+export interface LedgerEntry {
+  id: string;
+  owner_id: string;
+  counterpart_name: string;
+  counterpart_phone: string | null;
+  counterpart_profile_id: string | null;
+  direction: LedgerDirection;
+  amount: number | null;
+  gift_note: string | null;
+  event_type: EventType | null;
+  event_date: string | null;
+  memo: string | null;
+  contribution_id: string | null;
+  group_label: string | null;
+  created_at: string;
+}
+
+/** 하객 공개 페이지용: get_public_event(slug) RPC 응답. 계좌 외 개인정보는 없다. */
+export interface PublicEvent {
+  slug: string;
+  type: EventType;
+  custom_type: string | null;
+  mode: EventMode;
+  title: string;
+  starts_at: string;
+  venue_name: string | null;
+  venue_address: string | null;
+  map_url: string | null;
+  detail_url: string | null;
+  sides: Array<
+    Pick<
+      EventSide,
+      | 'id'
+      | 'label'
+      | 'bank_name'
+      | 'account_number'
+      | 'account_holder'
+      | 'toss_link'
+      | 'kakaopay_link'
+    >
+  >;
+}
+
+/** 알림 받는 사람 화면용: get_invitation(token) RPC 응답 */
+export interface Invitation {
+  event: PublicEvent;
+  sender_name: string | null;
+  recipient_name: string;
+  /** 발송 시점에 고정한 과거 이력 (예: "2023년 내 결혼식 때 10만 원 받음") */
+  history: HistoryLine[];
+}
+
+export interface HistoryLine {
+  direction: LedgerDirection;
+  amount: number | null;
+  gift_note: string | null;
+  event_type: EventType | null;
+  event_date: string | null;
+}

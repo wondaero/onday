@@ -1,0 +1,77 @@
+import { useState, type FormEvent } from 'react';
+import { Navigate, useNavigate } from 'react-router';
+import { toE164KR } from '@onday/shared';
+import { useAuth } from '../lib/auth';
+import { requireSupabase } from '../lib/supabase';
+
+/**
+ * 전화번호 + 문자 인증 (비밀번호 없음).
+ * 카카오로 로그인한 계정에 전화번호를 붙인다: auth.updateUser({ phone }) → OTP → verifyOtp(type: 'phone_change').
+ * 인증이 끝나면 DB 트리거가 profiles.phone / phone_verified를 채운다.
+ * 전제: Supabase Auth에 SMS 공급자(또는 Send SMS Hook)가 설정되어 있어야 한다 (docs/verification.md).
+ */
+export function PhoneVerifyPage() {
+  const { session, profile, refreshProfile } = useAuth();
+  const navigate = useNavigate();
+  const [phone, setPhone] = useState('');
+  const [code, setCode] = useState('');
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (!session) return <Navigate to="/login" replace />;
+  if (profile?.phone_verified) return <Navigate to="/host" replace />;
+
+  const e164 = toE164KR(phone);
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    if (!e164) return setError('휴대전화 번호를 정확히 입력해 주세요.');
+    setBusy(true);
+    const { error } = await requireSupabase().auth.updateUser({ phone: e164 });
+    setBusy(false);
+    if (error) return setError('인증번호를 보내지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    setError(null);
+    setSent(true);
+  }
+
+  async function verify(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const { error } = await requireSupabase().auth.verifyOtp({ phone: e164!, token: code.trim(), type: 'phone_change' });
+    setBusy(false);
+    if (error) return setError('인증번호가 맞지 않습니다.');
+    await refreshProfile();
+    navigate('/host', { replace: true });
+  }
+
+  return (
+    <main className="page">
+      <h1>전화번호 인증</h1>
+      <p className="muted">주고받은 분들과 기록을 이어 주는 기준이 됩니다. 비밀번호는 없습니다.</p>
+      {!sent ? (
+        <form className="card" onSubmit={send}>
+          <label className="field">
+            <span>휴대전화 번호</span>
+            <input className="input" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="010-1234-5678" />
+          </label>
+          {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
+          <button className="btn btn-primary btn-block" disabled={busy}>
+            인증번호 받기
+          </button>
+        </form>
+      ) : (
+        <form className="card" onSubmit={verify}>
+          <label className="field">
+            <span>인증번호 6자리</span>
+            <input className="input" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} maxLength={6} />
+          </label>
+          {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
+          <button className="btn btn-primary btn-block" disabled={busy || code.trim().length < 6}>
+            확인
+          </button>
+        </form>
+      )}
+    </main>
+  );
+}

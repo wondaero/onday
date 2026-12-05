@@ -1,0 +1,50 @@
+/** 금액·날짜·입력값 처리 유틸. 브라우저와 Worker 양쪽에서 쓴다. */
+
+/** "100,000" / "10만" 같은 입력에서 숫자만 뽑는다. 숫자가 없으면 null. */
+export function parseAmount(input: string): number | null {
+  const digits = input.replace(/[^0-9]/g, '');
+  if (!digits) return null;
+  const n = Number(digits);
+  return Number.isSafeInteger(n) ? n : null;
+}
+
+/** 100000 → "100,000원" */
+export function formatWon(amount: number): string {
+  return `${amount.toLocaleString('ko-KR')}원`;
+}
+
+/** 100000 → "10만 원", 150000 → "15만 원", 12345 → "12,345원" */
+export function formatWonShort(amount: number): string {
+  if (amount >= 10_000 && amount % 10_000 === 0) {
+    return `${(amount / 10_000).toLocaleString('ko-KR')}만 원`;
+  }
+  return formatWon(amount);
+}
+
+/** 전화번호에서 숫자만 남긴다. 신원 연결 키로 쓰므로 저장 전에 반드시 정규화한다. */
+export function normalizePhone(input: string): string {
+  return input.replace(/[^0-9]/g, '');
+}
+
+/** 01012345678 → 010-1234-5678 (표시용) */
+export function formatPhone(digits: string): string {
+  const d = normalizePhone(digits);
+  if (d.length === 11) return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+  return d;
+}
+
+/** 한국 휴대전화(010) 번호를 E.164(+8210...)로. Supabase Auth 전화 인증에 넘길 형식. */
+export function toE164KR(input: string): string | null {
+  const d = normalizePhone(input);
+  if (/^01[016789]\d{7,8}$/.test(d)) return `+82${d.slice(1)}`;
+  return null;
+}
+
+/** 마지막 교류가 n년보다 오래됐는지 (명단 선택 화면의 ⚠ 표시) */
+export function isOlderThanYears(dateIso: string, years: number, now = new Date()): boolean {
+  const d = new Date(dateIso);
+  const limit = new Date(now);
+  limit.setFullYear(limit.getFullYear() - years);
+  return d < limit;
+}

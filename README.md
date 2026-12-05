@@ -1,0 +1,144 @@
+# 온데이 (Onday)
+
+**온데이: 마음을 기억하다** — 경조사 장부 · 모바일 청첩장
+
+경조사에서 주고받은 돈을 자동으로 장부에 쌓는다. 내 경조사가 생기면 과거에 주고받은 사람을 골라 알리고, 받는 사람은 "이 사람과 주고받은 이력"을 바로 본다.
+핵심 원칙은 **입력을 0에 가깝게** 만드는 것이다. 하객은 설치·로그인 없이 웹으로 끝까지 진행할 수 있다.
+
+## 구조
+
+```
+onday/
+├── apps/
+│   ├── web/              # 하객 웹 + 주최자 PWA (React + Vite + TS) + Cloudflare Worker
+│   │   ├── src/          # 프런트엔드 (pages/, components/, lib/, styles/tokens.css, sw.ts)
+│   │   ├── worker/       # Worker: /api/* (하객 신고·클릭 집계) + 일일 Cron
+│   │   └── wrangler.jsonc
+│   └── mobile/           # 나중에 만들 네이티브 앱 (비어 있음)
+├── packages/shared/      # 공통 타입, 행사 종류, 모드별 용어, 금액·전화번호 유틸, 송금 링크 정책
+├── supabase/
+│   ├── migrations/       # 스키마 + RLS + RPC
+│   └── tests/            # RLS 스모크 테스트 (일반 Postgres에서 실행)
+└── docs/verification.md  # "확인 필요" 항목 확인 결과와 결정
+```
+
+### 화면 (라우트)
+
+| 경로 | 대상 | 내용 |
+|---|---|---|
+| `/e/:slug` | 하객 (비로그인) | 입력 → 송금(토스·카카오페이 링크 / 계좌 복사) → "보냈어요" → 선택 가입 권유 |
+| `/i/:token` | 알림 받는 사람 (비로그인) | 행사 정보 + 과거 이력 (조의 모드는 접어 둠) |
+| `/login`, `/phone` | 주최자 | 카카오 로그인 → 전화번호 문자 인증 |
+| `/me/claim` | 가입한 하객 | 이 기기에서 보낸 신고를 내 장부에 연결 |
+| `/host` | 주최자 | 행사 목록 |
+| `/host/events/new` | 주최자 | 행사 등록 (측별 계좌·송금 링크) |
+| `/host/events/:id` | 주최자 | 하객 링크 + QR (인쇄용 PNG 저장) |
+| `/host/events/:id/reconcile` | 주최자 | 대조: ✅ 확인 / ⚠ 미확인 / ❓ 신고 없이 입금(직접 추가) |
+| `/host/events/:id/notify` | 주최자 | 알릴 사람 고르기 → 미리보기·인원 확인 → 공유 링크 |
+| `/host/ledger` | 주최자 | 장부 (자동 저장분 + 직접 입력/수정) |
+| `/host/install` | 주최자 | 기기별 설치 안내 (iOS 홈 화면 추가) + 알림 켜기 |
+
+### 축하 / 조의 모드
+
+- `<html data-mode="celebration|condolence">` 속성을 바꾸면 `styles/tokens.css`의 색 변수가 통째로 바뀐다. 화면에서는 `useEventMode(mode)` 훅으로 적용한다.
+- 모드별 용어(축의금↔조의금, 하객↔조문객 등)는 `packages/shared/src/terms.ts`의 `TERMS`에서만 가져온다.
+- 조의 모드에서는 회색 톤만 쓰고, 상태 아이콘 대신 글자로 표시한다. 브랜드는 하단에 작게 표시하고, 화환 버튼 같은 상업 요소는 두지 않는다.
+
+## 로컬 실행
+
+필요한 것: Node 22+, pnpm 10 (`corepack enable`).
+
+```bash
+pnpm install
+cp apps/web/.env.example apps/web/.env.local       # Supabase 값 채우기
+pnpm dev                                          # http://localhost:5173 (프런트만)
+```
+
+- Supabase 값이 없어도 화면 뼈대는 뜬다. 상단에 "Supabase 미연결" 안내가 표시된다.
+- `/api/*`(하객 신고)까지 확인하려면 Worker와 함께 실행한다.
+
+```bash
+cp apps/web/.dev.vars.example apps/web/.dev.vars  # Worker 비밀값
+pnpm --filter @onday/web preview                  # 빌드 후 wrangler dev (http://localhost:8787)
+```
+
+검사:
+
+```bash
+pnpm typecheck
+pnpm test
+PGHOST=/tmp PGPORT=5432 PGUSER=postgres ./supabase/tests/run.sh   # 마이그레이션 + RLS 스모크 테스트
+```
+
+## Supabase 설정
+
+1. 프로젝트를 만든다 (무료 플랜).
+2. 마이그레이션을 적용한다. 다음 둘 중 하나를 쓴다.
+   - Supabase CLI: `supabase link --project-ref <ref>` 후 `supabase db push`
+   - 대시보드 SQL Editor에서 `supabase/migrations/*.sql`을 순서대로 실행
+3. Auth → Providers → **Kakao**를 켜고, 카카오 개발자 콘솔의 REST API 키와 Client Secret을 넣는다. Redirect URI는 Supabase가 안내하는 콜백 주소를 카카오 콘솔에 등록한다.
+   - 이메일 동의항목이 필요한지는 확인이 필요하다 (`docs/verification.md` §6).
+4. Auth → Providers → **Phone**을 켜고 SMS 공급자(또는 Send SMS Hook)를 설정한다. 전화번호 인증 화면이 이 설정에 의존한다.
+5. Auth → URL Configuration에 사이트 URL과 Redirect URL(`https://<도메인>/**`, `http://localhost:5173/**`)을 추가한다.
+
+보안 구조:
+- 모든 테이블에 RLS가 걸려 있다.
+- 하객 신고는 브라우저 → Worker(`/api/guest/contributions`) → `submit_contribution()` RPC 순서로 들어간다. 이 RPC는 service_role 전용이다. IP는 솔트를 섞은 해시로만 저장하며, 같은 IP는 10분에 10건, 하루에 50건으로 제한한다.
+- 하객 공개 페이지는 `get_public_event(slug)`, 받는 사람 화면은 `get_invitation(token)`으로 필요한 필드만 받는다.
+- 대조 상태 변경은 `set_contribution_status()`로만 할 수 있다 (컬럼 권한으로 직접 수정을 막았다). 확인하면 장부에 자동 반영되고, 되돌리면 자동 생성된 장부 기록이 삭제된다.
+
+## 환경 변수
+
+| 이름 | 위치 | 설명 |
+|---|---|---|
+| `VITE_SUPABASE_URL` | `apps/web/.env.local` / 빌드 환경 | Supabase 프로젝트 URL |
+| `VITE_SUPABASE_ANON_KEY` | 〃 | anon(public) 키. RLS를 전제로 공개되어도 되는 키 |
+| `VITE_VAPID_PUBLIC_KEY` | 〃 | 웹 푸시 공개키 (선택, 푸시 발송 구현 시) |
+| `SUPABASE_URL` | Worker (`wrangler.jsonc` vars 또는 secret) | Worker가 RPC를 호출할 주소 |
+| `SUPABASE_SERVICE_ROLE_KEY` | Worker **secret** | 하객 신고 RPC 호출용. 절대 프런트에 넣지 않는다 |
+| `IP_HASH_SALT` | Worker **secret** | 요청 횟수 제한용 IP 해시 솔트 (임의 문자열) |
+
+`VITE_*` 값은 **빌드할 때** 번들에 박히므로, 배포 환경의 빌드 변수로 넣어야 한다.
+
+## 배포 (Cloudflare Workers, 정적 자산 포함)
+
+`wrangler.jsonc`의 주요 설정:
+- `dist`를 정적 자산으로 서빙하고, 매칭되는 파일이 없으면 `index.html`을 돌려준다 (SPA).
+- `/api/*`만 Worker 코드를 먼저 거친다.
+- 매일 UTC 03:17에 Cron으로 Supabase `ping()`을 호출한다 (무료 플랜 일시정지 방지).
+
+최초 1회 (로컬에서 직접 배포):
+
+```bash
+cd apps/web
+pnpm exec wrangler login
+pnpm exec wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+pnpm exec wrangler secret put IP_HASH_SALT
+# wrangler.jsonc 의 vars.SUPABASE_URL 을 채우거나 secret 으로 넣는다
+VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... pnpm run deploy   # `pnpm deploy`는 pnpm 내장 명령이라 run을 붙인다
+```
+
+GitHub 연결 자동 배포 (Cloudflare 대시보드 → Workers & Pages → 저장소 가져오기):
+- Root directory: `apps/web`
+- Build command: `pnpm install --frozen-lockfile && pnpm build`
+- Deploy command: `pnpm exec wrangler deploy`
+- 빌드 변수: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+- 대시보드 메뉴 이름과 필드 이름은 바뀔 수 있다. 연결할 때 Cloudflare 문서(Workers Builds)를 기준으로 맞출 것.
+
+## 송금 버튼 정책 (요약)
+
+자세한 근거는 [`docs/verification.md`](docs/verification.md)에 있다.
+- 토스와 카카오페이는 **주최자가 직접 만든 본인 송금 링크**를 붙여 넣는 방식이다. 금액을 미리 채우는 공식 스펙을 확인하지 못했다.
+- 일반 은행은 **계좌번호 복사**만 제공한다.
+- 앱 내 직접 이체는 하지 않는다.
+
+## MVP 진행 상황
+
+- [x] 모노레포, PWA(manifest + 서비스 워커), 디자인 토큰, 축하/조의 테마
+- [x] Cloudflare Workers 설정 (SPA, /api, Cron)
+- [x] Supabase 스키마, RLS, RPC 초안 + 스모크 테스트
+- [x] 화면 뼈대: 하객, 받는 사람, 주최자 대시보드, 행사 등록, QR, 대조, 장부, 명단 선택, 설치 안내
+- [ ] 실제 Supabase 프로젝트 연결 및 카카오, SMS 설정
+- [ ] 주최자 웹 푸시 발송 (Worker에서 VAPID 서명, `push_subscriptions` 사용) — 구독 저장과 수신까지만 구현됨
+- [ ] 개인정보 수집·이용 동의 화면 ("다음 경조사 때 이력 확인용" 목적 명시)
+- [ ] 정식 아이콘, 로고 (현재 `scripts/make-icons.mjs`로 만든 임시 아이콘)
