@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import QRCode from 'qrcode';
+import { labeledQrPng, qrDataUrl, qrPng, savePng } from '../../lib/qrImage';
 import { eventTypeLabel, type EventMode, type EventType } from '@onday/shared';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
@@ -77,7 +77,10 @@ export function EventDetailPage() {
           title={`${s.label} QR`}
           sub={[s.bank_name, s.account_number].filter(Boolean).join(' ') || '계좌 미등록'}
           url={appUrl(`/e/${ev.slug}?s=${s.code}`)}
-          fileName={`onday-${ev.slug}-${s.label.replace(/\s+/g, '')}.png`}
+          // 파일 이름은 영문만: 한글 이름은 일부 브라우저에서 'download'로 바뀐다
+          fileName={`onday-${ev.slug}-${s.code}.png`}
+          eventTitle={ev.title}
+          caption={`${s.label} 측 마음 전하실 곳`}
         />
       ))}
 
@@ -92,7 +95,7 @@ export function EventDetailPage() {
         url={allUrl}
         buttonTitle="자세히 보기"
       />
-      <QrCard title="전체 QR" sub="모든 측 계좌 선택" url={allUrl} fileName={`onday-${ev.slug}-all.png`} />
+      <QrCard title="전체 QR" sub="모든 측 계좌 선택" url={allUrl} fileName={`onday-${ev.slug}-all.png`} eventTitle={ev.title} caption="마음 전하실 곳" />
 
       <div className="stack">
         <Link className="btn btn-primary btn-block" to={`/host/events/${ev.id}/reconcile`}>
@@ -107,13 +110,24 @@ export function EventDetailPage() {
   );
 }
 
-function QrCard({ title, sub, url, fileName }: { title: string; sub: string; url: string; fileName: string }) {
+function QrCard({ title, sub, url, fileName, eventTitle, caption }: { title: string; sub: string; url: string; fileName: string; eventTitle: string; caption: string }) {
   const [qr, setQr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
-    // 인쇄용: 1024px, 오류 정정 M, 여백 4모듈 (QR 표준 권장 quiet zone)
-    QRCode.toDataURL(url, { width: 1024, margin: 4, errorCorrectionLevel: 'M' }).then(setQr);
+    void qrDataUrl(url).then(setQr);
   }, [url]);
+
+  async function save(labeled: boolean) {
+    setBusy(true);
+    try {
+      const blob = labeled ? await labeledQrPng(url, eventTitle, caption) : await qrPng(url);
+      await savePng(blob, labeled ? fileName.replace(/\.png$/, '-card.png') : fileName);
+    } catch {
+      alert('QR 이미지를 만들지 못했어요. 다시 시도해 주세요.');
+    }
+    setBusy(false);
+  }
 
   return (
     <section className="card">
@@ -126,11 +140,9 @@ function QrCard({ title, sub, url, fileName }: { title: string; sub: string; url
         </div>
       </div>
       <div className="row" style={{ marginTop: 'var(--space-3)', flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
-        {qr && (
-          <a className="btn btn-primary" style={btnStyle} href={qr} download={fileName}>
-            QR 저장
-          </a>
-        )}
+        <button type="button" className="btn btn-primary" style={btnStyle} disabled={busy} onClick={() => void save(false)}>
+          QR 저장 (PNG)
+        </button>
         <button
           className="btn"
           style={btnStyle}
@@ -140,6 +152,11 @@ function QrCard({ title, sub, url, fileName }: { title: string; sub: string; url
           }}
         >
           {copied ? '복사했어요' : '링크 복사'}
+        </button>
+      </div>
+      <div className="row" style={{ marginTop: 'var(--space-2)', flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
+        <button type="button" className="btn btn-ghost" style={btnStyle} disabled={busy} onClick={() => void save(true)}>
+          안내 문구 넣어 저장
         </button>
         <a className="btn btn-ghost" style={{ ...btnStyle, flex: 'none' }} href={url} target="_blank" rel="noopener noreferrer">
           열기
