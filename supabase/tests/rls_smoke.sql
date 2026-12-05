@@ -173,3 +173,10 @@ do $$ begin
   update public.events set cover_photo_path = 'other/a.jpg';
   raise exception 'should fail';
 exception when others then raise notice 'path outside event folder blocked: %', sqlerrm; end $$;
+
+-- 장부 사진: 그 결혼식에 낸 하객(22…)의 장부에만, 다른 사람에게는 없음
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select count(*) as guest_ledger_photos, max(cover_photo_path) like '%/a.jpg' as is_event_cover from get_my_ledger_photos();
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select count(*) as other_ledger_photos_0 from get_my_ledger_photos();
+reset role;

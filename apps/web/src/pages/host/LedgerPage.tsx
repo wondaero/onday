@@ -16,7 +16,8 @@ import { useAuth } from '../../lib/auth';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
 import { groupCounterparts, type Counterpart } from '../../lib/counterparts';
-import { DEMO_LEDGER } from '../../lib/demo';
+import { DEMO_LEDGER, DEMO_LEDGER_PHOTOS } from '../../lib/demo';
+import { photoUrl } from '../../lib/photo';
 import { NamePicker, sameNameCount } from '../../components/NamePicker';
 
 /** 장부: 확인된 신고는 자동 저장, 그 외(온데이를 안 쓴 행사 포함)는 직접 기록 */
@@ -28,6 +29,13 @@ export function LedgerPage() {
     if (error) throw error;
     return data as LedgerEntry[];
   }, []);
+  // 내가 낸 결혼식의 대표 사진 (행사 뒤, 주최 측이 올린 경우만)
+  const { data: photos } = useQuery(async (): Promise<Record<string, string>> => {
+    if (!supabase) return DEMO_LEDGER_PHOTOS;
+    const { data } = await supabase.rpc('get_my_ledger_photos');
+    return Object.fromEntries(((data ?? []) as Array<{ entry_id: string; cover_photo_path: string }>).map((r) => [r.entry_id, r.cover_photo_path]));
+  }, []);
+  const [viewing, setViewing] = useState<{ src: string; title: string } | null>(null);
   const [editing, setEditing] = useState<LedgerEntry | 'new' | null>(params.get('new') ? 'new' : null);
   const [q, setQ] = useState('');
   const counterparts = useMemo(() => groupCounterparts(entries ?? []), [entries]);
@@ -67,6 +75,16 @@ export function LedgerPage() {
       <ul className="list">
         {list.map((e) => (
           <li key={e.id}>
+            {photos?.[e.id] && (
+              <button
+                type="button"
+                aria-label={`${e.counterpart_name} 행사 대표 사진 크게 보기`}
+                onClick={() => setViewing({ src: photoUrl(photos[e.id])!, title: e.counterpart_name })}
+                style={{ padding: 0, border: 0, background: 'none', flex: 'none', cursor: 'pointer' }}
+              >
+                <img src={photoUrl(photos[e.id])!} alt="" style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 8, display: 'block' }} />
+              </button>
+            )}
             <div style={{ flex: 1 }}>
               <b>{e.counterpart_name}</b> {e.group_label && <span className="badge">{e.group_label}</span>}
               <div className="small">{describeHistoryForOwner(e)}</div>
@@ -81,6 +99,20 @@ export function LedgerPage() {
           </li>
         ))}
       </ul>
+      {viewing && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${viewing.title} 대표 사진`}
+          onClick={() => setViewing(null)}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.85)', zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 'var(--space-4)' }}
+        >
+          <img src={viewing.src} alt={`${viewing.title} 대표 사진`} style={{ maxWidth: '100%', maxHeight: '80vh', borderRadius: 8 }} />
+          <button className="btn" style={{ marginTop: 'var(--space-4)' }} onClick={() => setViewing(null)}>
+            닫기
+          </button>
+        </div>
+      )}
     </main>
   );
 }

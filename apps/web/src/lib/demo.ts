@@ -93,3 +93,6 @@ export const DEMO_FOLLOWUPS: CalendarItem[] = [
   C('f1', '박지훈님 결혼식', '박지훈', 'wedding', 'celebration', 1),
   C('f2', '이영희님 부친상', '이영희', 'funeral', 'condolence', 3),
 ];
+
+/** 예시: 내가 낸 결혼식(박지훈)에 주최 측이 올린 대표 사진 */
+export const DEMO_LEDGER_PHOTOS: Record<string, string> = { l3: 'demo/wedding-cover.svg' };
