@@ -832,8 +832,7 @@ textarea.input {
 }
 /* 상단 고정 바에 가리지 않게 */
 .followups,
-.followup-card,
-#add-form {
+.followup-card {
   scroll-margin-top: calc(var(--touch-min) + var(--space-5));
 }
 
@@ -1271,4 +1270,16 @@ textarea.input {
   position: absolute;
   top: calc(var(--space-3) + env(safe-area-inset-top));
   right: var(--space-3);
+}
+
+/* 지인 경조사 적기: 마음 전한 방법 */
+.give-method {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  border: 0;
+}
+.give-method legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: 700;
 }

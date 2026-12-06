@@ -26,6 +26,7 @@ import { ReconcilePage } from './pages/host/ReconcilePage';
 import { NotificationsPage } from './pages/host/NotificationsPage';
 import { MenuPage } from './pages/host/MenuPage';
 import { ReminderSettingsPage } from './pages/host/ReminderSettingsPage';
+import { GoingFormPage } from './pages/host/GoingFormPage';
 import { LedgerPage } from './pages/host/LedgerPage';
 import { NotifyPage } from './pages/host/NotifyPage';
 import { InstallGuidePage } from './pages/host/InstallGuidePage';
@@ -64,6 +65,7 @@ const router = createBrowserRouter([
       { path: 'events/:id/notify', element: <NotifyPage /> },
       { path: 'ledger', element: <LedgerPage /> },
       { path: 'calendar', element: <Navigate to="/host" replace /> },
+      { path: 'calendar/new', element: <GoingFormPage /> },
       { path: 'install', element: <InstallGuidePage /> },
       { path: 'notifications', element: <NotificationsPage /> },
       { path: 'menu', element: <MenuPage /> },

@@ -1,19 +1,16 @@
-import { useMemo, useRef, useState, type FormEvent, type TouchEvent } from 'react';
+import { useMemo, useRef, useState, type TouchEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Sheet } from '../../components/Sheet';
 import {
-  EVENT_TYPES,
   EVENT_TYPE_META,
   eventTypeLabel,
   formatWonShort,
   kstDateKey,
   type CalendarItem,
   type EventMode,
-  type EventType,
   type LedgerEntry,
   type OndayEvent,
 } from '@onday/shared';
-import { useAuth } from '../../lib/auth';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
 
@@ -126,7 +123,6 @@ export function CalendarPage() {
   const todayKey = kstDateKey(new Date());
   const [month, setMonth] = useState(() => todayKey.slice(0, 7)); // "YYYY-MM"
   const [selected, setSelected] = useState(todayKey);
-  const [adding, setAdding] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [slide, setSlide] = useState<'prev' | 'next' | null>(null);
   // 보기 방식: 달력 / 목록. 마지막 선택을 기억한다
@@ -213,15 +209,6 @@ export function CalendarPage() {
       </div>
       {view === 'list' ? (
         <>
-          {adding && (
-            <AddForm
-              date={selected}
-              onDone={() => {
-                setAdding(false);
-                void reload();
-              }}
-            />
-          )}
           <FeedView
             entries={entries ?? []}
             today={todayKey}
@@ -326,19 +313,9 @@ export function CalendarPage() {
               ))}
             </ul>
           )}
-          {adding ? (
-            <AddForm
-              date={selected}
-              onDone={() => {
-                setAdding(false);
-                void reload();
-              }}
-            />
-          ) : (
-            <button className="btn btn-block" style={{ marginTop: 'var(--space-4)' }} onClick={() => setChoosing(true)}>
-              + 이 날 일정 추가
-            </button>
-          )}
+          <button className="btn btn-block" style={{ marginTop: 'var(--space-4)' }} onClick={() => setChoosing(true)}>
+            + 이 날 일정 추가
+          </button>
         </section>
         </>
       )}
@@ -346,11 +323,7 @@ export function CalendarPage() {
         <AddChooser
           date={selected}
           onClose={() => setChoosing(false)}
-          onOthers={() => {
-            setChoosing(false);
-            setAdding(true);
-            window.setTimeout(() => document.getElementById('add-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-          }}
+          onOthers={() => navigate(`/host/calendar/new?date=${selected}`, { replace: true })}
           onMine={() => navigate(`/host/events/new?date=${selected}`, { replace: true })}
         />
       )}
@@ -538,78 +511,3 @@ function EntryRow({ e, showDate, onDelete }: { e: CalEntry; showDate?: boolean; 
 }
 
 /** 온데이 알림 없이 들은 경조사를 직접 적어 두기 */
-function AddForm({ date, onDone }: { date: string; onDone: () => void }) {
-  const { session } = useAuth();
-  const [who, setWho] = useState('');
-  const [type, setType] = useState<EventType>('wedding');
-  const [time, setTime] = useState('');
-  const [venue, setVenue] = useState('');
-  const [memo, setMemo] = useState('');
-  const [error, setError] = useState<string | null>(null);
-
-  async function save(ev: FormEvent) {
-    ev.preventDefault();
-    if (!who.trim()) return setError('누구의 경조사인지 적어 주세요.');
-    if (!supabase) {
-      alert(`예시 화면이라 저장되지 않아요.\n실제로는 달력에 "${who.trim()}님 ${EVENT_TYPE_META[type].label}"으로 남습니다.`);
-      return onDone();
-    }
-    const { error } = await requireSupabase()
-      .from('calendar_items')
-      .insert({
-        owner_id: session!.user.id,
-        title: `${who.trim()}님 ${EVENT_TYPE_META[type].label}`,
-        counterpart_name: who.trim(),
-        event_type: type,
-        mode: EVENT_TYPE_META[type].defaultMode,
-        starts_at: new Date(`${date}T${time || '00:00'}:00+09:00`).toISOString(),
-        all_day: !time,
-        venue_name: venue.trim() || null,
-        memo: memo.trim() || null,
-      });
-    if (error) return setError('저장하지 못했습니다.');
-    onDone();
-  }
-
-  return (
-    <form className="card" id="add-form" onSubmit={save} style={{ marginTop: 'var(--space-4)' }}>
-      <label className="field">
-        <span>누구의 경조사</span>
-        <input className="input" value={who} onChange={(e) => setWho(e.target.value)} placeholder="예: 박지훈" />
-      </label>
-      <div className="row">
-        <label className="field" style={{ flex: 1 }}>
-          <span>종류</span>
-          <select className="input" value={type} onChange={(e) => setType(e.target.value as EventType)}>
-            {EVENT_TYPES.filter((t) => t !== 'other').map((t) => (
-              <option key={t} value={t}>
-                {EVENT_TYPE_META[t].label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field" style={{ flex: 1 }}>
-          <span>시간 (선택)</span>
-          <input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-        </label>
-      </div>
-      <label className="field">
-        <span>장소 (선택)</span>
-        <input className="input" value={venue} onChange={(e) => setVenue(e.target.value)} />
-      </label>
-      <label className="field">
-        <span>메모 (선택)</span>
-        <input className="input" value={memo} onChange={(e) => setMemo(e.target.value)} />
-      </label>
-      {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
-      <div className="row">
-        <button className="btn btn-primary" style={{ flex: 1 }}>
-          저장
-        </button>
-        <button type="button" className="btn" onClick={onDone}>
-          닫기
-        </button>
-      </div>
-    </form>
-  );
-}
