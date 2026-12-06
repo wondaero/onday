@@ -18,7 +18,7 @@ import { useQuery } from '../../lib/useQuery';
 /**
  * 달력: 한 화면에서 경조사 일정을 본다.
  *  - 내 경조사: 내가 등록한 행사 (events)
- *  - 갈 곳: 받은 알림에서 저장했거나 직접 적어 둔 경조사 (calendar_items)
+ *  - 지인 경조사: 받은 알림에서 저장했거나 직접 적어 둔 남의 경조사 (calendar_items). 다녀온 뒤 늦게 적어도 된다
  *  - 장부: 과거에 주고받은 날 (ledger_entries.event_date)
  * 날짜는 모두 한국 시간 기준.
  */
@@ -34,7 +34,7 @@ export interface CalEntry {
   deletable?: boolean;
 }
 
-const KIND_LABEL: Record<Kind, string> = { mine: '내 경조사', going: '갈 곳', ledger: '기록' };
+const KIND_LABEL: Record<Kind, string> = { mine: '내 경조사', going: '지인 경조사', ledger: '기록' };
 const KIND_COLOR: Record<Kind, string> = {
   mine: 'var(--brand-forest-700)',
   going: 'var(--brand-terracotta-600)',
@@ -488,7 +488,7 @@ export function AddChooser({ date, title, onClose, onOthers, onMine }: { date: s
     <Sheet title={title ?? `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일에 무엇을 적을까요?`} onClose={onClose}>
       <button type="button" className="choice" onClick={onOthers}>
         <b>지인 경조사</b>
-        <span className="small muted">갈 곳·부고 받은 곳을 달력에 적어 둬요</span>
+        <span className="small muted">다녀온·다녀올 남의 경조사. 낸 마음도 같이 남겨요</span>
       </button>
       <button type="button" className="choice" onClick={onMine}>
         <b>내 경조사</b>

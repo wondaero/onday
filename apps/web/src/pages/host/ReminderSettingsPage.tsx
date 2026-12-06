@@ -151,7 +151,7 @@ export function ReminderSettingsPage() {
           );
         })}
       </ul>
-      {targets.length === 0 && <p className="muted">아직 행사나 일정이 없어요. 달력에 갈 곳을 적어 두면 여기에 나와요.</p>}
+      {targets.length === 0 && <p className="muted">아직 행사나 일정이 없어요. 달력에 지인 경조사를 적어 두면 여기에 나와요.</p>}
 
       {saved && (
         <p className="toast" role="status">

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { EVENT_TYPES, EVENT_TYPE_META, TERMS, eventTypeLabel, kstDateKey, readWonKorean, type EventType } from '@onday/shared';
 import { requireSupabase, supabase } from '../../lib/supabase';
+import { useAuth } from '../../lib/auth';
 
 /** 어떻게 냈는지. 앞으로 있을 일정은 미리 보내는 것이므로 계좌 이체뿐 */
 export type GiveMethod = 'transfer' | 'in_person' | 'other';
@@ -23,9 +24,11 @@ const withCommas = (d: string) => (d ? Number(d).toLocaleString('ko-KR') : '');
  *    그다음 금액: 이체·직접 전달은 필수, 기타는 선택(비우면 적은 글을 선물로 남김)
  *  - 적었으면 금액(또는 선물) 필수 → 일정 + 장부 '냄'을 add_calendar_item 하나로 저장
  *  - 미정이면 일정만. 행사 뒤 알림의 '얼마 하셨어요?'가 다시 묻는다
+ *  - 날짜 몰라요: 이미 다녀온 일로 보고 달력에 넣지 않는다. 마음 전달은 필수, 장부 '냄'만 '확인 필요'로 남긴다
  */
 export function GoingFormPage() {
   const navigate = useNavigate();
+  const { session } = useAuth();
   const [params] = useSearchParams();
   const today = kstDateKey(new Date());
   const [date, setDate] = useState(() => {
@@ -35,6 +38,7 @@ export function GoingFormPage() {
   const [who, setWho] = useState('');
   const [type, setType] = useState<EventType>('wedding');
   const [customType, setCustomType] = useState('');
+  const [dateUnknown, setDateUnknown] = useState(false);
   const [time, setTime] = useState('');
   const [venue, setVenue] = useState('');
   const [memo, setMemo] = useState('');
@@ -46,7 +50,7 @@ export function GoingFormPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const attended = date <= today;
+  const attended = dateUnknown || date <= today;
   const amount = amountText ? Number(amountText) : null; // amountText는 숫자만
   // 앞으로 있을 행사: 미리 계좌 이체 / 기타(화환 등 선물). 직접 전달은 다녀온 뒤에만
   const methods = GIVE_METHODS.filter((m) => attended || m.value !== 'in_person');
@@ -69,12 +73,15 @@ export function GoingFormPage() {
     ev.preventDefault();
     if (!who.trim()) return setError('누구의 경조사인지 적어 주세요.');
     if (type === 'other' && !customType.trim()) return setError('어떤 경조사인지 적어 주세요. 예: 승진, 집들이');
-    if (!date) return setError('날짜를 골라 주세요.');
+    if (!dateUnknown && !date) return setError('날짜를 골라 주세요.');
+    if (dateUnknown && !giving) return setError('날짜를 모르면 달력에 넣지 않고 장부에만 남겨요. [+ 마음 전달]로 무엇을 냈는지 적어 주세요.');
     const paid = giving;
     if (paid && !effMethod) return setError('어떻게 전했는지 골라 주세요.');
     if (paid && effMethod === 'other' && !otherNote.trim()) return setError('무엇을 어떻게 전했는지 적어 주세요. 예: 화환');
     if (paid && withAmount && amount == null)
-      return setError(effMethod === 'other' ? `${money} 금액을 적어 주세요. 선물이었다면 [금액 빼기]를 눌러 주세요.` : `${money} 금액을 적어 주세요. 기억나지 않으면 [빼기]를 눌러 두세요.`);
+      return setError(
+        effMethod === 'other' ? `${money} 금액을 적어 주세요. 선물이었다면 [금액 빼기]를 눌러 주세요.` : `${money} 금액을 적어 주세요. 기억나지 않으면 [빼기]를 눌러 두세요.`,
+      );
     setError(null);
     const label = eventTypeLabel(type, customType);
     const title = `${who.trim()}님 ${label}`;
@@ -82,10 +89,34 @@ export function GoingFormPage() {
 
     if (!supabase) {
       const methodLabel = isGift ? '' : effMethod === 'other' ? ` (${otherNote.trim()})` : ` (${GIVE_METHODS.find((m) => m.value === effMethod)?.label ?? ''})`;
-      alert(`예시 화면이라 저장되지 않아요.\n달력: ${title}${paid ? `\n장부: ${who.trim()} · ${what} 냄${methodLabel}` : ''}`);
+      alert(
+        `예시 화면이라 저장되지 않아요.\n${dateUnknown ? '날짜 몰라요: 달력에는 넣지 않아요 (확인 필요)' : `달력: ${title}`}${paid ? `\n장부: ${who.trim()} · ${what} 냄${methodLabel}` : ''}`,
+      );
       return leave();
     }
     setSaving(true);
+    if (dateUnknown) {
+      if (!session) return (setSaving(false), setError('로그인이 필요해요.'));
+      const note = [type === 'other' ? label : '', memo.trim(), venue.trim() ? `장소: ${venue.trim()}` : ''].filter(Boolean).join(' · ');
+      const { error } = await requireSupabase()
+        .from('ledger_entries')
+        .insert({
+          owner_id: session.user.id,
+          counterpart_name: who.trim(),
+          direction: 'given',
+          amount: isGift ? null : amount,
+          gift_note: isGift ? otherNote.trim() : null,
+          event_type: type,
+          event_date: null,
+          method: effMethod && effMethod !== 'other' ? effMethod : null,
+          method_note: effMethod === 'other' && !isGift ? otherNote.trim() : null,
+          needs_check: true,
+          memo: note.slice(0, 300) || null,
+        });
+      setSaving(false);
+      if (error) return setError('저장하지 못했습니다. 잠시 뒤 다시 해 주세요.');
+      return leave();
+    }
     const { error } = await requireSupabase().rpc('add_calendar_item', {
       p_title: title,
       p_counterpart_name: who.trim(),
@@ -117,16 +148,28 @@ export function GoingFormPage() {
           <input className="input" value={who} onChange={(e) => setWho(e.target.value)} placeholder="예: 박지훈" maxLength={40} autoComplete="off" />
         </label>
 
-        <div className="row">
-          <label className="field" style={{ flex: 1 }}>
-            <span>날짜</span>
-            <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </label>
-          <label className="field" style={{ flex: 1 }}>
-            <span>시간 (선택)</span>
-            <input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-          </label>
-        </div>
+        {!dateUnknown && (
+          <div className="row">
+            <label className="field" style={{ flex: 1 }}>
+              <span>날짜</span>
+              <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </label>
+            <label className="field" style={{ flex: 1 }}>
+              <span>시간 (선택)</span>
+              <input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+            </label>
+          </div>
+        )}
+        <label className="field" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', minHeight: 'var(--touch-min)' }}>
+          <input
+            type="checkbox"
+            style={{ width: 24, height: 24, flex: 'none', margin: 0 }}
+            checked={dateUnknown}
+            onChange={(e) => (setDateUnknown(e.target.checked), setError(null), e.target.checked && setGiving(true))}
+          />
+          <span style={{ margin: 0 }}>날짜 몰라요 (다녀온 곳)</span>
+        </label>
+        {dateUnknown && <p className="small muted">달력에는 넣지 않고, 낸 마음만 '확인 필요'로 남겨요. 나중에 날짜를 알면 고칠 수 있어요.</p>}
 
         <label className="field">
           <span>종류</span>
@@ -141,14 +184,7 @@ export function GoingFormPage() {
         {type === 'other' && (
           <label className="field">
             <span>어떤 경조사</span>
-            <input
-              className="input"
-              value={customType}
-              onChange={(e) => setCustomType(e.target.value)}
-              placeholder="예: 승진, 집들이, 퇴임"
-              maxLength={20}
-              autoFocus
-            />
+            <input className="input" value={customType} onChange={(e) => setCustomType(e.target.value)} placeholder="예: 승진, 집들이, 퇴임" maxLength={20} autoFocus />
           </label>
         )}
 
@@ -162,30 +198,36 @@ export function GoingFormPage() {
           <textarea className="input" rows={3} value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={300} placeholder="예: 회사 동기, 축가 부탁받음" />
         </label>
 
-        {!giving ? (
+        {!giving && !dateUnknown ? (
           <button type="button" className="btn btn-block give-open" onClick={() => setGiving(true)}>
             + 마음 전달
           </button>
         ) : (
           <fieldset className="field give-method" aria-labelledby="give-title">
             <div className="give-head">
-              <span className="give-title" id="give-title">마음 전달</span>
-              <button
-                type="button"
-                className="link-btn small"
-                onClick={() => {
-                  setGiving(false);
-                  setMethod(null);
-                  setAmountText('');
-                  setOtherNote('');
-                  setOtherAmount(false);
-                  setError(null);
-                }}
-              >
-                빼기
-              </button>
+              <span className="give-title" id="give-title">
+                마음 전달
+              </span>
+              {!dateUnknown && (
+                <button
+                  type="button"
+                  className="link-btn small"
+                  onClick={() => {
+                    setGiving(false);
+                    setMethod(null);
+                    setAmountText('');
+                    setOtherNote('');
+                    setOtherAmount(false);
+                    setError(null);
+                  }}
+                >
+                  빼기
+                </button>
+              )}
             </div>
-            <p className="give-sub" id="give-how">어떻게 전했나요?</p>
+            <p className="give-sub" id="give-how">
+              어떻게 전했나요?
+            </p>
             <div className="chips" role="group" aria-labelledby="give-how">
               {methods.map((m) => (
                 <button key={m.value} type="button" className="chip" aria-pressed={effMethod === m.value} onClick={() => (setMethod(m.value), setError(null))}>

@@ -43,7 +43,7 @@ const FILTERS: Array<[Filter, string]> = [
 ];
 
 /**
- * 경조사 탭: 내 경조사(내가 치르는 행사) + 지인 경조사(갈 곳)를 한곳에. 필터로 나눠 본다.
+ * 경조사 탭: 내 경조사(내가 치르는 행사) + 지인 경조사(남의 일, 지난 것·앞으로 것 모두)를 한곳에. 필터로 나눠 본다.
  * 달력 탭은 날짜로 보는 곳, 여기는 행사 단위로 모아 보는 곳. 장부 기록은 넣지 않는다.
  * 낸 기록(엑셀로 올린 옛 기록 포함)도 지인 경조사 한 줄씩. 날짜 미정·확인 필요로 거를 수 있다.
  * 불러오기: 행사·일정·장부 3건 병렬. 장부는 필요한 열만 (1천 건에 약 100KB 추정)
@@ -102,6 +102,7 @@ export function DashboardPage() {
 
   const add = () => {
     if (filter === 'mine') return navigate('/host/events/new');
+    if (filter === 'going') return navigate(`/host/calendar/new?date=${today}`);
     setChoosing(true);
   };
   const empty = upcoming.length + past.length + undated.length === 0 && !(filter === 'mine' && loose.length);
@@ -130,7 +131,7 @@ export function DashboardPage() {
           {filter === 'nodate' || filter === 'check' ? (
             <p>{filter === 'nodate' ? '날짜 미정인 기록이 없어요.' : '확인할 기록이 없어요.'}</p>
           ) : filter === 'going' ? (
-            <p>아직 적어 둔 지인 경조사가 없어요. 갈 곳·부고 받은 곳을 적어 두면 달력에도 나와요.</p>
+            <p>아직 적어 둔 지인 경조사가 없어요. 다녀온 곳·다녀올 곳을 적어 두면 달력에도 나와요.</p>
           ) : (
             <>
               <p>아직 등록한 경조사가 없어요.</p>
@@ -196,15 +197,11 @@ export function DashboardPage() {
         <Sheet title="무엇을 등록할까요?" onClose={() => setChoosing(false)}>
           <button type="button" className="choice" onClick={() => navigate('/host/events/new', { replace: true })}>
             <b>내 경조사</b>
-            <span className="small muted">내가(우리 집이) 치르는 행사. 지난 행사는 기록용으로 만들고 하객 명단을 넣어요</span>
+            <span className="small muted">내가(우리 집이) 치르는 행사. 지난 행사면 하객 명단을 넣어 기록해요</span>
           </button>
           <button type="button" className="choice" onClick={() => navigate(`/host/calendar/new?date=${today}`, { replace: true })}>
-            <b>지인 경조사 (갈 곳)</b>
-            <span className="small muted">갈 곳·부고 받은 곳을 달력에 적어 두고, 낸 마음도 같이 남겨요</span>
-          </button>
-          <button type="button" className="choice" onClick={() => navigate('/host/records/new', { replace: true })}>
-            <b>지난 기록 (낸 돈)</b>
-            <span className="small muted">예전에 낸 축의금·조의금. 날짜·금액을 몰라도 기억나는 만큼 적어요</span>
+            <b>지인 경조사</b>
+            <span className="small muted">다녀온·다녀올 남의 경조사. 낸 마음도 같이 남겨요</span>
           </button>
         </Sheet>
       )}
