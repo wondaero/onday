@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { CloseButton, useBackToClose } from '../../components/Sheet';
 import {
   EVENT_TYPES,
   EVENT_TYPE_META,
@@ -159,21 +160,21 @@ export function LedgerPage() {
           </li>
         ))}
       </ul>
-      {viewing && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${viewing.title} 대표 사진`}
-          onClick={() => setViewing(null)}
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.85)', zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 'var(--space-4)' }}
-        >
-          <img src={viewing.src} alt={`${viewing.title} 대표 사진`} style={{ maxWidth: '100%', maxHeight: '80vh', borderRadius: 8 }} />
-          <button className="btn" style={{ marginTop: 'var(--space-4)' }} onClick={() => setViewing(null)}>
-            닫기
-          </button>
-        </div>
-      )}
+      {viewing && <PhotoViewer src={viewing.src} title={viewing.title} onClose={() => setViewing(null)} />}
     </main>
+  );
+}
+
+/** 대표 사진 크게 보기: ✕ · 바깥 누르기 · 뒤로 가기로 닫기 */
+function PhotoViewer({ src, title, onClose }: { src: string; title: string; onClose: () => void }) {
+  useBackToClose(onClose);
+  return (
+    <div role="dialog" aria-modal="true" aria-label={`${title} 대표 사진`} className="photo-viewer" onClick={onClose}>
+      <div className="photo-viewer-close">
+        <CloseButton onClose={onClose} tone="dark" />
+      </div>
+      <img src={src} alt={`${title} 대표 사진`} onClick={(e) => e.stopPropagation()} />
+    </div>
   );
 }
 

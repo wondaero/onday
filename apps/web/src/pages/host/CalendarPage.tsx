@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type FormEvent, type TouchEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { Sheet } from '../../components/Sheet';
 import {
   EVENT_TYPES,
   EVENT_TYPE_META,
@@ -323,7 +324,7 @@ export function CalendarPage() {
             setAdding(true);
             window.setTimeout(() => document.getElementById('add-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
           }}
-          onMine={() => navigate(`/host/events/new?date=${selected}`)}
+          onMine={() => navigate(`/host/events/new?date=${selected}`, { replace: true })}
         />
       )}
     </main>
@@ -401,24 +402,16 @@ function FeedGroups({ list, today, onDelete, onPick }: { list: CalEntry[]; today
 /** 일정 추가: 지인 경조사(달력에 적기) / 내 경조사(하객용 QR 만들기) */
 function AddChooser({ date, onClose, onOthers, onMine }: { date: string; onClose: () => void; onOthers: () => void; onMine: () => void }) {
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="add-chooser-title" onClick={(e) => e.stopPropagation()}>
-        <h2 id="add-chooser-title">
-          {Number(date.slice(5, 7))}월 {Number(date.slice(8))}일에 무엇을 적을까요?
-        </h2>
-        <button type="button" className="choice" onClick={onOthers} autoFocus>
-          <b>지인 경조사</b>
-          <span className="small muted">갈 곳·부고 받은 곳을 달력에 적어 둬요</span>
-        </button>
-        <button type="button" className="choice" onClick={onMine}>
-          <b>내 경조사</b>
-          <span className="small muted">내가(우리 집이) 치르는 결혼식·돌잔치·장례. 하객용 QR과 계좌 안내를 만들어요</span>
-        </button>
-        <button type="button" className="btn btn-ghost btn-block" onClick={onClose}>
-          닫기
-        </button>
-      </div>
-    </div>
+    <Sheet title={`${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일에 무엇을 적을까요?`} onClose={onClose}>
+      <button type="button" className="choice" onClick={onOthers}>
+        <b>지인 경조사</b>
+        <span className="small muted">갈 곳·부고 받은 곳을 달력에 적어 둬요</span>
+      </button>
+      <button type="button" className="choice" onClick={onMine}>
+        <b>내 경조사</b>
+        <span className="small muted">내가(우리 집이) 치르는 결혼식·돌잔치·장례. 하객용 QR과 계좌 안내를 만들어요</span>
+      </button>
+    </Sheet>
   );
 }
 

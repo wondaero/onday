@@ -1100,3 +1100,56 @@ textarea.input {
 .feed-past-title {
   margin-top: var(--space-6);
 }
+.sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.sheet-head h2 {
+  margin: var(--space-2) 0 var(--space-1);
+}
+.close-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  cursor: pointer;
+}
+.close-btn-dark {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.close-btn {
+  margin: 0;
+}
+.sheet-head .close-btn {
+  margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0 0;
+}
+.photo-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: rgba(0, 0, 0, 0.85);
+}
+.photo-viewer img {
+  max-width: 100%;
+  max-height: 80vh;
+  border-radius: 8px;
+}
+.photo-viewer-close {
+  position: absolute;
+  top: calc(var(--space-3) + env(safe-area-inset-top));
+  right: var(--space-3);
+}
