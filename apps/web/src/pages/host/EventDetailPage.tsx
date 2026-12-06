@@ -50,11 +50,12 @@ export function EventDetailPage() {
   }, [id]);
   useEventMode(ev?.mode);
   const { session } = useAuth();
-  const [sideCode, setSideCode] = useState<string | null>(null); // 측별 QR: 고른 측 하나만 보인다
+  const [sideCode, setSideCode] = useState<string | null>(null); // QR·링크: 기본 공용, 측을 고르면 그 측 것만
 
   if (!ev) return <p className="page muted">불러오는 중…</p>;
   const allUrl = appUrl(`/e/${ev.slug}`);
-  const side = ev.sides.find((s) => s.code === sideCode) ?? ev.sides[0];
+  const side = ev.sides.find((s) => s.code === sideCode) ?? null; // 없으면 공용
+  const shareUrl = side ? appUrl(`/e/${ev.slug}?s=${side.code}`) : allUrl;
   const isOwner = !supabase || ev.owner_id === session?.user.id;
   const started = Date.parse(ev.starts_at) <= Date.now();
   const photo = ev.mode === 'celebration' && <CoverPhotoCard ev={ev} started={started} />;
@@ -97,42 +98,43 @@ export function EventDetailPage() {
 
       {started && photo}
 
-      <h2>측별 QR (종이 청첩장용)</h2>
-      <p className="small muted">각 청첩장에 해당하는 QR을 넣으세요. 찍으면 그 계좌가 바로 보입니다.</p>
-      {ev.sides.length > 1 && (
-        <select className="input events-filter" aria-label="어느 측 QR" value={side?.code ?? ''} onChange={(e) => setSideCode(e.target.value)}>
-          {ev.sides.map((s) => (
-            <option key={s.code} value={s.code}>
-              {s.label} QR{s.bank_name || s.account_number ? ` · ${[s.bank_name, s.account_number].filter(Boolean).join(' ')}` : ''}
-            </option>
-          ))}
-        </select>
-      )}
-      {side && (
-        <QrCard
-          key={side.code}
-          title={`${side.label} QR`}
-          sub={[side.bank_name, side.account_number].filter(Boolean).join(' ') || '계좌 미등록'}
-          url={appUrl(`/e/${ev.slug}?s=${side.code}`)}
-          // 파일 이름은 영문만: 한글 이름은 일부 브라우저에서 'download'로 바뀐다
-          fileName={`onday-${ev.slug}-${side.code}.png`}
-          eventTitle={ev.title}
-          caption={`${side.label} 측 마음 전하실 곳`}
-        />
-      )}
-
-      <h2>공용 링크</h2>
-      <p className="small muted">모바일 청첩장이나 단체방에 올릴 때 씁니다. 들어온 분이 누구 측인지 고릅니다.</p>
+      <h2>QR · 링크</h2>
+      <p className="small muted">
+        {side
+          ? '종이 청첩장에는 측별 QR을 넣으세요. 찍으면 그 측 계좌가 바로 보입니다.'
+          : '모바일 청첩장이나 단체방에 올릴 때 씁니다. 들어온 분이 누구 측인지 고릅니다. 종이 청첩장에는 측별 QR을 넣으세요.'}
+      </p>
+      <select className="input events-filter" aria-label="어느 QR·링크" value={side?.code ?? ''} onChange={(e) => setSideCode(e.target.value || null)}>
+        <option value="">공용 · 모든 측 계좌 선택</option>
+        {ev.sides.map((s) => (
+          <option key={s.code} value={s.code}>
+            {s.label} QR{s.bank_name || s.account_number ? ` · ${[s.bank_name, s.account_number].filter(Boolean).join(' ')}` : ''}
+          </option>
+        ))}
+      </select>
       <KakaoShareButton
         className="btn btn-block"
         style={{ marginBottom: 'var(--space-3)' }}
         title={ev.title}
         description={formatEventDate(ev.starts_at)}
         imageUrl={started && ev.cover_photo_path ? (photoUrl(ev.cover_photo_path) ?? undefined) : undefined}
-        url={allUrl}
+        url={shareUrl}
         buttonTitle="자세히 보기"
       />
-      <QrCard title="전체 QR" sub="모든 측 계좌 선택" url={allUrl} fileName={`onday-${ev.slug}-all.png`} eventTitle={ev.title} caption="마음 전하실 곳" />
+      {side ? (
+        <QrCard
+          key={side.code}
+          title={`${side.label} QR`}
+          sub={[side.bank_name, side.account_number].filter(Boolean).join(' ') || '계좌 미등록'}
+          url={shareUrl}
+          // 파일 이름은 영문만: 한글 이름은 일부 브라우저에서 'download'로 바뀐다
+          fileName={`onday-${ev.slug}-${side.code}.png`}
+          eventTitle={ev.title}
+          caption={`${side.label} 측 마음 전하실 곳`}
+        />
+      ) : (
+        <QrCard key="all" title="공용 QR" sub="모든 측 계좌 선택" url={allUrl} fileName={`onday-${ev.slug}-all.png`} eventTitle={ev.title} caption="마음 전하실 곳" />
+      )}
 
       <div className="stack">
         <Link className="btn btn-primary btn-block" to={`/host/events/${ev.id}/reconcile`}>
