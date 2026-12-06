@@ -20,7 +20,7 @@ const chunk = (type, data) => {
   return Buffer.concat([len, td, crc]);
 };
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const [G, S, C] = ['#2F5D50', '#E8EFEA', '#E8896B'].map(hex);
+const [G, S, C] = ['#183E32', '#F0EADE', '#E8896B'].map(hex);
 
 function png(size, { rounded, scale = 1 }) {
   const raw = Buffer.alloc(size * (size * 4 + 1));

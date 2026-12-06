@@ -10,10 +10,10 @@ export function useEventMode(mode: EventMode | undefined): Terms {
     const root = document.documentElement;
     root.dataset.mode = mode ?? 'celebration';
     const meta = document.querySelector('meta[name="theme-color"]');
-    meta?.setAttribute('content', mode === 'condolence' ? '#3D3D3D' : '#2F5D50');
+    meta?.setAttribute('content', mode === 'condolence' ? '#3D3D3D' : '#183E32');
     return () => {
       root.dataset.mode = 'celebration';
-      meta?.setAttribute('content', '#2F5D50');
+      meta?.setAttribute('content', '#183E32');
     };
   }, [mode]);
   return TERMS[mode ?? 'celebration'];

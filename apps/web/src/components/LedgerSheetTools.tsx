@@ -23,7 +23,7 @@ const WIDTHS = [8, 14, 12, 10, 12, 12, 15, 14, 20];
 /** 엑셀 쓰기 (라이브러리는 누를 때만 불러온다) */
 async function writeSheet(rows: Array<Array<string | number | null>>, fileName: string) {
   const { default: writeXlsxFile } = await import('write-excel-file/browser');
-  const header = LEDGER_SHEET_COLUMNS.map((c) => ({ value: c, fontWeight: 'bold' as const, backgroundColor: '#E8F0EC' }));
+  const header = LEDGER_SHEET_COLUMNS.map((c) => ({ value: c, fontWeight: 'bold' as const, backgroundColor: '#F0EADE' }));
   const body = rows.map((r) => r.map((v) => (v === null || v === '' ? null : { value: v, type: typeof v === 'number' ? Number : String })));
   await writeXlsxFile([header, ...body], { sheet: '장부', columns: WIDTHS.map((width) => ({ width })) }).toFile(fileName);
 }

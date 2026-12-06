@@ -8,11 +8,14 @@
 
 :root {
   /* 브랜드 원색 */
-  --brand-forest-900: #1f3f36;
-  --brand-forest-700: #2f5d50; /* 메인 */
-  --brand-forest-500: #4b7d6e;
-  --brand-sage-100: #e8efea; /* 밝은 배경 */
-  --brand-sage-50: #f7faf8;
+  /* 딥 포레스트 + 한지·먹 (2026-12 시안 혼합안, 한지는 한 단계 연하게) */
+  --brand-forest-900: #0f2a21;
+  --brand-forest-700: #183e32; /* 메인 */
+  --brand-forest-500: #3f6b5c;
+  --brand-hanji-200: #f0eade; /* 옅은 면 */
+  --brand-hanji-50: #faf7f0; /* 바탕 */
+  --brand-ink-900: #29251f; /* 본문 */
+  --brand-ink-600: #51483d; /* 보조 글자 */
   --brand-coral-400: #e8896b; /* 축하 포인트 */
   --brand-terracotta-600: #c8673e;
 
@@ -26,7 +29,7 @@
   --white: #ffffff;
 
   --status-ok: #2e7d4f;
-  --status-warn: #a15c00;
+  --status-warn: #8a4b00;
   --status-unknown: #4a5a8a;
   --danger: #b3261e;
 
@@ -57,19 +60,20 @@
 /* ── 축하 모드 (기본) */
 :root,
 [data-mode='celebration'] {
-  --color-bg: var(--brand-sage-50);
+  --color-bg: var(--brand-hanji-50);
   --color-surface: var(--white);
-  --color-surface-muted: var(--brand-sage-100);
-  --color-text: var(--gray-900);
-  --color-text-muted: var(--gray-600);
-  --color-border: #d6e2db;
-  --color-border-strong: #a9bfb3;
-  --color-primary-soft: var(--brand-sage-100);
+  --color-surface-muted: var(--brand-hanji-200);
+  --color-text: var(--brand-ink-900);
+  --color-text-muted: var(--brand-ink-600);
+  --color-border: #e2d8c6; /* 카드 등 장식선 */
+  --color-border-strong: #8c7c63; /* 입력칸 경계: 흰 바탕 4:1, 한지 바탕 3.8:1 (WCAG 1.4.11 3:1 이상) */
+  --color-border-chip: #c4b59b; /* 칩: 글자로 구분되므로 한 단계 옅게 (진하면 화면이 무거워진다) */
+  --color-primary-soft: var(--brand-hanji-200);
   --color-primary: var(--brand-forest-700);
   --color-primary-hover: var(--brand-forest-900);
   --color-on-primary: var(--white);
   --color-accent: var(--brand-terracotta-600);
-  --color-accent-soft: #fbe9e2;
+  --color-accent-soft: #f6e6da;
   --color-focus: var(--brand-coral-400);
 }
 
@@ -82,6 +86,7 @@
   --color-text-muted: var(--gray-600);
   --color-border: var(--gray-200);
   --color-border-strong: var(--gray-400);
+  --color-border-chip: #c4c4c4;
   --color-primary-soft: var(--gray-100);
   --color-primary: var(--gray-700);
   --color-primary-hover: var(--gray-900);

@@ -178,7 +178,7 @@ textarea.input {
   width: 100%;
   min-height: var(--touch-min);
   padding: var(--space-3) var(--space-4);
-  border: 2px solid var(--color-border);
+  border: 2px solid var(--color-border-strong);
   border-radius: var(--radius);
   font: inherit;
   color: var(--color-text);
@@ -207,7 +207,7 @@ textarea.input {
   min-height: var(--touch-min);
   padding: 0 var(--space-4);
   border-radius: 999px;
-  border: 2px solid var(--color-border);
+  border: 2px solid var(--color-border-chip);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;

@@ -35,7 +35,7 @@ pnpm 모노레포 (`apps/web` React + Vite PWA · Cloudflare Worker `apps/web/wo
   전화번호로 서로 찾기는 양쪽 모두 켰을 때만, 요청에는 이름만. 하객 '나만 보는 메모'는 주최 측이 어떤 경로로도 읽지 못한다.
 - **DB**: 모든 테이블 RLS. SECURITY DEFINER 함수는 `set search_path = ''`. 하객 쓰기는 Worker(service_role) 경유.
 - **장부**: 주최 측 '받음'은 대조 확인 후 반영. 하객 '냄'은 확인을 기다리지 않고 바로 남긴다.
-- **디자인**: 색·글자·간격은 `apps/web/src/styles/tokens.css`의 토큰만 쓴다.
+- **디자인**: 색·글자·간격은 `apps/web/src/styles/tokens.css`의 토큰만 쓴다. 브랜드: 딥 포레스트 `#183E32` + 한지 바탕 `#FAF7F0` + 먹색 글자 (`design-proposals/forest-hanji.html` 기준, 한지는 한 단계 연하게).
   50~60대 사용자 → 기본 글자 18px, 터치 영역 52px 이상. 주 버튼만 꽉 찬 색, 보조는 옅은 바탕.
   조의 모드는 회색 톤만(브랜드·포인트 색·이모지 금지). 카카오 노랑·네이버 초록·당근 주황은 브랜드 색으로 쓰지 않는다.
 - 커밋 메시지·코드에 모델 이름을 적지 않는다.
