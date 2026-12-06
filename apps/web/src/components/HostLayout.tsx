@@ -1,6 +1,6 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { NotificationBell } from './NotificationBell';
-import { BRAND } from '@onday/shared';
+import { Logo } from './Logo';
 import { supabase } from '../lib/supabase';
 import { DEMO_HOME } from '../lib/mode';
 
@@ -10,7 +10,7 @@ export function HostLayout() {
     <div className="has-tabbar">
       <div className="topbar">
         <Link to="/host" className="brand">
-          {BRAND.name}
+          <Logo />
         </Link>
         <div className="topbar-links">
           <NotificationBell key={pathname} />

@@ -351,11 +351,19 @@ textarea.input {
   border-bottom: 1px solid var(--color-border);
 }
 .topbar .brand {
-  font-family: var(--font-title);
-  font-weight: 700;
-  color: var(--color-primary);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
   text-decoration: none;
-  font-size: var(--text-lg);
+}
+/* 로고: 높이만 정하고 가로는 비율대로 (원 지름 = 높이) */
+.logo {
+  display: block;
+  width: auto;
+  flex: none;
+}
+.topbar .logo {
+  height: 2rem; /* 32px. 글자 크게에서도 같은 크기(로고는 글자가 아니다) */
 }
 .tabbar {
   position: fixed;
@@ -501,11 +509,10 @@ textarea.input {
   padding: var(--space-6) 0 var(--space-5);
 }
 .hero-brand {
-  margin: 0 0 var(--space-2);
-  font-family: var(--font-title);
-  font-size: var(--text-lg);
-  font-weight: 700;
-  color: var(--color-primary);
+  margin: 0 0 var(--space-3);
+}
+.hero-brand .logo {
+  height: 2.75rem; /* 44px */
 }
 .hero h1 {
   font-size: var(--text-2xl);

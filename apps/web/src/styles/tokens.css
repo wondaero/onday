@@ -77,6 +77,10 @@
   --color-accent: var(--brand-terracotta-600);
   --color-accent-soft: #f6e6da;
   --color-focus: var(--brand-coral-400);
+  /* 로고: 숲색 원 + 한지색 on + 숲색 Day */
+  --logo-mark: var(--brand-forest-700);
+  --logo-on: var(--brand-hanji-50);
+  --logo-text: var(--brand-forest-700);
 }
 
 /* ── 조의 모드: 회색 톤만. 브랜드 색·포인트 색 사용 금지 */
@@ -96,6 +100,10 @@
   --color-accent: var(--gray-700);
   --color-accent-soft: var(--gray-100);
   --color-focus: var(--gray-900);
+  /* 로고도 무채색 */
+  --logo-mark: var(--gray-700);
+  --logo-on: var(--white);
+  --logo-text: var(--gray-700);
 }
 
 @media (prefers-reduced-motion: reduce) {

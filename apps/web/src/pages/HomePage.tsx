@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { BRAND } from '@onday/shared';
+import { Logo } from '../components/Logo';
 import { DEMO_HOME, SHOW_DEV } from '../lib/mode';
 
 const FEATURES: Array<{ title: string; body: string }> = [
@@ -35,7 +36,9 @@ export function HomePage() {
     <main className="landing">
       <header className="landing-hero">
         <div className="landing-inner">
-          <p className="hero-brand">{BRAND.name}</p>
+          <p className="hero-brand">
+            <Logo />
+          </p>
           <h1>
             마음을
             <br />
