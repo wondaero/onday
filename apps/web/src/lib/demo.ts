@@ -106,6 +106,25 @@ export const DEMO_GUESTS: LedgerEntry[] = Array.from({ length: 1000 }, (_, i) =>
   event_id: 'demo',
   created_at: new Date(Date.UTC(2027, 4, 1, 3) + i * 1000).toISOString(),
 }));
+/**
+ * 동명다인: 이름도 관계도 같고 번호도 없는 서로 다른 하객 (실제 방명록에 흔하다).
+ * 지금 규칙(이름+관계)으로는 한 사람으로 묶인다 — 그 모습을 보려고 일부러 넣는다.
+ */
+const SAME = (id: string, name: string, group: string | null, amount: number, sec: number): LedgerEntry => ({
+  ...L(id, name, group, 'received', amount, 'wedding', 0),
+  event_date: '2027-05-01',
+  event_id: 'demo',
+  created_at: new Date(Date.UTC(2027, 4, 1, 4) + sec * 1000).toISOString(),
+});
+DEMO_GUESTS.push(
+  SAME('s1', '김민준', '신랑 친구', 50000, 1),
+  SAME('s2', '김민준', '신랑 친구', 50000, 2),
+  SAME('s3', '김민준', '신랑 친구', 100000, 3),
+  SAME('s4', '이서연', null, 100000, 4),
+  SAME('s5', '이서연', null, 100000, 5),
+  SAME('s6', '박지호', '친척', 50000, 6),
+  SAME('s7', '박지호', '친척', 50000, 7),
+);
 DEMO_LEDGER.push(...DEMO_GUESTS);
 /** 예시: 받은 기록 (내 경조사 화면) */
 export const DEMO_RECEIVED: LedgerEntry[] = DEMO_LEDGER.filter((e) => e.direction === 'received');
