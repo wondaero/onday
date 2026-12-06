@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { TERMS, addDays, computeReminders, kstDateKey, type Reminder } from '@onday/shared';
+import { addDays, computeReminders, kstDateKey, type Reminder } from '@onday/shared';
 import { useQuery } from '../../lib/useQuery';
 import { loadReminderData } from '../../lib/reminders';
 import { fetchLinkRequests } from '../LinkRequestsPage';
@@ -17,7 +17,7 @@ const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
 export function NotificationsPage() {
   const { data } = useQuery(loadReminderData, []);
   const { data: links } = useQuery(fetchLinkRequests, []);
-  // 마음 기록이 없는 지난 지인 경조사 → 그 일정의 가장 최근 알림 한 줄에만 '축의금 적기·부의금 적기' 배지 (무엇이 비었는지 + 할 일), 그 줄을 누르면 기록 창
+  // 마음 기록이 없는 지난 지인 경조사 → 그 일정의 가장 최근 알림 한 줄에만 '마음 적기' 배지 (축의금·조의금·선물을 묶는 말. 무엇을 적을지는 창의 질문이 구체적으로), 그 줄을 누르면 기록 창
   const followups = useFollowups();
   const [recording, setRecording] = useState<CalendarItem | null>(null);
   const pendingLinks = (links ?? []).filter((r) => r.status === 'pending').length;
@@ -116,7 +116,7 @@ function ReminderRow({ r, onOpen }: { r: Reminder; onOpen?: () => void }) {
         <span className="row-title">
           <b>{r.target.title}</b>
           {r.type === 'annual' && <span className="badge">매년</span>}
-          {onOpen && <span className="badge badge-muted">{TERMS[r.target.mode].money} 적기</span>}
+          {onOpen && <span className="badge badge-muted">마음 적기</span>}
         </span>
         <span className="small muted">
           {r.type === 'annual' ? `${md(r.onDate)} ${r.target.eventType === 'funeral' ? '기일' : '기념일'}` : `${md(r.onDate)} 행사`} ·{' '}

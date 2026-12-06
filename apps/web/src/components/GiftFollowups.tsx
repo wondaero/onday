@@ -30,7 +30,7 @@ function whenLabel(iso: string): string {
 
 /**
  * 지난 지인 경조사 중 마음 기록이 없는 일정 (행사 2시간 뒤 ~ 30일, '안 했어요'를 누르지 않은 것).
- * 알림 목록에서 '축의금 적기·부의금 적기' 배지로 표시하고, 그 줄을 누르면 금액만 넣어 장부에 기록.
+ * 알림 목록에서 '마음 적기' 배지로 표시하고, 그 줄을 누르면 금액만 넣어 장부에 기록.
  * 이름·행사 종류·날짜는 달력 일정에서 채운다 (입력을 0에 가깝게).
  */
 export function useFollowups() {
@@ -46,7 +46,7 @@ export function useFollowups() {
 export type FollowupsState = ReturnType<typeof useFollowups>;
 
 /**
- * 마음 기록 없음 → 기록 카드 (알림 목록에서 '축의금 적기·부의금 적기' 배지가 붙은 줄을 누르면 연다).
+ * 마음 기록 없음 → 기록 카드 (알림 목록에서 '마음 적기' 배지가 붙은 줄을 누르면 연다).
  * '다녀오신 곳'으로 따로 묻지 않는다: 날짜가 지났다고 다녀왔는지는 알 수 없으므로, 사실(기록 없음)만 표시한다.
  */
 export function FollowupCard({ item, onDone }: { item: CalendarItem; onDone: () => void }) {
