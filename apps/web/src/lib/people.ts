@@ -60,8 +60,10 @@ const fiveYearsAgo = () => {
 /** 예시용: 서버 my_people과 같은 계산 */
 function demoRows(): PersonRow[] {
   const s = demoStore();
+  const byContact = new Map<string, LedgerEntry[]>();
+  for (const e of s.entries) if (e.contact_id) byContact.set(e.contact_id, [...(byContact.get(e.contact_id) ?? []), e]);
   return s.contacts.map((c) => {
-    const xs = s.entries.filter((e) => e.contact_id === c.id).sort((a, b) => dateOf(b).localeCompare(dateOf(a)) || b.created_at.localeCompare(a.created_at));
+    const xs = (byContact.get(c.id) ?? []).sort((a, b) => dateOf(b).localeCompare(dateOf(a)) || b.created_at.localeCompare(a.created_at));
     const g = xs.filter((e) => e.direction === 'given');
     const r = xs.filter((e) => e.direction === 'received');
     const last = xs[0];

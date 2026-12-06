@@ -1,5 +1,5 @@
 import type { LedgerEntry } from '@onday/shared';
-import { DEMO_LEDGER } from './demo';
+import { DEMO_LEDGER, DEMO_RECEIVED } from './demo';
 import { requireSupabase, supabase } from './supabase';
 
 /** Supabase가 한 요청에 돌려주는 최대 행 수 (기본값, 공식 문서). 이보다 크게 잡으면 잘린다 */
@@ -11,7 +11,7 @@ const CHUNK = 1000;
  * eventId를 주면 그 내 경조사의 받은 기록만.
  */
 export async function fetchAllLedger(eventId?: string): Promise<LedgerEntry[]> {
-  if (!supabase) return eventId ? DEMO_LEDGER.filter((e) => e.direction === 'received') : DEMO_LEDGER;
+  if (!supabase) return eventId ? DEMO_RECEIVED : DEMO_LEDGER;
   const sb = requireSupabase();
   const out: LedgerEntry[] = [];
   for (let from = 0; ; from += CHUNK) {

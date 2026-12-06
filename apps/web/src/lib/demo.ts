@@ -91,6 +91,25 @@ export const DEMO_LEDGER: LedgerEntry[] = [
   { ...L('l5', '정우성', '고등학교 동창', 'given', 0, 'wedding', 7), amount: null, event_date: `${new Date().getFullYear() - 7}-01-01`, date_precision: 'year', needs_check: true },
 ];
 
+/**
+ * 예시: 내 결혼식(demo) 하객 1000명. 나눠 받기(30건씩)·서버 요약이 실제로 보이게 일부러 많이 넣는다.
+ * 파일에 1000줄을 쓰지 않고 실행할 때 만든다 (번들 크기 거의 그대로). 매번 같은 결과.
+ * 이름 800가지 × 관계 6가지로 1000명이 모두 다른 사람 (같은 이름은 관계가 달라 동명이인)
+ */
+const SURNAMES = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황', '안', '송', '류', '홍'];
+const GIVEN = ['민준', '서연', '도윤', '하은', '시우', '지우', '주원', '서윤', '예준', '지민', '현우', '수빈', '지호', '채원', '건우', '다은', '우진', '소윤', '선우', '예린', '연우', '지아', '유준', '하린', '정우', '수아', '승현', '은서', '준혁', '가은', '태윤', '나연', '동현', '유나', '재원', '서현', '민재', '윤서', '성민', '혜원'];
+const GUEST_GROUPS = ['신랑 회사', '신랑 친구', '신부 회사', '신부 친구', '친척', null];
+const GUEST_AMOUNTS = [50000, 50000, 100000, 100000, 100000, 150000, 200000, 300000];
+export const DEMO_GUESTS: LedgerEntry[] = Array.from({ length: 1000 }, (_, i) => ({
+  ...L(`g${i}`, SURNAMES[i % SURNAMES.length]! + GIVEN[Math.floor(i / SURNAMES.length) % GIVEN.length]!, GUEST_GROUPS[i % GUEST_GROUPS.length]!, 'received', GUEST_AMOUNTS[(i * 5) % GUEST_AMOUNTS.length]!, 'wedding', 0),
+  event_date: '2027-05-01',
+  event_id: 'demo',
+  created_at: new Date(Date.UTC(2027, 4, 1, 3) + i * 1000).toISOString(),
+}));
+DEMO_LEDGER.push(...DEMO_GUESTS);
+/** 예시: 받은 기록 (내 경조사 화면) */
+export const DEMO_RECEIVED: LedgerEntry[] = DEMO_LEDGER.filter((e) => e.direction === 'received');
+
 const C = (id: string, title: string, name: string, type: CalendarItem['event_type'], mode: CalendarItem['mode'], days: number): CalendarItem => ({
   id, owner_id: 'demo-owner', title, event_type: type, mode, starts_at: daysAgo(days).toISOString(), all_day: false, venue_name: null,
   counterpart_name: name, memo: null, notification_id: null, event_slug: null, ledger_entry_id: null, followup_dismissed: false, contact_id: null, created_at: '',

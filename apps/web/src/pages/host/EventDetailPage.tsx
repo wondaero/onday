@@ -9,7 +9,7 @@ import { formatEventDate } from '../../components/EventInfo';
 import { useEventMode } from '../../lib/theme';
 import { appUrl } from '../../lib/url';
 import { KakaoShareButton } from '../../components/KakaoShareButton';
-import { DEMO_EVENTS, DEMO_LEDGER } from '../../lib/demo';
+import { DEMO_EVENTS, DEMO_RECEIVED } from '../../lib/demo';
 import { LedgerSheetTools } from '../../components/LedgerSheetTools';
 import type { RecordEvent } from '../../components/EntryForm';
 import { ReminderButton } from '../../components/ReminderCard';
@@ -162,32 +162,34 @@ export function EventDetailPage() {
 function ReceivedSection({ event }: { event: RecordEvent }) {
   const [q, setQ] = useState('');
   const dq = useDebounced(q.trim());
-  // 건수는 서버에서 센다 (행을 받지 않음)
-  const count = useQuery(async (): Promise<number> => {
-    if (!supabase) return DEMO_LEDGER.filter((e) => e.direction === 'received').length;
-    const { count: n, error } = await supabase.from('ledger_entries').select('id', { count: 'exact', head: true }).eq('event_id', event.id);
-    if (error) throw error;
-    return n ?? 0;
-  }, [event.id]);
+  // 'N명'은 찾기 전 첫 쪽 요청에 같이 받는다 (요청을 따로 보내지 않는다. event_id 인덱스로 세서 0.3ms 안팎)
+  const [total, setTotal] = useState<number>();
   // 목록은 30건씩 (큰 결혼식은 수백 건). 찾기도 서버에서 (이름·관계·메모)
   const list = usePaged(
     async (from): Promise<LedgerEntry[]> => {
-      if (!supabase)
-        return DEMO_LEDGER.filter((e) => e.direction === 'received' && (!dq || `${e.counterpart_name} ${e.group_label ?? ''} ${e.memo ?? ''}`.includes(dq))).slice(from, from + 30);
-      let query = supabase.from('ledger_entries').select('*').eq('event_id', event.id).order('created_at', { ascending: false }).order('id').range(from, from + 29);
       const term = searchTerm(dq);
+      if (!supabase) {
+        const all = DEMO_RECEIVED.filter((e) => !term || `${e.counterpart_name} ${e.group_label ?? ''} ${e.memo ?? ''}`.includes(term));
+        if (from === 0 && !term) setTotal(all.length);
+        return all.slice(from, from + 30);
+      }
+      const withCount = from === 0 && !term;
+      let query = supabase
+        .from('ledger_entries')
+        .select('*', withCount ? { count: 'exact' } : undefined)
+        .eq('event_id', event.id)
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, from + 29);
       if (term) query = query.or(`counterpart_name.ilike.*${term}*,group_label.ilike.*${term}*,memo.ilike.*${term}*`);
-      const { data, error } = await query;
+      const { data, error, count } = await query;
       if (error) throw error;
+      if (withCount) setTotal(count ?? 0);
       return data as LedgerEntry[];
     },
     [event.id, dq],
   );
-  const total = count.data;
-  const refresh = () => {
-    list.reset();
-    void count.reload();
-  };
+  const refresh = () => list.reset(); // 다시 받으면 'N명'도 같이 바뀐다
 
   return (
     <section className="received">

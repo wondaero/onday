@@ -531,3 +531,10 @@ select count(*) <= 100 as limit_capped from my_people(p_limit => 100000);
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 select count(*) as others_people_hidden_0 from my_people(p_q => '요약');
 reset role;
+
+-- 권한 규칙 속도: 모든 정책의 auth.uid()가 (select auth.uid())로 감싸져 있다 (쿼리마다 한 번만 부른다)
+select count(*) as unwrapped_uid_policies_0 from pg_policies
+ where schemaname = 'public'
+   and (replace(coalesce(qual, ''), '( SELECT auth.uid() AS uid)', '') like '%auth.uid()%'
+        or replace(coalesce(with_check, ''), '( SELECT auth.uid() AS uid)', '') like '%auth.uid()%');
+select count(*) >= 15 as wrapped_policies_many from pg_policies where schemaname = 'public' and (qual like '%SELECT auth.uid()%' or with_check like '%SELECT auth.uid()%');

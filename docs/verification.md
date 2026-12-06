@@ -103,6 +103,18 @@
 - **확인 못 함**: PostgREST `or()` 안의 `ilike`에서 `*`를 `%` 대신 쓰는 문법 (받은 기록 찾기). PostgREST 문서에 있는 것으로 알지만 이 세션에서 원문을 열어 확인하지 못했다. 실제 Supabase에 연결한 뒤 찾기가 되는지 확인할 것.
 - **남은 일 (2차)**: 알릴 분 고르기·기록 화면·경조사 탭·달력은 아직 장부(또는 지인) 전체를 받는다.
 
+## 13. 권한 규칙(RLS) 속도 — 확인됨 (2026-12-06)
+
+- **확인됨**: Supabase RLS 성능 안내는 정책 안의 `auth.uid()`를 `(select auth.uid())`로 감싸라고 권한다. 감싸면 Postgres가 initPlan으로 쿼리마다 한 번만 부르고 결과를 모든 행에 쓴다. 결과는 같다. 행 값에 따라 바뀌는 함수에는 쓸 수 없다.
+  - 출처: https://supabase.com/docs/guides/database/postgres/row-level-security-performance , https://supabase.com/docs/guides/troubleshooting/rls-performance-and-best-practices-Z5Jjwv
+- **구현 결정**: `20261206100000_rls_initplan.sql`이 public 스키마 정책 중 감싸지 않은 `auth.uid()`를 모두 감싼다(20개). 남으면 마이그레이션이 실패한다. 테스트(`rls_smoke.sql`)가 감싸지 않은 정책 0개를 확인한다. **새 정책은 처음부터 `(select auth.uid())`로 쓴다.**
+- **측정 못 함**: 로컬 테스트의 `auth.uid()`는 흉내(supabase_stub.sql)라 감싸기 전후 속도 차이는 실제 Supabase에서만 잴 수 있다.
+
+## 14. 건수 세기(count) — 측정 (2026-12-06, 로컬 Postgres)
+
+- 내 장부 20만 건 + 한 행사 받은 기록 500건, RLS 켠 상태: 그 행사 건수 세기 0.25ms(event_id 인덱스), 첫 쪽 30건 0.36ms, 조건 없이 내 장부 전체 세기 70ms(표 전체 읽기).
+- **구현 결정**: 넓은 범위를 세지 않는다. 받은 기록 'N명'은 첫 쪽 요청에 `count: 'exact'`로 같이 받아 요청 수를 늘리지 않는다.
+
 ## 출처
 - 토스 송금 딥링크 (비공식): https://github.com/nemokoala/TossMe , https://github.com/orca-svg/agent-settlement/pull/13
 - 토스 QR 송금 링크 예시: https://techchat.tosspayments.com/m/1331065347226206320
