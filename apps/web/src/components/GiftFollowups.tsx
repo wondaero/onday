@@ -61,23 +61,6 @@ export function GiftFollowups({ state }: { state?: FollowupsState }) {
   );
 }
 
-/** 달력 위에 한 줄: 아래 '다녀오신 곳'으로 내려가기 */
-export function FollowupsNotice({ count }: { count: number }) {
-  if (!count) return null;
-  return (
-    <button
-      type="button"
-      className="notice notice-link"
-      onClick={() => document.getElementById(FOLLOWUPS_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-    >
-      <span>
-        다녀오신 곳 <b>{count}곳</b> · 얼마 하셨는지 적어 주세요
-      </span>
-      <span aria-hidden="true">↓</span>
-    </button>
-  );
-}
-
 function FollowupCard({ item, onDone }: { item: CalendarItem; onDone: () => void }) {
   const terms = TERMS[item.mode];
   const [text, setText] = useState('');
@@ -107,7 +90,7 @@ function FollowupCard({ item, onDone }: { item: CalendarItem; onDone: () => void
   }
 
   return (
-    <div className="card followup-card" data-mode={item.mode}>
+    <div className="card followup-card" id={`followup-${item.id}`} data-mode={item.mode}>
       <div className="followup-head">
         <span className="small muted">{whenLabel(item.starts_at)} · {typeLabel}</span>
         <div style={{ fontWeight: 700 }}>{item.title}</div>

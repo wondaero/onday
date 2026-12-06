@@ -16,7 +16,7 @@ import {
 import { useAuth } from '../../lib/auth';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
-import { FollowupsNotice, GiftFollowups, useFollowups } from '../../components/GiftFollowups';
+import { GiftFollowups, useFollowups } from '../../components/GiftFollowups';
 
 /**
  * 달력: 한 화면에서 경조사 일정을 본다.
@@ -152,9 +152,7 @@ export function CalendarPage() {
           + 내 행사 등록
         </Link>
       </div>
-      <HostNotices />
-      <FollowupsNotice count={followups.items.length} />
-
+      <HostNotices followups={followups} />
       <section className="card" style={{ padding: 'var(--space-3)' }}>
         <div className="row" style={{ justifyContent: 'space-between', marginBottom: 'var(--space-2)' }}>
           <button className="btn btn-ghost" onClick={() => shift(-1)} aria-label="이전 달">

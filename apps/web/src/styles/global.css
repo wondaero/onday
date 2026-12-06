@@ -769,20 +769,39 @@ textarea.input {
   padding: var(--space-2) 0;
   text-align: center;
 }
-.notice-link {
+.notice-box {
+  padding: 0;
+  overflow: hidden;
+}
+.notice-row {
   display: flex;
   width: 100%;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-3);
   min-height: var(--touch-min);
-  border-top: 0;
-  border-right: 0;
-  border-bottom: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  background: none;
   font: inherit;
   color: inherit;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
+}
+.notice-row > span:last-child {
+  flex: none;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.notice-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--color-border);
+}
+.notice-list li + li {
+  border-top: 1px solid var(--color-border);
 }
 
 /* 제목 + 오른쪽 버튼 한 줄 */
@@ -798,4 +817,9 @@ textarea.input {
 }
 .page-head .btn {
   flex: none;
+}
+/* 상단 고정 바에 가리지 않게 */
+.followups,
+.followup-card {
+  scroll-margin-top: calc(var(--touch-min) + var(--space-5));
 }
