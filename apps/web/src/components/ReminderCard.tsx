@@ -38,7 +38,7 @@ export function ReminderButton({ target }: { target: Target }) {
         알림 설정
       </button>
       {open && (
-        <Sheet title="이 행사 알림" onClose={() => setOpen(false)}>
+        <Sheet title="개별 알림" onClose={() => setOpen(false)}>
           <ReminderCard target={target} bare />
         </Sheet>
       )}
@@ -66,8 +66,13 @@ export function ReminderCard({ target, bare }: { target: Target; bare?: boolean 
   const body = (
     <>
       {!bare && <h2 style={{ marginTop: 0 }}>이 행사 알림</h2>}
+      {bare && (
+        <p className="notice small" style={{ marginTop: 0 }}>
+          <b>{target.title}</b>에만 적용되는 개별 알림이에요. 다른 행사는 그대로 기본값을 따라요.
+        </p>
+      )}
       <p className="small muted" style={{ margin: 0 }}>
-        {ov ? '따로 정함 · ' : '기본값 · '}
+        {ov ? '개별 알림 · ' : '기본값 따름 · '}
         {upcoming && `일정 ${offsetSummary(eff.dday)} / `}매년 {offsetSummary(eff.annual)}
       </p>
       {open ? (
@@ -100,7 +105,7 @@ export function ReminderCard({ target, bare }: { target: Target; bare?: boolean 
       ) : (
         <div className="review-actions">
           <button type="button" className="btn" onClick={() => setOpen(true)}>
-            이 행사만 따로 정하기
+            개별 알림 정하기
           </button>
         </div>
       )}
