@@ -42,6 +42,7 @@ const KIND_COLOR: Record<Kind, string> = {
   ledger: 'var(--gray-400)',
 };
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+const VIEW_KEY = 'onday.calendarView';
 
 const timeFmt = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' });
 
@@ -100,6 +101,12 @@ export function CalendarPage() {
   const [adding, setAdding] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [slide, setSlide] = useState<'prev' | 'next' | null>(null);
+  // 보기 방식: 달력 / 목록. 마지막 선택을 기억한다
+  const [view, setViewState] = useState<'month' | 'list'>(() => (localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'month'));
+  const setView = (v: 'month' | 'list') => {
+    setViewState(v);
+    localStorage.setItem(VIEW_KEY, v);
+  };
   const navigate = useNavigate();
 
   const { data: entries, reload } = useQuery(async () => {
@@ -163,116 +170,150 @@ export function CalendarPage() {
   return (
     <main className="page">
       <div className="page-head">
-        <h1>달력</h1>
+        <h1 className="sr-only">달력</h1>
+        <div className="seg" role="group" aria-label="보기 방식">
+          <button type="button" aria-pressed={view === 'month'} onClick={() => setView('month')}>
+            달력
+          </button>
+          <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>
+            목록
+          </button>
+        </div>
         <button type="button" className="btn" onClick={() => setChoosing(true)}>
           + 일정 추가
         </button>
       </div>
-      <section className="card" style={{ padding: 'var(--space-3)' }}>
-        <div className="row" style={{ justifyContent: 'space-between', marginBottom: 'var(--space-2)' }}>
-          <button className="btn btn-ghost" onClick={() => shift(-1)} aria-label="이전 달">
-            ‹
-          </button>
-          <b style={{ fontSize: 'var(--text-lg)' }}>
-            {y}년 {mo}월
-          </b>
-          <button className="btn btn-ghost" onClick={() => shift(1)} aria-label="다음 달">
-            ›
-          </button>
-        </div>
-        <div
-          key={month}
-          className={`cal-grid${slide ? ` cal-slide-${slide}` : ''}`}
-          role="grid"
-          onTouchStart={onTouchStart}
-          onTouchEnd={onTouchEnd}
-        >
-          {WEEK.map((w, i) => (
-            <div key={w} className="cal-dow" style={{ color: i === 0 ? 'var(--danger)' : undefined }}>
-              {w}
-            </div>
-          ))}
-          {cells.map((key, i) =>
-            key ? (
-              <button
-                key={key}
-                className="cal-cell"
-                aria-pressed={key === selected}
-                aria-label={`${Number(key.slice(8))}일${byDate.get(key)?.length ? `, 일정 ${byDate.get(key)!.length}개` : ''}`}
-                data-today={key === todayKey || undefined}
-                onClick={() => setSelected(key)}
-              >
-                <span style={{ color: i % 7 === 0 ? 'var(--danger)' : undefined }}>{Number(key.slice(8))}</span>
-                <span className="cal-dots">
-                  {(byDate.get(key) ?? []).slice(0, 3).map((e) => (
-                    <i key={e.id} style={{ background: KIND_COLOR[e.kind] }} />
-                  ))}
-                </span>
-              </button>
-            ) : (
-              <div key={`b${i}`} />
-            ),
+      {view === 'list' ? (
+        <>
+          {adding && (
+            <AddForm
+              date={selected}
+              onDone={() => {
+                setAdding(false);
+                void reload();
+              }}
+            />
           )}
-        </div>
-        <div className="row small muted" style={{ marginTop: 'var(--space-2)', gap: 'var(--space-4)' }}>
-          {(Object.keys(KIND_LABEL) as Kind[]).map((k) => (
-            <span key={k}>
-              <i className="cal-legend" style={{ background: KIND_COLOR[k] }} /> {KIND_LABEL[k]}
-            </span>
-          ))}
-        </div>
-      </section>
-
-      <section id="day-section">
-        <h2>
-          {Number(selected.slice(5, 7))}월 {Number(selected.slice(8))}일
-        </h2>
-        {dayList.length === 0 ? (
-          <>
-            <p className="muted">일정이 없어요.</p>
-            {next && (
-              <button
-                type="button"
-                className="next-entry"
-                onClick={() => {
-                  setMonth(next.date.slice(0, 7));
-                  setSelected(next.date);
-                }}
-              >
-                <span className="small muted">다음 일정</span>
-                <span>
-                  <b>
-                    {Number(next.date.slice(5, 7))}/{Number(next.date.slice(8))}
-                  </b>{' '}
-                  {next.title}
-                </span>
-                <span className="row-chevron" aria-hidden="true">
-                  ›
-                </span>
-              </button>
-            )}
-          </>
-        ) : (
-          <ul className="list">
-            {dayList.map((e) => (
-              <EntryRow key={e.id} e={e} onDelete={e.deletable && supabase ? () => remove(e) : undefined} />
-            ))}
-          </ul>
-        )}
-        {adding ? (
-          <AddForm
-            date={selected}
-            onDone={() => {
-              setAdding(false);
-              void reload();
+          <FeedView
+            entries={entries ?? []}
+            today={todayKey}
+            onDelete={supabase ? remove : undefined}
+            onPick={(d) => {
+              setMonth(d.slice(0, 7));
+              setSelected(d);
+              setView('month');
             }}
           />
-        ) : (
-          <button className="btn btn-block" style={{ marginTop: 'var(--space-4)' }} onClick={() => setChoosing(true)}>
-            + 이 날 일정 추가
-          </button>
-        )}
-      </section>
+        </>
+      ) : (
+        <>
+        <section className="card" style={{ padding: 'var(--space-3)' }}>
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 'var(--space-2)' }}>
+            <button className="btn btn-ghost" onClick={() => shift(-1)} aria-label="이전 달">
+              ‹
+            </button>
+            <b style={{ fontSize: 'var(--text-lg)' }}>
+              {y}년 {mo}월
+            </b>
+            <button className="btn btn-ghost" onClick={() => shift(1)} aria-label="다음 달">
+              ›
+            </button>
+          </div>
+          <div
+            key={month}
+            className={`cal-grid${slide ? ` cal-slide-${slide}` : ''}`}
+            role="grid"
+            onTouchStart={onTouchStart}
+            onTouchEnd={onTouchEnd}
+          >
+            {WEEK.map((w, i) => (
+              <div key={w} className="cal-dow" style={{ color: i === 0 ? 'var(--danger)' : undefined }}>
+                {w}
+              </div>
+            ))}
+            {cells.map((key, i) =>
+              key ? (
+                <button
+                  key={key}
+                  className="cal-cell"
+                  aria-pressed={key === selected}
+                  aria-label={`${Number(key.slice(8))}일${byDate.get(key)?.length ? `, 일정 ${byDate.get(key)!.length}개` : ''}`}
+                  data-today={key === todayKey || undefined}
+                  onClick={() => setSelected(key)}
+                >
+                  <span style={{ color: i % 7 === 0 ? 'var(--danger)' : undefined }}>{Number(key.slice(8))}</span>
+                  <span className="cal-dots">
+                    {(byDate.get(key) ?? []).slice(0, 3).map((e) => (
+                      <i key={e.id} style={{ background: KIND_COLOR[e.kind] }} />
+                    ))}
+                  </span>
+                </button>
+              ) : (
+                <div key={`b${i}`} />
+              ),
+            )}
+          </div>
+          <div className="row small muted" style={{ marginTop: 'var(--space-2)', gap: 'var(--space-4)' }}>
+            {(Object.keys(KIND_LABEL) as Kind[]).map((k) => (
+              <span key={k}>
+                <i className="cal-legend" style={{ background: KIND_COLOR[k] }} /> {KIND_LABEL[k]}
+              </span>
+            ))}
+          </div>
+        </section>
+
+        <section id="day-section">
+          <h2>
+            {Number(selected.slice(5, 7))}월 {Number(selected.slice(8))}일
+          </h2>
+          {dayList.length === 0 ? (
+            <>
+              <p className="muted">일정이 없어요.</p>
+              {next && (
+                <button
+                  type="button"
+                  className="next-entry"
+                  onClick={() => {
+                    setMonth(next.date.slice(0, 7));
+                    setSelected(next.date);
+                  }}
+                >
+                  <span className="small muted">다음 일정</span>
+                  <span>
+                    <b>
+                      {Number(next.date.slice(5, 7))}/{Number(next.date.slice(8))}
+                    </b>{' '}
+                    {next.title}
+                  </span>
+                  <span className="row-chevron" aria-hidden="true">
+                    ›
+                  </span>
+                </button>
+              )}
+            </>
+          ) : (
+            <ul className="list">
+              {dayList.map((e) => (
+                <EntryRow key={e.id} e={e} onDelete={e.deletable && supabase ? () => remove(e) : undefined} />
+              ))}
+            </ul>
+          )}
+          {adding ? (
+            <AddForm
+              date={selected}
+              onDone={() => {
+                setAdding(false);
+                void reload();
+              }}
+            />
+          ) : (
+            <button className="btn btn-block" style={{ marginTop: 'var(--space-4)' }} onClick={() => setChoosing(true)}>
+              + 이 날 일정 추가
+            </button>
+          )}
+        </section>
+        </>
+      )}
       {choosing && (
         <AddChooser
           date={selected}
@@ -286,6 +327,74 @@ export function CalendarPage() {
         />
       )}
     </main>
+  );
+}
+
+/**
+ * 목록 보기: 오늘부터 다가오는 일정을 달·날짜별로. 장부(지난 기록)는 장부 탭에 있으므로 뺀다.
+ * '지난 일정 보기'로 지난 일정(최근 것부터)을 펼친다.
+ */
+function FeedView({ entries, today, onDelete, onPick }: { entries: CalEntry[]; today: string; onDelete?: (e: CalEntry) => void; onPick: (date: string) => void }) {
+  const [showPast, setShowPast] = useState(false);
+  const own = entries.filter((e) => e.kind !== 'ledger');
+  const upcoming = own.filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+  const past = own.filter((e) => e.date < today).sort((a, b) => b.date.localeCompare(a.date));
+  return (
+    <section className="feed">
+      {upcoming.length === 0 && <p className="muted">다가오는 일정이 없어요.</p>}
+      <FeedGroups list={upcoming} today={today} onDelete={onDelete} onPick={onPick} />
+      {past.length > 0 &&
+        (showPast ? (
+          <>
+            <h2 className="feed-past-title">지난 일정</h2>
+            <FeedGroups list={past} today={today} onDelete={onDelete} onPick={onPick} />
+          </>
+        ) : (
+          <button type="button" className="btn btn-ghost btn-block" onClick={() => setShowPast(true)}>
+            지난 일정 보기 ({past.length})
+          </button>
+        ))}
+    </section>
+  );
+}
+
+function FeedGroups({ list, today, onDelete, onPick }: { list: CalEntry[]; today: string; onDelete?: (e: CalEntry) => void; onPick: (date: string) => void }) {
+  const byMonth = new Map<string, Map<string, CalEntry[]>>();
+  for (const e of list) {
+    const m = byMonth.get(e.date.slice(0, 7)) ?? new Map<string, CalEntry[]>();
+    m.set(e.date, [...(m.get(e.date) ?? []), e]);
+    byMonth.set(e.date.slice(0, 7), m);
+  }
+  const dday = (d: string) => {
+    const n = Math.round((Date.parse(d) - Date.parse(today)) / 86_400_000);
+    return n === 0 ? '오늘' : n > 0 ? `D-${n}` : `${-n}일 전`;
+  };
+  return (
+    <>
+      {[...byMonth].map(([ym, days]) => (
+        <div key={ym} className="feed-month">
+          <h2>
+            {Number(ym.slice(0, 4))}년 {Number(ym.slice(5))}월
+          </h2>
+          {[...days].map(([d, items]) => (
+            <div key={d} className="feed-day">
+              <button type="button" className="feed-date" onClick={() => onPick(d)} aria-label={`${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일 달력에서 보기`}>
+                <b>{Number(d.slice(8))}</b>
+                <span>{WEEK[new Date(`${d}T00:00:00Z`).getUTCDay()]}요일</span>
+              </button>
+              <div className="feed-items">
+                <span className="small muted">{dday(d)}</span>
+                <ul className="list">
+                  {items.map((e) => (
+                    <EntryRow key={e.id} e={e} onDelete={e.deletable && onDelete ? () => onDelete(e) : undefined} />
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ))}
+        </div>
+      ))}
+    </>
   );
 }
 
