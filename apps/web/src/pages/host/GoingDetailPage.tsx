@@ -80,7 +80,7 @@ export function GoingDetailPage() {
               {past ? '아직 적지 않았어요.' : '미리 보내거나 다녀온 뒤 적어 두세요.'}
             </p>
             <Link className="btn btn-primary btn-block" to={`/host/records/new?item=${item.id}`} style={{ marginTop: 'var(--space-3)' }}>
-              마음 적기
+              마음 기록하기
             </Link>
           </>
         )}

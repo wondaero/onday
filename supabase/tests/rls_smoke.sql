@@ -627,3 +627,17 @@ set role authenticated; set request.jwt.claim.sub = '44444444-4444-4444-4444-444
 insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount, event_date, event_type) values (auth.uid(), '요약가', '01077770000', 'given', 50000, '2026-11-01', 'funeral');
 select last_event_type as last_type_funeral from my_people() where name = '요약가';
 reset role;
+
+-- 장부 '기타' 행사 이름: other일 때만, 20자까지
+set role authenticated; set request.jwt.claim.sub = '44444444-4444-4444-4444-444444444444';
+insert into ledger_entries (owner_id, counterpart_name, direction, amount, event_type, custom_type) values (auth.uid(), '집들이손님', 'given', 30000, 'other', '집들이');
+select custom_type as custom_type_saved from ledger_entries where counterpart_name = '집들이손님';
+do $$ begin
+  insert into ledger_entries (owner_id, counterpart_name, direction, amount, event_type, custom_type) values (auth.uid(), '잘못', 'given', 1, 'wedding', '집들이');
+  raise exception 'custom_type on non-other should fail';
+exception when check_violation then raise notice 'blocked ok: custom_type_needs_other'; end $$;
+do $$ begin
+  insert into ledger_entries (owner_id, counterpart_name, direction, amount, event_type, custom_type) values (auth.uid(), '잘못', 'given', 1, 'other', repeat('가', 21));
+  raise exception 'custom_type too long should fail';
+exception when check_violation then raise notice 'blocked ok: custom_type_len'; end $$;
+reset role;

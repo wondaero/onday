@@ -198,7 +198,7 @@ function ReceivedSection({ event }: { event: RecordEvent }) {
       </h2>
       <p className="small muted">내 장부에만 남아요. 공동 관리자에게는 보이지 않아요.</p>
       <Link className="btn btn-primary btn-block" to={`/host/records/new?event=${event.id}`} style={{ marginBottom: 'var(--space-2)' }}>
-        + 한 명 적기
+        + 한 명 기록
       </Link>
       <LedgerSheetTools event={event} onImported={refresh} />
       {(total ?? 0) > 10 && <input className="input" type="search" placeholder="이름·관계·메모로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />}

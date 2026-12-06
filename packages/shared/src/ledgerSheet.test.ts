@@ -56,7 +56,7 @@ test('손으로 만든 방명록: 제목 줄 위에 메모, 구분 열 없음 �
   assert.equal(r.rows.length, 3);
   assert.deepEqual(r.rows[0]!.draft, {
     direction: 'received', counterpart_name: '김철수', counterpart_phone: null, amount: 100000, gift_note: null,
-    event_type: null, event_date: null, date_precision: 'day', needs_check: false, group_label: '회사', memo: null,
+    event_type: null, custom_type: null, event_date: null, date_precision: 'day', needs_check: false, group_label: '회사', memo: null,
   });
   assert.equal(r.rows[1]!.draft!.amount, 50000);
   assert.equal(r.rows[1]!.draft!.memo, '식권 2장');
@@ -168,4 +168,21 @@ test('엑셀 올리기: 파일 안 동명이인은 모두 넣고, 같은 파일�
   // 관계·번호가 다르면 다른 줄
   assert.notEqual(ledgerDupKey(row('김민준', '신랑 친구', 50000)), ledgerDupKey(row('김민준', '신부 친구', 50000)));
   assert.notEqual(ledgerDupKey(row('김민준', null, 50000, '01011112222')), ledgerDupKey(row('김민준', null, 50000, '01033334444')));
+});
+
+test("'기타' 행사 이름은 custom_type으로, 20자 넘으면 메모로", () => {
+  const r = parseLedgerSheet(
+    [
+      ['이름', '금액', '행사'],
+      ['김철수', '5만', '집들이'],
+      ['이영희', '3만', '아주아주아주아주아주아주아주아주긴행사이름입니다'],
+    ],
+    'given',
+  );
+  if ('error' in r) throw new Error(r.error);
+  assert.equal(r.rows[0]!.draft!.event_type, 'other');
+  assert.equal(r.rows[0]!.draft!.custom_type, '집들이');
+  assert.equal(r.rows[0]!.draft!.memo, null);
+  assert.equal(r.rows[1]!.draft!.custom_type, null);
+  assert.equal(r.rows[1]!.draft!.memo, '아주아주아주아주아주아주아주아주긴행사이름입니다');
 });

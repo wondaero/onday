@@ -159,7 +159,7 @@ export function GoingFormPage() {
 
   return (
     <main className="page" data-mode={mode}>
-      <h1>지인 경조사 적기</h1>
+      <h1>지인 경조사 기록</h1>
 
       <form onSubmit={save} noValidate>
         <div className="field">

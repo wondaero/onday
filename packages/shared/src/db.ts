@@ -85,6 +85,8 @@ export interface LedgerEntry {
   amount: number | null;
   gift_note: string | null;
   event_type: EventType | null;
+  /** event_type이 other일 때 적은 행사 이름 (예: 집들이) */
+  custom_type?: string | null;
   event_date: string | null;
   /** event_date를 어디까지 믿을 수 있는지. month·year면 그달 1일·그해 1월 1일로 저장 */
   date_precision: DatePrecision;

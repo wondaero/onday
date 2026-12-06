@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { EVENT_TYPE_META, formatWon, kstDateKey, type CalendarItem, type LedgerEntry, type OndayEvent } from '@onday/shared';
+import { eventTypeLabel, formatWon, kstDateKey, type CalendarItem, type LedgerEntry, type OndayEvent } from '@onday/shared';
 import { Sheet } from '../../components/Sheet';
 import { DEMO_LEDGER } from '../../lib/demo';
 import { supabase } from '../../lib/supabase';
@@ -10,7 +10,7 @@ import { AddChooser, demoEntries, EntryRow, giftLine, toEntries, type CalEntry, 
 
 type Filter = 'all' | 'mine' | 'going' | 'nodate' | 'check';
 type Rec = LedgerLite & Pick<LedgerEntry, 'needs_check' | 'event_id'>;
-const REC_COLS = 'id, counterpart_name, direction, amount, gift_note, event_type, event_date, method, method_note, needs_check, event_id';
+const REC_COLS = 'id, counterpart_name, direction, amount, gift_note, event_type, custom_type, event_date, method, method_note, needs_check, event_id';
 /** 경조사 탭의 한 줄. 날짜 없는 기록은 date '' */
 type Row = CalEntry & { check?: boolean };
 
@@ -26,7 +26,7 @@ function recordRows(recs: Rec[], linked: Set<string>): { rows: Row[]; loose: Rec
       id: `l:${l.id}`,
       date: l.event_date ?? '',
       kind: 'going',
-      title: `${l.counterpart_name}님 ${l.event_type ? EVENT_TYPE_META[l.event_type].label : '경조사'}`,
+      title: `${l.counterpart_name}님 ${l.event_type ? eventTypeLabel(l.event_type, l.custom_type) : '경조사'}`,
       sub: giftLine(l).trim() || '금액 모름',
       mode: l.event_type === 'funeral' ? 'condolence' : 'celebration',
       to: `/host/records/${l.id}`,

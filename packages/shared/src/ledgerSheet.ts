@@ -2,7 +2,7 @@
  * 장부 엑셀 올리기·내려받기용 변환 (파일 읽기·쓰기는 웹에서, 여기서는 표 ↔ 장부 기록만).
  * 사람들이 손으로 정리한 엑셀은 제각각이므로 머리글 이름·구분 표기·날짜 형식을 너그럽게 읽는다.
  */
-import { EVENT_TYPE_META, type EventType } from './events.ts';
+import { EVENT_TYPE_META, eventTypeLabel, type EventType } from './events.ts';
 import { normalizePhone, parseAmount } from './format.ts';
 import type { DatePrecision, LedgerDirection, LedgerEntry } from './db.ts';
 
@@ -125,7 +125,7 @@ export type LedgerDraft = Pick<
   LedgerEntry,
   'direction' | 'counterpart_name' | 'counterpart_phone' | 'amount' | 'gift_note' | 'event_type' | 'event_date' | 'group_label' | 'memo'
 > &
-  Partial<Pick<LedgerEntry, 'date_precision' | 'needs_check'>>;
+  Partial<Pick<LedgerEntry, 'date_precision' | 'needs_check' | 'custom_type'>>;
 
 export interface ParsedSheetRow {
   /** 엑셀 행 번호 (1부터, 머리글 포함) */
@@ -208,11 +208,13 @@ export function parseLedgerSheet(data: SheetCell[][], defaultDirection: LedgerDi
             amount,
             gift_note: gift || null,
             event_type: eventType,
+            // '기타'로 읽힌 행사 이름은 그대로 남긴다 (20자까지, 넘으면 메모로)
+            custom_type: eventType === 'other' && text(typeRaw) && text(typeRaw).length <= 20 ? text(typeRaw) : null,
             event_date: when?.date ?? null,
             date_precision: when?.precision ?? 'day',
             needs_check: amount == null && !gift,
             group_label: text(at(r, 'group')) || null,
-            memo: [eventType === 'other' && text(typeRaw) ? text(typeRaw) : '', text(at(r, 'memo'))].filter(Boolean).join(' · ') || null,
+            memo: [eventType === 'other' && text(typeRaw).length > 20 ? text(typeRaw) : '', text(at(r, 'memo'))].filter(Boolean).join(' · ') || null,
           },
     });
   });
@@ -257,7 +259,7 @@ export function ledgerToSheetRows(entries: LedgerEntry[]): Array<Array<string | 
     e.direction === 'given' ? '보냄' : '받음',
     e.counterpart_name,
     e.amount ?? (e.gift_note ? null : '모름'),
-    e.event_type ? EVENT_TYPE_META[e.event_type].label : '',
+    e.event_type ? eventTypeLabel(e.event_type, e.custom_type) : '',
     sheetDate(e),
     e.group_label ?? '',
     e.counterpart_phone ?? '',

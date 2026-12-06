@@ -53,8 +53,8 @@ export const giftLine = (l: LedgerLite) =>
   `${l.amount != null ? formatWonShort(l.amount) : (l.gift_note ?? '')} ${l.direction === 'given' ? '보냄' : '받음'}${giveMethodLabel(l) ? ` · ${giveMethodLabel(l)}` : ''}`;
 
 /** 달력에 필요한 장부 열만 (장부는 한 행사에 수백 줄이 될 수 있다) */
-export type LedgerLite = Pick<LedgerEntry, 'id' | 'counterpart_name' | 'direction' | 'amount' | 'gift_note' | 'event_type' | 'event_date' | 'method' | 'method_note'>;
-export const LEDGER_COLS = 'id, counterpart_name, direction, amount, gift_note, event_type, event_date, method, method_note';
+export type LedgerLite = Pick<LedgerEntry, 'id' | 'counterpart_name' | 'direction' | 'amount' | 'gift_note' | 'event_type' | 'custom_type' | 'event_date' | 'method' | 'method_note'>;
+export const LEDGER_COLS = 'id, counterpart_name, direction, amount, gift_note, event_type, custom_type, event_date, method, method_note';
 
 export function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: LedgerLite[]): CalEntry[] {
   // 일정과 이어진 장부 기록은 일정 한 줄에 합친다 (같은 날 두 줄로 나오지 않게)
@@ -94,7 +94,7 @@ export function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: L
         id: `l:${l.id}`,
         date: l.event_date!,
         kind: 'ledger',
-        title: `${l.counterpart_name}${l.event_type ? ` ${EVENT_TYPE_META[l.event_type].label}` : ''}`,
+        title: `${l.counterpart_name}${l.event_type ? ` ${eventTypeLabel(l.event_type, l.custom_type)}` : ''}`,
         sub: giftLine(l),
         mode: l.event_type === 'funeral' ? 'condolence' : 'celebration',
         to: `/host/records/${l.id}`,

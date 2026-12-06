@@ -91,7 +91,7 @@ export function RecordPage() {
   }
 
   const item = !entry ? (data.item ?? undefined) : undefined;
-  const title = entry ? '기록 고치기' : data.event ? '받은 마음 적기' : item ? '마음 적기' : fuzzy ? '기억나는 것만 적기' : '보낸 마음 적기';
+  const title = entry ? '기록 고치기' : data.event ? '받은 마음 기록' : item ? '마음 기록' : fuzzy ? '기억나는 것만 기록' : '보낸 마음 기록';
   return (
     <main className="page">
       <h1>{title}</h1>

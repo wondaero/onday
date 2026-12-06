@@ -32,7 +32,6 @@ export interface RecordEvent {
 }
 
 const QUICK_AMOUNTS = [50000, 100000, 200000];
-const QUICK_TYPES: EventType[] = ['wedding', 'funeral', 'first_birthday'];
 
 /**
  * 기록 입력. 처음엔 꼭 필요한 것만(누구에게 · 금액 · 무슨 행사), 나머지는 "더 적기"에 접어 둔다.
@@ -71,6 +70,7 @@ export function EntryForm({
   const [amountText, setAmountText] = useState(entry?.amount?.toString() ?? '');
   const [gift, setGift] = useState(entry?.gift_note ?? '');
   const [eventType, setEventType] = useState<EventType | ''>(entry ? (entry.event_type ?? '') : (event?.type ?? item?.eventType ?? 'wedding'));
+  const [customType, setCustomType] = useState(entry?.custom_type ?? '');
   const [date, setDate] = useState(entry ? (entry.event_date ?? '') : event ? event.date : item ? item.date : fuzzy ? '' : kstDateKey(new Date()));
   // 날짜 정확도: 정확히 / 그달쯤 / 그해쯤 / 몰라요
   const [when, setWhen] = useState<When>(entry ? (entry.event_date ? entry.date_precision : 'unknown') : fuzzy ? 'unknown' : 'day');
@@ -157,6 +157,7 @@ export function EntryForm({
       amount: amountUnknown ? null : amount,
       gift_note: gift.trim() || null,
       event_type: eventType || null,
+      custom_type: eventType === 'other' ? customType.trim().slice(0, CUSTOM_TYPE_MAX) || null : null,
       event_date: eventDate,
       date_precision: when === 'unknown' ? 'day' : when,
       // 금액·선물을 모르면 확인 필요로 남긴다 (DB 제약과 같음)
@@ -181,7 +182,7 @@ export function EntryForm({
       const ins = await sb.from('ledger_entries').insert({ ...row, owner_id: session!.user.id }).select('id').single();
       if (ins.error) return setError('저장하지 못했습니다.');
       const link = await sb.from('calendar_items').update({ ledger_entry_id: (ins.data as { id: string }).id }).eq('id', item.id);
-      if (link.error) return setError("기록은 저장했지만 일정과 연결하지 못했어요. 알림의 '마음 적기'가 남아 있어도 다시 적지 말고 잠시 뒤 새로 고쳐 주세요.");
+      if (link.error) return setError("기록은 저장했지만 일정과 연결하지 못했어요. 알림의 '마음 기록'이 남아 있어도 다시 적지 말고 잠시 뒤 새로 고쳐 주세요.");
       return onDone();
     }
     const { error } = entry
@@ -272,32 +273,29 @@ export function EntryForm({
       <div className="field">
         <span>무슨 행사</span>
         <div className="chips">
-          {QUICK_TYPES.map((t) => (
-            <button key={t} type="button" className="chip" aria-pressed={eventType === t} onClick={() => setEventType(t)}>
+          {EVENT_TYPES.map((t) => (
+            <button key={t} type="button" className="chip chip-sm" aria-pressed={eventType === t} onClick={() => setEventType(t)}>
               {EVENT_TYPE_META[t].label}
             </button>
           ))}
-          <select
-            className="input"
-            aria-label="다른 행사"
-            style={{ width: 'auto', minHeight: 'var(--touch-min)' }}
-            value={QUICK_TYPES.includes(eventType as EventType) ? '' : eventType}
-            onChange={(e) => setEventType(e.target.value as EventType | '')}
-          >
-            <option value="">그 외</option>
-            {EVENT_TYPES.filter((t) => !QUICK_TYPES.includes(t)).map((t) => (
-              <option key={t} value={t}>
-                {EVENT_TYPE_META[t].label}
-              </option>
-            ))}
-          </select>
         </div>
+        {eventType === 'other' && (
+          <input
+            className="input"
+            style={{ marginTop: 'var(--space-2)' }}
+            aria-label="어떤 행사인지"
+            maxLength={CUSTOM_TYPE_MAX}
+            value={customType}
+            onChange={(ev) => setCustomType(ev.target.value)}
+            placeholder="어떤 행사인가요? 예: 집들이, 승진"
+          />
+        )}
       </div>
       )}
 
       {!more ? (
         <button type="button" className="btn btn-ghost btn-block" onClick={() => setMore(true)}>
-          {event ? '더 적기 (관계, 선물, 메모)' : `날짜 ${when === 'unknown' ? '모름' : when !== 'day' ? '대략' : date === kstDateKey(new Date()) ? '오늘' : date || '없음'} · 더 적기 (관계, 선물, 메모)`}
+          {event ? '더 기록하기 (관계, 선물, 메모)' : `날짜 ${when === 'unknown' ? '모름' : when !== 'day' ? '대략' : date === kstDateKey(new Date()) ? '오늘' : date || '없음'} · 더 기록하기 (관계, 선물, 메모)`}
         </button>
       ) : (
         <>
@@ -417,6 +415,7 @@ function PhoneField({
 }
 
 type When = 'day' | 'month' | 'year' | 'unknown';
+const CUSTOM_TYPE_MAX = 20;
 const WHEN_LABEL: Record<When, string> = { day: '정확히', month: '그달쯤', year: '그해쯤', unknown: '몰라요' };
 const YEARS = Array.from({ length: 60 }, (_, i) => new Date().getFullYear() - i);
 
@@ -428,7 +427,7 @@ function WhenField({ when, setWhen, date, setDate }: { when: When; setWhen: (w: 
       <span>언제</span>
       <div className="chips" role="group" aria-label="날짜를 얼마나 아는지">
         {(Object.keys(WHEN_LABEL) as When[]).map((w) => (
-          <button key={w} type="button" className="chip" aria-pressed={when === w} onClick={() => setWhen(w)}>
+          <button key={w} type="button" className="chip chip-sm" aria-pressed={when === w} onClick={() => setWhen(w)}>
             {WHEN_LABEL[w]}
           </button>
         ))}
