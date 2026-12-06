@@ -11,7 +11,7 @@ import { LEDGER_COLS, demoCalendarItem, giftLine, type LedgerLite } from './Cale
 const dayFmt = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' });
 
 /**
- * 지인 경조사 상세 (/host/calendar/:id): 날짜·장소·메모, 낸 마음, 온데이 초대장, 삭제.
+ * 지인 경조사 상세 (/host/calendar/:id): 날짜·장소·메모, 보낸 마음, 온데이 초대장, 삭제.
  * 오른쪽 위 '알림 설정'은 내 경조사 상세와 같은 바텀시트.
  * 불러오기: 일정 1행 + 이어진 장부 1행(필요한 열만).
  */
@@ -66,7 +66,7 @@ export function GoingDetailPage() {
       {info && <p>{info}</p>}
 
       <section className="card">
-        <h2 style={{ marginTop: 0 }}>낸 마음</h2>
+        <h2 style={{ marginTop: 0 }}>보낸 마음</h2>
         {ledger ? (
           <>
             <p style={{ margin: 0 }}>{giftLine(ledger)}</p>
