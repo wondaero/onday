@@ -126,8 +126,11 @@ a {
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s;
 }
-.btn:hover {
-  border-color: var(--color-border-strong);
+/* 손가락으로 누른 뒤 hover가 남아 테두리가 생기는 걸 막는다: 마우스가 있는 기기에서만 */
+@media (hover: hover) {
+  .btn:hover {
+    border-color: var(--color-border-strong);
+  }
 }
 .btn-primary {
   background: var(--color-primary);
@@ -139,8 +142,11 @@ a {
   background: var(--color-surface);
   border-color: var(--color-border-strong);
 }
-.btn-primary:hover {
-  background: var(--color-primary-hover);
+/* 손가락으로 누른 뒤 hover가 남아 테두리가 생기는 걸 막는다: 마우스가 있는 기기에서만 */
+@media (hover: hover) {
+  .btn-primary:hover {
+    background: var(--color-primary-hover);
+  }
 }
 .btn-block {
   display: flex;
@@ -154,9 +160,12 @@ a {
   border-color: transparent;
   background: transparent;
 }
-.btn-ghost:hover {
-  background: var(--color-primary-soft);
-  border-color: transparent;
+/* 손가락으로 누른 뒤 hover가 남아 테두리가 생기는 걸 막는다: 마우스가 있는 기기에서만 */
+@media (hover: hover) {
+  .btn-ghost:hover {
+    background: var(--color-primary-soft);
+    border-color: transparent;
+  }
 }
 .btn-danger {
   color: var(--danger);
@@ -224,8 +233,11 @@ textarea.input {
   font: inherit;
   cursor: pointer;
 }
-.chip:hover {
-  border-color: var(--color-border-strong);
+/* 손가락으로 누른 뒤 hover가 남아 테두리가 생기는 걸 막는다: 마우스가 있는 기기에서만 */
+@media (hover: hover) {
+  .chip:hover {
+    border-color: var(--color-border-strong);
+  }
 }
 .chip[aria-pressed='true'] {
   border-color: var(--color-primary);
@@ -955,9 +967,13 @@ textarea.input {
   font-size: var(--text-lg);
   color: var(--color-primary);
 }
-.choice:hover,
 .choice:focus-visible {
   border-color: var(--color-primary);
+}
+@media (hover: hover) {
+  .choice:hover {
+    border-color: var(--color-primary);
+  }
 }
 
 /* 달 넘길 때 살짝 밀려 들어오기 */

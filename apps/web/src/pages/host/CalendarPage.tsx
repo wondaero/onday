@@ -207,7 +207,7 @@ export function CalendarPage() {
             목록
           </button>
         </div>
-        <button type="button" className="btn" onClick={() => setChoosing(true)}>
+        <button type="button" className="btn btn-primary" onClick={() => setChoosing(true)}>
           + 일정 추가
         </button>
       </div>
