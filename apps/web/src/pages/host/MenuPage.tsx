@@ -1,0 +1,77 @@
+import { Link, useNavigate } from 'react-router';
+import { BRAND } from '@onday/shared';
+import { useAuth } from '../../lib/auth';
+import { supabase } from '../../lib/supabase';
+import { isStandalone } from '../../lib/platform';
+import { CONTACT_EMAIL } from '../PrivacyPage';
+
+/** 메뉴 (헤더 오른쪽 ≡): 자주 쓰지 않는 설정·안내 */
+export function MenuPage() {
+  const { session, profile, signOut } = useAuth();
+  const navigate = useNavigate();
+
+  return (
+    <main className="page">
+      <h1>메뉴</h1>
+      {session && (
+        <p className="muted">
+          <b>{profile?.name ?? '회원'}</b>님으로 이용 중
+        </p>
+      )}
+
+      <h2>설정</h2>
+      <ul className="link-list">
+        <li>
+          <Link to="/host/notifications/settings">알림 설정</Link>
+        </li>
+        <li>
+          <Link to="/phone">{profile?.phone_verified ? '전화번호 · 서로 찾기 설정' : '전화번호 등록'}</Link>
+        </li>
+        <li>
+          <Link to="/me/links">나를 장부에 적어 둔 분</Link>
+        </li>
+        {!isStandalone() && (
+          <li>
+            <Link to="/host/install">앱처럼 쓰기 (홈 화면에 추가)</Link>
+          </li>
+        )}
+      </ul>
+
+      <h2>안내</h2>
+      <ul className="link-list">
+        <li>
+          <Link to="/privacy">개인정보 처리방침</Link>
+        </li>
+        <li>
+          <a href={`mailto:${CONTACT_EMAIL}`}>문의하기</a>
+        </li>
+      </ul>
+
+      {supabase && session && (
+        <>
+          <h2>계정</h2>
+          <ul className="link-list">
+            <li>
+              <button
+                type="button"
+                onClick={async () => {
+                  await signOut();
+                  navigate('/', { replace: true });
+                }}
+              >
+                로그아웃
+              </button>
+            </li>
+          </ul>
+          <p className="small muted" style={{ marginTop: 'var(--space-3)' }}>
+            계정 삭제(탈퇴)는 아직 앱 안에서 할 수 없어요. <b>{CONTACT_EMAIL}</b>로 요청하시면 10일 안에 처리해 드려요.
+          </p>
+        </>
+      )}
+
+      <p className="small muted" style={{ marginTop: 'var(--space-6)', textAlign: 'center' }}>
+        {BRAND.slogan}
+      </p>
+    </main>
+  );
+}

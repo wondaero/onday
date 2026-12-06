@@ -1,6 +1,5 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { NotificationBell } from './NotificationBell';
-import { isStandalone } from '../lib/platform';
 import { BRAND } from '@onday/shared';
 import { supabase } from '../lib/supabase';
 import { DEMO_HOME } from '../lib/mode';
@@ -14,12 +13,12 @@ export function HostLayout() {
           {BRAND.name}
         </Link>
         <div className="topbar-links">
-          {!isStandalone() && (
-            <Link to="/host/install" className="small">
-              앱처럼 쓰기
-            </Link>
-          )}
           <NotificationBell key={pathname} />
+          <NavLink to="/host/menu" className="topbar-bell" aria-label="메뉴">
+            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </NavLink>
         </div>
       </div>
       {!supabase && (

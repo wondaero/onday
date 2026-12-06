@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent, type TouchEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { HostNotices } from '../../components/HostNotices';
 import {
   EVENT_TYPES,
   EVENT_TYPE_META,
@@ -16,7 +15,6 @@ import {
 import { useAuth } from '../../lib/auth';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
-import { useFollowups } from '../../components/GiftFollowups';
 
 /**
  * 달력: 한 화면에서 경조사 일정을 본다.
@@ -103,7 +101,6 @@ export function CalendarPage() {
   const [choosing, setChoosing] = useState(false);
   const [slide, setSlide] = useState<'prev' | 'next' | null>(null);
   const navigate = useNavigate();
-  const followups = useFollowups();
 
   const { data: entries, reload } = useQuery(async () => {
     if (!supabase) return demoEntries();
@@ -151,11 +148,10 @@ export function CalendarPage() {
     if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.5) shift(dx < 0 ? 1 : -1);
   };
 
-  // 다가오는 일정 (오늘 이후, 장부 제외)
-  const upcoming = (entries ?? [])
-    .filter((e) => e.kind !== 'ledger' && e.date >= todayKey)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(0, 5);
+  // 고른 날이 비었을 때 보여 줄 다음 일정 (고른 날 이후, 장부 제외)
+  const next = (entries ?? [])
+    .filter((e) => e.kind !== 'ledger' && e.date > selected)
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
   const dayList = byDate.get(selected) ?? [];
 
   async function remove(e: CalEntry) {
@@ -172,7 +168,6 @@ export function CalendarPage() {
           + 일정 추가
         </button>
       </div>
-      <HostNotices followups={followups} />
       <section className="card" style={{ padding: 'var(--space-3)' }}>
         <div className="row" style={{ justifyContent: 'space-between', marginBottom: 'var(--space-2)' }}>
           <button className="btn btn-ghost" onClick={() => shift(-1)} aria-label="이전 달">
@@ -233,7 +228,30 @@ export function CalendarPage() {
           {Number(selected.slice(5, 7))}월 {Number(selected.slice(8))}일
         </h2>
         {dayList.length === 0 ? (
-          <p className="muted">일정이 없습니다.</p>
+          <>
+            <p className="muted">일정이 없어요.</p>
+            {next && (
+              <button
+                type="button"
+                className="next-entry"
+                onClick={() => {
+                  setMonth(next.date.slice(0, 7));
+                  setSelected(next.date);
+                }}
+              >
+                <span className="small muted">다음 일정</span>
+                <span>
+                  <b>
+                    {Number(next.date.slice(5, 7))}/{Number(next.date.slice(8))}
+                  </b>{' '}
+                  {next.title}
+                </span>
+                <span className="row-chevron" aria-hidden="true">
+                  ›
+                </span>
+              </button>
+            )}
+          </>
         ) : (
           <ul className="list">
             {dayList.map((e) => (
@@ -255,17 +273,6 @@ export function CalendarPage() {
           </button>
         )}
       </section>
-      {upcoming.length > 0 && (
-        <section className="card" style={{ marginTop: 'var(--space-6)' }}>
-          <h2 style={{ fontSize: 'var(--text-base)' }}>다가오는 일정</h2>
-          <ul className="list">
-            {upcoming.map((e) => (
-              <EntryRow key={e.id} e={e} showDate />
-            ))}
-          </ul>
-        </section>
-      )}
-
       {choosing && (
         <AddChooser
           date={selected}
