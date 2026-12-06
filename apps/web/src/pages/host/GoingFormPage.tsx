@@ -178,21 +178,21 @@ export function GoingFormPage() {
               </button>
             </div>
           ) : (
-            <div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
+            <>
               <input
                 id="going-who"
                 className="input"
-                style={{ flex: 1 }}
                 value={who}
                 onChange={(e) => (setWho(e.target.value), setSameName(false))}
                 placeholder="예: 박지훈"
                 maxLength={40}
                 autoComplete="off"
               />
-              <button type="button" className="btn" style={{ flex: 'none' }} onClick={() => setFinding(true)}>
-                지인 찾기
+              {/* 보조 동작이라 텍스트 링크. 적던 이름은 팝업 검색어로 넘어간다 */}
+              <button type="button" className="link-btn small" onClick={() => setFinding(true)}>
+                {who.trim() ? `'${who.trim()}' 지인 목록에서 찾기` : '지인 목록에서 찾기'}
               </button>
-            </div>
+            </>
           )}
         </div>
         <GroupSelect
