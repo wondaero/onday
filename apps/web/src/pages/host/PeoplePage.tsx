@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { describeHistoryForOwner, formatPhone, formatWon, type Contact, type LedgerEntry } from '@onday/shared';
+import { GroupSelect } from '../../components/GroupSelect';
 import { MaybeKnownCard } from '../../components/MaybeKnownCard';
 import { Sheet } from '../../components/Sheet';
 import { groupCounterparts, personSummary, type Counterpart } from '../../lib/counterparts';
@@ -14,7 +15,7 @@ interface Store {
 }
 
 /** 예시: 장부를 사람 단위로 묶어 지인으로 (화면 안에서만 바뀌고 저장되지 않는다) */
-function demoStore(): Store {
+export function demoStore(): Store {
   const people = groupCounterparts(DEMO_LEDGER);
   const contacts: Contact[] = people.map((p, i) => ({
     id: `demo-c${i}`, owner_id: 'demo-owner', name: p.name, group_label: p.group, notify_excluded: false, created_at: '', updated_at: '',
@@ -161,14 +162,10 @@ type Actions = {
 const dateOf = (e: LedgerEntry) => e.event_date ?? e.created_at;
 
 /** 한 지인 관리: 이름·관계 고치기, 알림 받기 켜고 끄기, 합치기, 삭제 */
-/** 관계 고르기의 '+ 직접 입력' (실제 관계 이름과 겹치지 않는 값) */
-const NEW_GROUP = '__new__';
-
 function ContactSheet({ person, people, groups, actions, onClose }: { person: Counterpart; people: Counterpart[]; groups: string[]; actions: Actions; onClose: () => void }) {
   const id = person.contactId!;
   const [name, setName] = useState(person.name);
   const [group, setGroup] = useState(person.group ?? '');
-  const [typing, setTyping] = useState(false); // 관계 '+ 직접 입력'을 골랐는지
   const [step, setStep] = useState<'edit' | 'merge' | 'delete'>('edit');
   const [mq, setMq] = useState('');
   const [busy, setBusy] = useState(false);
@@ -271,32 +268,7 @@ function ContactSheet({ person, people, groups, actions, onClose }: { person: Co
           <span>이름</span>
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="off" />
         </label>
-        <label className="field">
-          <span>관계 (선택)</span>
-          <select
-            className="input"
-            value={typing ? NEW_GROUP : group}
-            onChange={(e) => {
-              if (e.target.value === NEW_GROUP) return (setTyping(true), setGroup(''));
-              setTyping(false);
-              setGroup(e.target.value);
-            }}
-          >
-            <option value="">관계 없음</option>
-            {groups.map((g) => (
-              <option key={g} value={g}>
-                {g}
-              </option>
-            ))}
-            <option value={NEW_GROUP}>+ 직접 입력</option>
-          </select>
-        </label>
-        {typing && (
-          <label className="field">
-            <span>새 관계 이름</span>
-            <input className="input" value={group} onChange={(e) => setGroup(e.target.value)} maxLength={20} placeholder="예: 회사, 대학 동기, 친척" autoComplete="off" autoFocus />
-          </label>
-        )}
+        <GroupSelect value={group} onChange={setGroup} groups={groups} />
         {changed && (
           <button className="btn btn-primary btn-block" disabled={busy}>
             {busy ? '저장하는 중…' : '저장'}

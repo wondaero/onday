@@ -35,7 +35,7 @@ export function NamePicker({
         <div className="card" style={{ margin: 0, padding: 'var(--space-3)', display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
           <div style={{ flex: 1 }}>
             <b>{picked.name}</b> {picked.group && <span className="badge">{picked.group}</span>}
-            <div className="small muted">장부에 있는 분 · 기록 {picked.entries.length}건</div>
+            <div className="small muted">지인 목록에 있는 분 · 기록 {picked.entries.length}건</div>
           </div>
           <button type="button" className="btn btn-ghost small" onClick={() => onPick(null)}>
             다른 사람
@@ -47,8 +47,8 @@ export function NamePicker({
 
   return (
     <div className="field">
-      <label htmlFor={`${listId}-in`}>
-        <span>{label}</span>
+      <label htmlFor={`${listId}-in`} style={{ display: 'block', fontWeight: 700, marginBottom: 'var(--space-2)' }}>
+        {label}
       </label>
       <input
         id={`${listId}-in`}
@@ -64,7 +64,7 @@ export function NamePicker({
         }}
       />
       {open && matches.length > 0 && (
-        <ul id={listId} className="list" role="listbox" aria-label="장부에 있는 사람" style={{ marginTop: 'var(--space-2)' }}>
+        <ul id={listId} className="list" role="listbox" aria-label="지인 목록" style={{ marginTop: 'var(--space-2)' }}>
           {matches.map((c) => {
             const last = c.lastGiven ?? c.lastReceived;
             return (
@@ -88,7 +88,7 @@ export function NamePicker({
           })}
         </ul>
       )}
-      {matches.length > 0 && <small className="muted">장부에 있는 분이면 위에서 골라 주세요. 같은 분의 기록이 한 줄로 모입니다.</small>}
+      {matches.length > 0 && <small className="muted">지인 목록에 있는 분이면 위에서 골라 주세요. 같은 분의 기록이 한곳에 모여요.</small>}
     </div>
   );
 }

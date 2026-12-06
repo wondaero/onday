@@ -460,3 +460,35 @@ do $$ begin
   raise exception 'should fail';
 exception when insufficient_privilege then raise notice 'others event update blocked ok'; end $$;
 reset role;
+
+-- 지인 경조사 적기 = 지인 등록 (calendar_items.contact_id, add_calendar_item의 지인·관계)
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select add_calendar_item('한지인님 결혼식', '한지인', 'wedding', 'celebration', now() + interval '20 days', true, p_group_label => '교회') as gc_item1 \gset
+select c.contact_id is not null as going_contact_made, k.group_label from calendar_items c join contacts k on k.id = c.contact_id where c.id = :'gc_item1';
+-- 같은 이름·관계로 또 적으면(돌잔치) 같은 지인
+select add_calendar_item('한지인님 돌잔치', '한지인', 'first_birthday', 'celebration', now() + interval '200 days', true, p_group_label => '교회') as gc_item2 \gset
+select count(*) as same_contact_1 from contacts where name = '한지인';
+select (select contact_id from calendar_items where id = :'gc_item1') = (select contact_id from calendar_items where id = :'gc_item2') as two_events_one_contact;
+-- 목록에서 고르고 관계를 바꾸면 그 지인의 관계가 바뀌고, 마음 전달 장부도 그 지인으로
+select contact_id as gc_contact from calendar_items where id = :'gc_item1' \gset
+select add_calendar_item('한지인님 집들이', '한지인', 'other', 'celebration', now() - interval '1 day', true, null, null, true, 'transfer', null, 30000,
+  p_contact_id => :'gc_contact', p_group_label => '교회 청년부') as gc_item3 \gset
+select group_label as picked_group_changed from contacts where id = :'gc_contact';
+select l.contact_id = :'gc_contact'::uuid as gift_on_picked_contact from calendar_items c join ledger_entries l on l.id = c.ledger_entry_id where c.id = :'gc_item3';
+-- 일정만 적었던 것에 나중에 마음 적기: 일정의 지인으로
+select record_calendar_gift(:'gc_item2'::uuid, 50000) as gc_gift \gset
+select contact_id = :'gc_contact'::uuid as later_gift_same_contact from ledger_entries where id = :'gc_gift';
+-- 남의 지인은 고를 수 없다
+select set_config('test.gc_contact', :'gc_contact', false);
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin
+  perform public.add_calendar_item('남의지인', '한지인', 'wedding', 'celebration', now(), true, p_contact_id => current_setting('test.gc_contact')::uuid);
+  raise exception 'should fail';
+exception when no_data_found then raise notice 'others contact blocked ok'; end $$;
+-- 합치면 일정도 옮겨진다
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select add_calendar_item('한 지인님 회갑', '한 지인', 'other', 'celebration', now() + interval '30 days', true) as gc_item4 \gset
+select contact_id as gc_other from calendar_items where id = :'gc_item4' \gset
+select merge_contacts(:'gc_contact', array[:'gc_other'::uuid]);
+select contact_id = :'gc_contact'::uuid as merged_calendar_moved from calendar_items where id = :'gc_item4';
+reset role;
