@@ -249,6 +249,32 @@ function sheetDate(e: Pick<LedgerEntry, 'event_date' | 'date_precision'>): strin
   return e.event_date;
 }
 
+/**
+ * 올리는 곳에 맞춘 빈 양식 (예시 줄은 올릴 때 자동으로 건너뜀)
+ *  - given: 지인 경조사에 낸 기록. 모두 '냄'이라 구분 열 없음
+ *  - received: 내 경조사의 하객 명단. 행사·날짜는 그 행사 것으로 채우므로 열 없음
+ */
+export function ledgerSheetTemplate(kind: 'given' | 'received'): { columns: string[]; rows: Array<Array<string | number>>; widths: number[] } {
+  if (kind === 'received')
+    return {
+      columns: ['이름', '금액', '관계', '전화번호', '선물', '메모'],
+      rows: [
+        [`${EXAMPLE_PREFIX} 홍길동`, 100000, '회사', '010-1234-5678', '', ''],
+        [`${EXAMPLE_PREFIX} 박철수`, '', '친척', '', '금반지 1돈', ''],
+      ],
+      widths: [14, 12, 12, 15, 14, 20],
+    };
+  return {
+    columns: ['이름', '금액', '행사', '날짜', '관계', '전화번호', '선물', '메모'],
+    rows: [
+      [`${EXAMPLE_PREFIX} 김영희`, 50000, '장례식', '2023-11-20', '대학 동기', '', '', '부친상'],
+      [`${EXAMPLE_PREFIX} 이민준`, 100000, '결혼식', '2024.5', '회사', '', '', '날짜는 2024.5처럼 달까지만 적어도 돼요'],
+      [`${EXAMPLE_PREFIX} 최수진`, '', '돌잔치', '2022', '친척', '', '금반지 1돈', ''],
+    ],
+    widths: [14, 12, 10, 12, 12, 15, 14, 24],
+  };
+}
+
 /** 양식에 넣는 예시 줄 (올릴 때 자동으로 건너뜀) */
 export const LEDGER_SHEET_EXAMPLES: Array<Array<string | number>> = [
   ['받음', `${EXAMPLE_PREFIX} 홍길동`, 100000, '결혼식', '2024-05-04', '회사', '010-1234-5678', '', ''],

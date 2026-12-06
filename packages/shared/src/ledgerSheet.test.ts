@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ledgerDupKey, ledgerToSheetRows, parseDirection, parseEventType, parseLedgerSheet, parseSheetDate, parseSheetDateFuzzy, LEDGER_SHEET_COLUMNS, LEDGER_SHEET_EXAMPLES } from './ledgerSheet.ts';
+import { ledgerDupKey, ledgerToSheetRows, parseDirection, parseEventType, parseLedgerSheet, parseSheetDate, parseSheetDateFuzzy, LEDGER_SHEET_COLUMNS, LEDGER_SHEET_EXAMPLES, ledgerSheetTemplate } from './ledgerSheet.ts';
 import { describeHistoryForOwner } from './history.ts';
 import type { LedgerEntry } from './db.ts';
 
@@ -135,4 +135,16 @@ test('기억이 흐린 날짜·금액', () => {
   assert.equal(rows[0]![2], '모름');
   assert.equal(rows[0]![4], '2019');
   assert.equal(describeHistoryForOwner({ direction: 'given', amount: null, gift_note: null, event_type: 'wedding', event_date: '2019-01-01', date_precision: 'year' }), '2019년쯤 결혼식 · 냄 (금액 모름)');
+});
+
+test('올리는 곳별 양식: 예시는 건너뛰고, 구분 열 없이 기본 방향으로 읽힌다', () => {
+  for (const kind of ['given', 'received'] as const) {
+    const t = ledgerSheetTemplate(kind);
+    const r = parseLedgerSheet([t.columns, ...t.rows, ['실제 사람', 30000, ...t.columns.slice(2).map(() => '')]], kind);
+    assert.ok(!('error' in r), JSON.stringify(r));
+    if ('error' in r) continue;
+    assert.equal(r.rows.length, 1);
+    assert.deepEqual(r.rows[0]!.errors, []);
+    assert.equal(r.rows[0]!.draft!.direction, kind);
+  }
 });

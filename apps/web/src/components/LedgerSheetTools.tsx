@@ -3,7 +3,7 @@ import {
   LEDGER_SHEET_COLUMNS,
   decodeCsvBytes,
   parseCsv,
-  LEDGER_SHEET_EXAMPLES,
+  ledgerSheetTemplate,
   describeHistoryForOwner,
   kstDateKey,
   ledgerDupKey,
@@ -22,11 +22,11 @@ import type { RecordEvent } from './EntryForm';
 const WIDTHS = [8, 14, 12, 10, 12, 12, 15, 14, 20];
 
 /** 엑셀 쓰기 (라이브러리는 누를 때만 불러온다) */
-async function writeSheet(rows: Array<Array<string | number | null>>, fileName: string) {
+async function writeSheet(rows: Array<Array<string | number | null>>, fileName: string, columns: readonly string[] = LEDGER_SHEET_COLUMNS, widths = WIDTHS) {
   const { default: writeXlsxFile } = await import('write-excel-file/browser');
-  const header = LEDGER_SHEET_COLUMNS.map((c) => ({ value: c, fontWeight: 'bold' as const, backgroundColor: '#F0EADE' }));
+  const header = columns.map((c) => ({ value: c, fontWeight: 'bold' as const, backgroundColor: '#F0EADE' }));
   const body = rows.map((r) => r.map((v) => (v === null || v === '' ? null : { value: v, type: typeof v === 'number' ? Number : String })));
-  await writeXlsxFile([header, ...body], { sheet: '장부', columns: WIDTHS.map((width) => ({ width })) }).toFile(fileName);
+  await writeXlsxFile([header, ...body], { sheet: '장부', columns: widths.map((width) => ({ width })) }).toFile(fileName);
 }
 
 /**
@@ -36,8 +36,15 @@ async function writeSheet(rows: Array<Array<string | number | null>>, fileName: 
 /** event를 주면 그 내 경조사의 하객 명단 올리기: 모두 받은 기록, 행사·날짜는 그 행사 것으로 채운다 */
 export function LedgerSheetTools({ entries, onImported, event }: { entries: LedgerEntry[]; onImported: () => void; event?: RecordEvent }) {
   const [open, setOpen] = useState(false);
+  const downloadTemplate = () => {
+    const t = ledgerSheetTemplate(event ? 'received' : 'given');
+    void writeSheet(t.rows, event ? '온데이_하객명단_양식.xlsx' : '온데이_낸기록_양식.xlsx', t.columns, t.widths);
+  };
   return (
     <section style={{ marginBottom: 'var(--space-4)' }}>
+      <button type="button" className="btn btn-block" style={{ marginBottom: 'var(--space-2)' }} onClick={downloadTemplate}>
+        엑셀 양식 받기
+      </button>
       <div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
         <button type="button" className="btn" style={{ flex: 1 }} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
           {event ? '하객 명단 엑셀 올리기' : '엑셀 올리기'}
@@ -142,13 +149,7 @@ function ImportPanel({ entries, onDone, event }: { entries: LedgerEntry[]; onDon
           <>종이 장부나 엑셀로 정리해 둔 <b>낸 기록</b>을 한 번에 올려요. 엑셀(.xlsx)이나 CSV, 제목 줄에 <b>이름·금액</b>이 있으면 되고, 행사·날짜·관계·전화번호·선물·메모는 있으면 같이 읽어요.</>
         )}
       </p>
-      <button
-        type="button"
-        className="btn btn-ghost"
-        onClick={() => void writeSheet(LEDGER_SHEET_EXAMPLES, '온데이_장부_양식.xlsx')}
-      >
-        빈 양식 받기 (예시 줄 포함, 올릴 때 예시는 빠져요)
-      </button>
+      <p className="small muted" style={{ margin: 0 }}>위 [엑셀 양식 받기]로 받은 파일에 적어 올리면 가장 정확해요. 양식의 (예시) 줄은 올릴 때 빠져요.</p>
       <label className="btn btn-primary btn-block" style={{ cursor: 'pointer' }}>
         {fileName ? `다른 파일 고르기 (지금: ${fileName})` : '엑셀 파일 고르기'}
         <input
