@@ -7,6 +7,7 @@ import './styles/global.css';
 import { AuthProvider, RequireHost, ServerGate } from './lib/auth';
 import { DEMO, REAL_HOME, SHOW_DEV } from './lib/mode';
 import { setupPwa } from './lib/pwa';
+import { hideSplashWhenReady } from './lib/splash';
 import { ROUTER_BASENAME } from './lib/url';
 import { HomePage } from './pages/HomePage';
 import { DevPage } from './pages/DevPage';
@@ -76,3 +77,4 @@ createRoot(document.getElementById('root')!).render(
     </AuthProvider>
   </StrictMode>,
 );
+hideSplashWhenReady();
