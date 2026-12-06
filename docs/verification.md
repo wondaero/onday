@@ -115,6 +115,19 @@
 - 내 장부 20만 건 + 한 행사 받은 기록 500건, RLS 켠 상태: 그 행사 건수 세기 0.25ms(event_id 인덱스), 첫 쪽 30건 0.36ms, 조건 없이 내 장부 전체 세기 70ms(표 전체 읽기).
 - **구현 결정**: 넓은 범위를 세지 않는다. 받은 기록 'N명'은 첫 쪽 요청에 `count: 'exact'`로 같이 받아 요청 수를 늘리지 않는다.
 
+## 15. 실제 Supabase 스테이징 적용 — 확인됨 (2026-12-06)
+
+- 프로젝트 `onday-staging`(서울)에 마이그레이션 28개 적용. 적용 기록은 Supabase CLI와 같은 `supabase_migrations.schema_migrations`에 남겼다 (나중에 `supabase db push`로 이어 쓸 수 있게).
+- 실제 서버는 **Postgres 17**(로컬 테스트는 16). 적용·동작 테스트에서 차이는 나오지 않았다.
+- 확인한 것: 표 17개 모두 RLS, 정책 32개 모두 `(select auth.uid())`, SECURITY DEFINER 함수 모두 search_path 고정,
+  `auth.uid()`가 `request.jwt.claims`의 sub로 동작, 가입 시 profiles 자동 생성, 같은 번호·다른 이름은 따로 + 표시, 합치기 메모,
+  다른 사용자·비로그인에게 장부·지인·합친 기록이 보이지 않음 (테스트는 트랜잭션 안에서 하고 되돌림 — 남은 데이터 0건 확인).
+- **흉내 환경에서 못 잡던 것**: Supabase는 public 스키마의 새 함수에 anon 실행 권한을 자동으로 준다 → 로그인 전용 함수 20여 개를 비로그인도 부를 수 있었다.
+  `20261206130000_revoke_anon_exec.sql`로 공개 페이지용 4개(get_public_event, get_invitation, get_join_info, ping)만 남김.
+  (`rls_auto_enable`은 프로젝트 만들 때 'RLS 자동 켜기'로 Supabase가 만든 이벤트 트리거 함수라 건드리지 않음)
+- 프로젝트 생성 시 'Grant API access to new tables automatically'를 켰다: 마이그레이션이 표 권한을 따로 주지 않기 때문. 실제 오픈 전에 표마다 필요한 권한만 주는 마이그레이션으로 바꾸는 것을 검토.
+- 아직 확인 못 함: 카카오 로그인(OAuth 설정 전), Storage 정책 실제 업로드, Worker(service_role) 경유 하객 쓰기, 브라우저에서 앱 연결.
+
 ## 출처
 - 토스 송금 딥링크 (비공식): https://github.com/nemokoala/TossMe , https://github.com/orca-svg/agent-settlement/pull/13
 - 토스 QR 송금 링크 예시: https://techchat.tosspayments.com/m/1331065347226206320

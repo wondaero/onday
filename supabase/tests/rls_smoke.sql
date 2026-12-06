@@ -577,3 +577,8 @@ select count(*) as unwrapped_uid_policies_0 from pg_policies
    and (replace(coalesce(qual, ''), '( SELECT auth.uid() AS uid)', '') like '%auth.uid()%'
         or replace(coalesce(with_check, ''), '( SELECT auth.uid() AS uid)', '') like '%auth.uid()%');
 select count(*) >= 15 as wrapped_policies_many from pg_policies where schemaname = 'public' and (qual like '%SELECT auth.uid()%' or with_check like '%SELECT auth.uid()%');
+
+-- 로그인하지 않은 사용자(anon)는 공개 페이지용 함수만 부를 수 있다 (Supabase는 새 함수에 anon 실행 권한을 자동으로 준다)
+select coalesce(string_agg(p.proname, ','), '') as anon_exec_only_public
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and p.prokind = 'f' and p.proname <> 'rls_auto_enable' and has_function_privilege('anon', p.oid, 'execute');

@@ -41,7 +41,7 @@ pnpm 모노레포 (`apps/web` React + Vite PWA · Cloudflare Worker `apps/web/wo
   번호가 같은데 이름이 다르면 자동으로 합치지 않는다: 직접 적을 때는 저장할 때 묻고, 엑셀·하객 신고 등은 따로 두고 '같은 번호 확인'(`contacts.same_phone_as`)으로 사용자가 정한다.
   합칠 때는 늘 확인 단계에서 남길 이름·합치는 이유(메모)를 받고 `contact_merges`에 남긴다(본인만 봄).
   번호 없는 동명이인은 묶지 않는다(사용자가 고르거나 합치기). 엑셀 올리기는 파일 안 같은 줄을 지우지 않고, 이미 있는 기록과 개수로 비교해 같은 파일 재업로드만 막는다.
-- **DB**: 모든 테이블 RLS, 정책의 `auth.uid()`는 `(select auth.uid())`로 감싼다. SECURITY DEFINER 함수는 `set search_path = ''`. 하객 쓰기는 Worker(service_role) 경유.
+- **DB**: 모든 테이블 RLS, 정책의 `auth.uid()`는 `(select auth.uid())`로 감싼다. SECURITY DEFINER 함수는 `set search_path = ''`. 새 함수는 `revoke execute ... from public, anon` 후 필요한 역할에만 grant (Supabase는 새 함수에 anon 실행 권한을 자동으로 준다. 공개 페이지용 함수만 anon). 하객 쓰기는 Worker(service_role) 경유.
 - **장부**: 주최 측 '받음'은 대조 확인 후 반영. 하객 '냄'은 확인을 기다리지 않고 바로 남긴다.
 - **디자인**: 색·글자·간격은 `apps/web/src/styles/tokens.css`의 토큰만 쓴다. 브랜드: 딥 포레스트 `#183E32` + 한지 바탕 `#FAF7F0` + 먹색 글자 (`design-proposals/forest-hanji.html` 기준, 한지는 한 단계 연하게).
   제목·로고("마음을 기억하다", "온데이")만 고운바탕 Bold 부분 폰트(`--font-title`). 문구를 바꾸면 폰트를 다시 만든다 (`docs/fonts.md`).
