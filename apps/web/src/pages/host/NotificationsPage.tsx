@@ -2,6 +2,8 @@ import { Link } from 'react-router';
 import { addDays, computeReminders, kstDateKey, type Reminder } from '@onday/shared';
 import { useQuery } from '../../lib/useQuery';
 import { loadReminderData } from '../../lib/reminders';
+import { fetchLinkRequests } from '../LinkRequestsPage';
+import { GiftFollowups, useFollowups } from '../../components/GiftFollowups';
 
 const PAST_DAYS = 14;
 const AHEAD_DAYS = 60;
@@ -11,6 +13,9 @@ const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
 /** 알림 목록: 오늘 · 다가오는 알림(60일) · 지난 알림(14일) */
 export function NotificationsPage() {
   const { data } = useQuery(loadReminderData, []);
+  const { data: links } = useQuery(fetchLinkRequests, []);
+  const followups = useFollowups();
+  const pendingLinks = (links ?? []).filter((r) => r.status === 'pending').length;
   const today = kstDateKey(new Date());
 
   if (!data) return <p className="page muted">불러오는 중…</p>;
@@ -28,7 +33,18 @@ export function NotificationsPage() {
         </Link>
       </div>
 
+      {pendingLinks > 0 && (
+        <div className="notice notice-box">
+          <Link className="notice-row" to="/me/links">
+            <span>
+              회원님을 장부에 적어 둔 분이 <b>{pendingLinks}명</b> 있어요. 아는 분인지 확인해 주세요
+            </span>
+            <span aria-hidden="true">›</span>
+          </Link>
+        </div>
+      )}
       <Group title="오늘" list={todays} empty="오늘 알림은 없어요." />
+      <GiftFollowups state={followups} />
       <Group title={`다가오는 알림 · ${AHEAD_DAYS}일`} list={upcoming} empty="다가오는 알림이 없어요." />
       {past.length > 0 && <Group title="지난 알림 · 2주" list={past} muted />}
 

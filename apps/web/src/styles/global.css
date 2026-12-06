@@ -888,3 +888,26 @@ textarea.input {
   font-size: var(--text-sm);
   white-space: nowrap;
 }
+.topbar-bell {
+  position: relative;
+  justify-content: center;
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+}
+.bell-count {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 2px solid var(--color-surface);
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}

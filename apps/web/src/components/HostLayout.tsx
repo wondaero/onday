@@ -1,9 +1,12 @@
-import { Link, NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { NotificationBell } from './NotificationBell';
+import { isStandalone } from '../lib/platform';
 import { BRAND } from '@onday/shared';
 import { supabase } from '../lib/supabase';
 import { DEMO_HOME } from '../lib/mode';
 
 export function HostLayout() {
+  const { pathname } = useLocation();
   return (
     <div className="has-tabbar">
       <div className="topbar">
@@ -11,12 +14,12 @@ export function HostLayout() {
           {BRAND.name}
         </Link>
         <div className="topbar-links">
-          <Link to="/host/install" className="small">
-            앱처럼 쓰기
-          </Link>
-          <NavLink to="/host/notifications" className="topbar-bell">
-            알림
-          </NavLink>
+          {!isStandalone() && (
+            <Link to="/host/install" className="small">
+              앱처럼 쓰기
+            </Link>
+          )}
+          <NotificationBell key={pathname} />
         </div>
       </div>
       {!supabase && (
