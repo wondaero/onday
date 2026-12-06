@@ -998,17 +998,22 @@ textarea.input {
   position: absolute;
   top: 2px;
   right: 0;
+  /* 숫자를 가로·세로 가운데: flex로 맞추고 줄 높이는 1 (테두리 포함 크기) */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
   min-width: 22px;
   height: 22px;
-  padding: 0 6px;
+  padding: 0 5px;
   border-radius: 999px;
   border: var(--line) solid var(--color-surface);
   background: var(--danger);
-  color: #fff;
+  color: var(--white);
   font-size: 0.8125rem;
   font-weight: var(--weight-title);
-  line-height: 18px;
-  text-align: center;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 /* 아래에서 올라오는 선택 창 */
