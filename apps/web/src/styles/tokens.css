@@ -36,7 +36,7 @@
   /* 타이포 (큰 글씨 기본) */
   /* 제목·로고 전용. 고운바탕 Bold를 '마음을 기억하다·온데이' 글자만 담아 직접 제공 (global.css @font-face) */
   --font-title: 'Onday Title', 'Gowun Batang', 'AppleMyungjo', 'Batang', serif;
-  --font-sans: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+  --font-sans: 'Pretendard Variable', 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
   --text-sm: 1rem; /* 16px */
   --text-base: 1.125rem; /* 18px */
   --text-lg: 1.375rem; /* 22px */

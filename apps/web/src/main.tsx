@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
+// 본문 글꼴 Pretendard (OFL). 글자 묶음별로 나눠져 있어 화면에 나온 글자의 묶음만 받는다
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './styles/global.css';
 import { AuthProvider, RequireHost, ServerGate } from './lib/auth';
 import { DEMO, REAL_HOME, SHOW_DEV } from './lib/mode';

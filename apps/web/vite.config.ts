@@ -34,6 +34,8 @@ export default defineConfig({
       },
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Pretendard 글자 묶음(92개, 약 3MB)은 설치 때 다 받지 않는다. 쓰는 묶음만 sw.ts에서 처음 받을 때 저장
+        globIgnores: ['**/PretendardVariable*.woff2'],
       },
       devOptions: { enabled: false },
     }),

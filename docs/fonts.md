@@ -17,3 +17,10 @@ curl -s "https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&text=$T"
 ```
 
 실행 중에 Google 서버에서 받아 오지 않는다 (하객 IP가 제3자에게 가지 않게, 직접 제공).
+
+## 본문: Pretendard Variable (다이내믹 서브셋)
+
+- npm `pretendard` 패키지의 `dist/web/variable/pretendardvariable-dynamic-subset.css`를 `src/main.tsx`에서 불러온다. 빌드하면 글자 묶음 92개(합계 약 3MB)가 `dist/assets`에 들어가고, 브라우저는 화면에 나온 글자의 묶음만 받는다.
+- 서비스 워커 설치 때 미리 받지 않는다 (`vite.config.ts` globIgnores). 처음 받은 묶음만 `onday-fonts-v1` 캐시에 저장 (`src/sw.ts`).
+- 라이선스: SIL OFL 1.1 (© 2021 Kil Hyung-jin, Reserved Font Name Pretendard). 전문: `apps/web/public/licenses/Pretendard-OFL.txt`
+- 이 글꼴도 직접 제공한다. 외부 CDN을 쓰지 않는다.

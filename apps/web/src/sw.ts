@@ -10,6 +10,22 @@ const BASE = new URL(self.registration.scope).pathname;
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 
+// Pretendard 글자 묶음: 처음 받을 때 저장해 두고 다음부터는 저장본 사용 (파일 이름에 해시가 있어 바뀌면 새 파일)
+const FONT_CACHE = 'onday-fonts-v1';
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin || !/\/PretendardVariable[^/]*\.woff2$/.test(url.pathname)) return;
+  event.respondWith(
+    caches.open(FONT_CACHE).then(async (cache) => {
+      const hit = await cache.match(event.request);
+      if (hit) return hit;
+      const res = await fetch(event.request);
+      if (res.ok) void cache.put(event.request, res.clone());
+      return res;
+    }),
+  );
+});
+
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') void self.skipWaiting();
 });
