@@ -45,7 +45,19 @@ const SORT_KEY = 'onday.feedSort';
 
 const timeFmt = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' });
 
-function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: LedgerEntry[]): CalEntry[] {
+const METHOD_LABEL = { transfer: '이체', in_person: '직접' } as const;
+/** 장부 기록 한 줄 요약: '10만 원 냄 · 이체' */
+const giftLine = (l: LedgerLite) =>
+  `${l.amount != null ? formatWonShort(l.amount) : (l.gift_note ?? '')} ${l.direction === 'given' ? '냄' : '받음'}${l.method ? ` · ${METHOD_LABEL[l.method]}` : ''}`;
+
+/** 달력에 필요한 장부 열만 (장부는 한 행사에 수백 줄이 될 수 있다) */
+type LedgerLite = Pick<LedgerEntry, 'id' | 'counterpart_name' | 'direction' | 'amount' | 'gift_note' | 'event_type' | 'event_date' | 'method'>;
+const LEDGER_COLS = 'id, counterpart_name, direction, amount, gift_note, event_type, event_date, method';
+
+function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: LedgerLite[]): CalEntry[] {
+  // 일정과 이어진 장부 기록은 일정 한 줄에 합친다 (같은 날 두 줄로 나오지 않게)
+  const byId = new Map(ledger.map((l) => [l.id, l]));
+  const linked = new Set(items.map((c) => c.ledger_entry_id).filter((x): x is string => !!x));
   return [
     ...events.map<CalEntry>((e) => ({
       id: `e:${e.id}`,
@@ -62,19 +74,26 @@ function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: LedgerEn
       kind: 'going',
       // '기타'는 직접 입력한 이름(예: 승진)이 title에 들어 있다
       title: c.counterpart_name && c.event_type !== 'other' ? `${c.counterpart_name}님 ${c.event_type ? EVENT_TYPE_META[c.event_type].label : '경조사'}` : c.title,
-      sub: [c.all_day ? null : timeFmt.format(new Date(c.starts_at)), c.venue_name, c.memo].filter(Boolean).join(' · '),
+      sub: [
+        c.ledger_entry_id && byId.get(c.ledger_entry_id) ? giftLine(byId.get(c.ledger_entry_id)!) : null,
+        c.all_day ? null : timeFmt.format(new Date(c.starts_at)),
+        c.venue_name,
+        c.memo,
+      ]
+        .filter(Boolean)
+        .join(' · '),
       mode: c.mode,
       to: c.event_slug ? `/e/${c.event_slug}` : undefined,
       deletable: true,
     })),
     ...ledger
-      .filter((l) => l.event_date)
+      .filter((l) => l.event_date && !linked.has(l.id))
       .map<CalEntry>((l) => ({
         id: `l:${l.id}`,
         date: l.event_date!,
         kind: 'ledger',
         title: `${l.counterpart_name}${l.event_type ? ` ${EVENT_TYPE_META[l.event_type].label}` : ''}`,
-        sub: `${l.amount != null ? formatWonShort(l.amount) : (l.gift_note ?? '')} ${l.direction === 'given' ? '줌' : '받음'}`,
+        sub: giftLine(l),
         mode: l.event_type === 'funeral' ? 'condolence' : 'celebration',
       })),
   ];
@@ -139,9 +158,9 @@ export function CalendarPage() {
     const [ev, items, ledger] = await Promise.all([
       supabase.from('events').select('*'),
       supabase.from('calendar_items').select('*'),
-      supabase.from('ledger_entries').select('*').not('event_date', 'is', null),
+      supabase.from('ledger_entries').select(LEDGER_COLS).not('event_date', 'is', null),
     ]);
-    return toEntries((ev.data ?? []) as OndayEvent[], (items.data ?? []) as CalendarItem[], (ledger.data ?? []) as LedgerEntry[]);
+    return toEntries((ev.data ?? []) as OndayEvent[], (items.data ?? []) as CalendarItem[], (ledger.data ?? []) as LedgerLite[]);
   }, []);
 
   const byDate = useMemo(() => {

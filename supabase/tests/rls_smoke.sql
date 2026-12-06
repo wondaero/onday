@@ -355,3 +355,32 @@ set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 delete from calendar_items where id = :'rem_item';
 select count(*) as override_cleaned_0 from reminder_overrides;
 reset role;
+
+-- 지인 경조사 적기: 일정 + 장부 '냄'을 한 번에
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select add_calendar_item('박지훈님 결혼식', '박지훈', 'wedding', 'celebration', now() - interval '1 day', true, null, '동기', 'transfer', 100000) as going_paid \gset
+select c.ledger_entry_id is not null as linked, l.direction, l.amount, l.method, l.counterpart_name
+  from calendar_items c join ledger_entries l on l.id = c.ledger_entry_id where c.id = :'going_paid';
+-- 아직 안 함: 일정만
+select add_calendar_item('최민준님 돌잔치', '최민준', 'first_birthday', 'celebration', now() + interval '10 days', true) as going_plain \gset
+select ledger_entry_id is null as not_linked_ok from calendar_items where id = :'going_plain';
+-- 미리 이체는 된다
+select add_calendar_item('이영희님 결혼식', '이영희', 'wedding', 'celebration', now() + interval '10 days', true, null, null, 'transfer', 50000) is not null as future_transfer_ok;
+-- 냈다는데 금액·선물 없음 → 실패, 일정도 남지 않는다
+do $$ begin
+  perform public.add_calendar_item('금액없음', '금액없음', 'wedding', 'celebration', now(), true, null, null, 'transfer', null);
+  raise exception 'should fail';
+exception when invalid_parameter_value then raise notice 'amount required ok'; end $$;
+select count(*) as half_saved_0 from calendar_items where title = '금액없음';
+-- 앞으로 있을 일정에 직접 냄 → 실패
+do $$ begin
+  perform public.add_calendar_item('미래직접', '미래직접', 'wedding', 'celebration', now() + interval '10 days', true, null, null, 'in_person', 50000);
+  raise exception 'should fail';
+exception when invalid_parameter_value then raise notice 'in_person future blocked ok'; end $$;
+-- 선물은 전한 방법을 남기지 않는다
+select add_calendar_item('이영희님 장례식', '이영희', 'funeral', 'condolence', now() - interval '1 day', true, null, null, 'transfer', null, '근조화환') as going_gift \gset
+select l.gift_note, l.method is null as gift_method_null from calendar_items c join ledger_entries l on l.id = c.ledger_entry_id where c.id = :'going_gift';
+-- 남의 것은 못 본다
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select count(*) as others_see_going_0 from calendar_items where id = :'going_paid';
+reset role;

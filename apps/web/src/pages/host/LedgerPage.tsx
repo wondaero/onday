@@ -152,7 +152,10 @@ export function LedgerPage() {
                 {e.needs_check && <span className="badge badge-warn">확인 필요</span>}
                 {e.counterpart_profile_id && <span className="badge badge-brand" title="그분이 허락해 계정과 이어졌어요">가입</span>}
               </span>
-              <span className="small">{describeHistoryForOwner(e)}</span>
+              <span className="small">
+                {describeHistoryForOwner(e)}
+                {e.method && ` · ${e.method === 'transfer' ? '계좌 이체' : '직접 냄'}`}
+              </span>
               {e.memo && <span className="small muted">{e.memo}</span>}
               {notes?.[e.id] && <span className="small private-note">나만 보는 메모 · {notes[e.id]}</span>}
             </button>
