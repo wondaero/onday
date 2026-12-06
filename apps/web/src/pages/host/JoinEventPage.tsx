@@ -50,14 +50,14 @@ export function JoinEventPage() {
       <h1>행사 공동 관리 초대</h1>
       <section className="card">
         <p className="small muted" style={{ marginBottom: 'var(--space-1)' }}>{eventTypeLabel(info.type, info.custom_type)}</p>
-        <p style={{ fontWeight: 700, fontSize: 'var(--text-lg)', margin: 0 }}>{info.title}</p>
+        <p style={{ fontWeight: 'var(--weight-strong)', fontSize: 'var(--text-lg)', margin: 0 }}>{info.title}</p>
         <p className="small">{formatEventDate(info.starts_at)}</p>
         <p style={{ margin: 0 }}>
           <b>{info.owner_name ?? '등록하신 분'}</b>님이 이 행사를 함께 관리하자고 초대했어요.
         </p>
       </section>
       <section className="card">
-        <p style={{ fontWeight: 700 }}>참여하면</p>
+        <p style={{ fontWeight: 'var(--weight-strong)' }}>참여하면</p>
         <ul style={{ margin: 0, paddingLeft: '1.25rem' }}>
           <li>행사 정보와 모든 계좌를 <b>함께 고칠 수</b> 있어요. 계좌를 추가하면 그 계좌용 QR도 따로 만들어집니다.</li>
           <li>받은 내역과 장부는 <b>각자 관리하는 계좌 것만</b> 보여요. 상대 측 내역은 서로 볼 수 없어요.</li>

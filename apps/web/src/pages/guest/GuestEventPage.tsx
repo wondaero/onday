@@ -66,7 +66,7 @@ export function GuestEventPage() {
       {/* 1) 계좌 먼저 */}
       <section className="card stack">
         <h2>{terms.accountSection}</h2>
-        {cameByPreset && !showAllSides && <p style={{ margin: 0, fontWeight: 700 }}>{side!.label}</p>}
+        {cameByPreset && !showAllSides && <p style={{ margin: 0, fontWeight: 'var(--weight-strong)' }}>{side!.label}</p>}
         {showChips && (
           <div className="chips" role="group" aria-label="누구 측">
             {event.sides.map((s) => (
@@ -120,7 +120,7 @@ function AccountBox({ side, slug }: { side: Side; slug: string }) {
     <div className="stack">
       {side.account_number ? (
         <div className="notice" style={{ margin: 0 }}>
-          <p style={{ margin: 0, fontSize: 'var(--text-lg)', fontWeight: 700 }}>{side.account_number}</p>
+          <p style={{ margin: 0, fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-strong)' }}>{side.account_number}</p>
           <p style={{ margin: 0 }}>
             {side.bank_name} {side.account_holder && `· 예금주 ${side.account_holder}`}
           </p>
@@ -273,7 +273,7 @@ function RecordSection({ event, slug, side, terms }: { event: PublicEvent; slug:
       </label>
 
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
-      <p className="small" style={{ fontWeight: 700, marginBottom: 'var(--space-2)' }}>
+      <p className="small" style={{ fontWeight: 'var(--weight-strong)', marginBottom: 'var(--space-2)' }}>
         {method === 'in_person' ? '※ 기록만 남습니다.' : '※ 기록만 남습니다. 돈은 이체되지 않습니다.'}
       </p>
       <button className="btn btn-primary btn-block" disabled={submitting}>
@@ -326,7 +326,7 @@ function DoneCard({ terms, slug, linked, loggedIn }: { terms: Terms; slug: strin
       ) : (
         <div className="notice" style={{ margin: 0 }}>
           {loggedIn && <p className="small" style={{ color: 'var(--danger)' }}>내 계정 연결에 실패했습니다. 기록은 정상적으로 전달되었습니다.</p>}
-          <p style={{ fontWeight: 700 }}>내 장부에도 저장하기</p>
+          <p style={{ fontWeight: 'var(--weight-strong)' }}>내 장부에도 저장하기</p>
           <p className="small">가입하면 이 기록이 내 장부에 남아, 다음 경조사 때 이력을 바로 확인할 수 있어요.</p>
           <button
             className="btn btn-kakao btn-block"

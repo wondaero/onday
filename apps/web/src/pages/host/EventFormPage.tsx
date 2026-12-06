@@ -145,7 +145,7 @@ export function EventFormPage() {
                 <input className="input" value={customType} onChange={(e) => setCustomType(e.target.value)} />
               </label>
               <fieldset className="field" style={{ border: 0, padding: 0 }}>
-                <span style={{ fontWeight: 700 }}>분위기</span>
+                <span style={{ fontWeight: 'var(--weight-strong)' }}>분위기</span>
                 <div className="chips">
                   <button type="button" className="chip" aria-pressed={mode === 'celebration'} onClick={() => setMode('celebration')}>
                     축하

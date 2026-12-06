@@ -3,7 +3,7 @@
  * 테마는 <html data-mode="celebration|condolence">로 전환한다.
  *
  * 주의: 카카오 노랑(#FEE500), 네이버 초록(#03C75A), 당근 주황(#FF6F0F)과 겹치지 않게 한다.
- * 사용자층에 50~60대가 많다 → 기본 글자 18px, 터치 영역 최소 52px, 본문 대비 7:1 이상 목표.
+ * 기본은 일반 앱 수준(16px·48px), 부모 세대는 '글자 크게'(18px·52px). 본문 대비 7:1 이상 목표.
  */
 
 :root {
@@ -14,6 +14,7 @@
   --brand-forest-500: #3f6b5c;
   --brand-hanji-200: #f0eade; /* 옅은 면 */
   --brand-hanji-50: #faf7f0; /* 바탕 */
+  --brand-hanji-0: #fffdf8; /* 따뜻한 흰색: 카드 */
   --brand-ink-900: #29251f; /* 본문 */
   --brand-ink-600: #51483d; /* 보조 글자 */
   --brand-coral-400: #e8896b; /* 축하 포인트 */
@@ -39,10 +40,15 @@
   --font-sans: 'Pretendard Variable', 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
   --text-sm: 0.875rem; /* 14px */
   --text-base: 1rem; /* 16px */
-  --text-lg: 1.25rem; /* 20px */
-  --text-xl: 1.5rem; /* 24px */
+  --text-lg: 1.125rem; /* 18px: 소제목 */
+  --text-xl: 1.375rem; /* 22px: 페이지 제목 */
   --text-2xl: 1.875rem; /* 30px */
   --leading: 1.6;
+  /* 굵기는 두 단계만 (2026-12 '차분하게'): 강조가 많으면 눈이 쉴 곳이 없다 */
+  --weight-strong: 600; /* 이름·라벨·버튼 */
+  --weight-title: 700; /* 제목 */
+  /* 선 두께: 버튼·입력칸·칩 (2px는 화면이 무거워진다. 대비는 색으로 지킨다) */
+  --line: 1px;
 
   /* 간격·모양 */
   --space-1: 0.25rem;
@@ -57,14 +63,14 @@
   --touch-min: 48px;
   --content-max: 560px;
   --tabbar-h: 64px;
-  --shadow-card: 0 1px 2px rgba(20, 40, 32, 0.04), 0 4px 16px rgba(20, 40, 32, 0.05);
+  --shadow-card: 0 1px 2px rgba(70, 52, 30, 0.04), 0 4px 16px rgba(70, 52, 30, 0.05);
 }
 
 /* ── 축하 모드 (기본) */
 :root,
 [data-mode='celebration'] {
   --color-bg: var(--brand-hanji-50);
-  --color-surface: var(--white);
+  --color-surface: var(--brand-hanji-0); /* 카드·입력칸·상단 바: 순백 대신 따뜻한 흰색 (한지 바탕과 어울리게) */
   --color-surface-muted: var(--brand-hanji-200);
   --color-text: var(--brand-ink-900);
   --color-text-muted: var(--brand-ink-600);
@@ -117,8 +123,8 @@
 html[data-text='large'] {
   --text-sm: 1rem; /* 16px */
   --text-base: 1.125rem; /* 18px */
-  --text-lg: 1.375rem; /* 22px */
-  --text-xl: 1.75rem; /* 28px */
+  --text-lg: 1.25rem; /* 20px */
+  --text-xl: 1.5rem; /* 24px */
   --text-2xl: 2.125rem; /* 34px */
   --touch-min: 52px;
 }

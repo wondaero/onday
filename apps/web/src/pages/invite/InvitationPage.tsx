@@ -40,7 +40,7 @@ export function InvitationPage() {
       {lines.length > 0 &&
         (condolence ? (
           <details className="card">
-            <summary style={{ minHeight: 'var(--touch-min)', cursor: 'pointer', fontWeight: 700 }}>지난 기록 보기</summary>
+            <summary style={{ minHeight: 'var(--touch-min)', cursor: 'pointer', fontWeight: 'var(--weight-strong)' }}>지난 기록 보기</summary>
             <ul>{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
           </details>
         ) : (

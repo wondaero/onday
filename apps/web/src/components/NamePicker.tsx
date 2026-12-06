@@ -47,7 +47,7 @@ export function NamePicker({
 
   return (
     <div className="field">
-      <label htmlFor={`${listId}-in`} style={{ display: 'block', fontWeight: 700, marginBottom: 'var(--space-2)' }}>
+      <label htmlFor={`${listId}-in`} style={{ display: 'block', fontWeight: 'var(--weight-strong)', marginBottom: 'var(--space-2)' }}>
         {label}
       </label>
       <input

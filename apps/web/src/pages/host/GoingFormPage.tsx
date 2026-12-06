@@ -163,7 +163,7 @@ export function GoingFormPage() {
 
       <form onSubmit={save} noValidate>
         <div className="field">
-          <label htmlFor="going-who" style={{ display: 'block', fontWeight: 700, marginBottom: 'var(--space-2)' }}>
+          <label htmlFor="going-who" style={{ display: 'block', fontWeight: 'var(--weight-strong)', marginBottom: 'var(--space-2)' }}>
             누구의 경조사
           </label>
           {picked ? (

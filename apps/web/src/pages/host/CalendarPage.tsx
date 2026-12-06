@@ -540,7 +540,7 @@ export function EntryRow({ e, showDate, onDelete, label }: { e: CalEntry; showDa
         {label ?? KIND_LABEL[e.kind]}
       </span>
       <div style={{ flex: 1 }}>
-        <div style={{ fontWeight: 700 }}>{e.title}</div>
+        <div style={{ fontWeight: 'var(--weight-strong)' }}>{e.title}</div>
         <div className="small muted">
           {showDate && `${Number(e.date.slice(5, 7))}/${Number(e.date.slice(8))} · `}
           {e.sub}

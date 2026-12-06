@@ -393,7 +393,7 @@ function AddPerson({ onAdd }: { onAdd: (r: Recipient) => void }) {
   const [phone, setPhone] = useState('');
   return (
     <details className="card" style={{ marginTop: 'var(--space-4)' }}>
-      <summary style={{ minHeight: 'var(--touch-min)', cursor: 'pointer', fontWeight: 700 }}>장부에 없는 분 추가</summary>
+      <summary style={{ minHeight: 'var(--touch-min)', cursor: 'pointer', fontWeight: 'var(--weight-strong)' }}>장부에 없는 분 추가</summary>
       <label className="field">
         <span>이름</span>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
