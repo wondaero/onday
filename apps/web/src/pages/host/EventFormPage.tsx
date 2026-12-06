@@ -63,7 +63,7 @@ export function EventFormPage() {
         return setError(`${s.label}: 카카오페이 링크 형식을 확인해 주세요.`);
     }
     // 미리보기(Supabase 미연결): 저장하지 않고 예시 행사의 QR 화면으로 이동
-    if (!supabase) return navigate('/host/events/demo');
+    if (!supabase) return navigate('/host/events/demo/notify?first=1');
     if (!session) return setError('로그인이 필요합니다.');
     setBusy(true);
     setError(null);
@@ -104,13 +104,14 @@ export function EventFormPage() {
     const { error: sideErr } = await sb.from('event_sides').insert(rows);
     setBusy(false);
     if (sideErr) return setError('계좌 정보를 저장하지 못했습니다.');
-    navigate(`/host/events/${ev.id}`);
+    // 저장하면 바로 알릴 분 고르기로 ('나중에 보내기'를 누르면 행사 화면). 뒤로 가기로 빈 등록 화면에 돌아오지 않게 replace
+    navigate(`/host/events/${ev.id}/notify?first=1`, { replace: true });
   }
 
   return (
     <main className="page">
       <h1>내 경조사 등록</h1>
-      {!supabase && <p className="notice small">미리보기: 입력해도 저장되지 않습니다. 등록 버튼을 누르면 예시 QR 화면으로 이동합니다.</p>}
+      {!supabase && <p className="notice small">미리보기: 입력해도 저장되지 않습니다. 등록 버튼을 누르면 예시 '알릴 분 고르기' 화면으로 이동합니다.</p>}
       <form onSubmit={submit} noValidate>
         <h2>행사 정보</h2>
         <section className="card">

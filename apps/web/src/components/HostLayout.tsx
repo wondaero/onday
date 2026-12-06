@@ -33,6 +33,7 @@ export function HostLayout() {
         </NavLink>
         <NavLink to="/host/events">내 경조사</NavLink>
         <NavLink to="/host/ledger">장부</NavLink>
+        <NavLink to="/host/people">지인</NavLink>
       </nav>
     </div>
   );

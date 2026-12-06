@@ -6,7 +6,6 @@ import {
   EVENT_TYPE_META,
   describeHistoryForOwner,
   formatWon,
-  formatWonShort,
   giveMethodLabel,
   kstDateKey,
   formatPhone,
@@ -14,12 +13,13 @@ import {
   parseAmount,
   type EventType,
   type LedgerDirection,
+  type Contact,
   type LedgerEntry,
 } from '@onday/shared';
 import { useAuth } from '../../lib/auth';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
-import { groupCounterparts, type Counterpart } from '../../lib/counterparts';
+import { groupCounterparts, personSummary, type Counterpart } from '../../lib/counterparts';
 import { DEMO_LEDGER, DEMO_LEDGER_NOTES, DEMO_LEDGER_PHOTOS } from '../../lib/demo';
 import { photoUrl } from '../../lib/photo';
 import { NamePicker, sameNameCount } from '../../components/NamePicker';
@@ -34,6 +34,12 @@ export function LedgerPage() {
     if (error) throw error;
     return data as LedgerEntry[];
   }, []);
+  // 지인 목록의 이름·관계 (합치기·이름 고치기 반영). 장부를 다시 불러올 때 같이
+  const { data: contacts } = useQuery(async (): Promise<Contact[]> => {
+    if (!supabase) return [];
+    const { data } = await supabase.from('contacts').select('*');
+    return (data ?? []) as Contact[];
+  }, [entries]);
   // 내가 낸 결혼식의 대표 사진 (행사 뒤, 주최 측이 올린 경우만)
   const { data: photos } = useQuery(async (): Promise<Record<string, string>> => {
     if (!supabase) return DEMO_LEDGER_PHOTOS;
@@ -56,7 +62,7 @@ export function LedgerPage() {
     setViewState(v);
   };
   const [person, setPerson] = useState<string | null>(null);
-  const counterparts = useMemo(() => groupCounterparts(entries ?? []), [entries]);
+  const counterparts = useMemo(() => groupCounterparts(entries ?? [], { contacts: contacts ?? [] }), [entries, contacts]);
   // 번호도 없고 가입자 연결도 없는 분: 나중에 가입해도 자동으로 이어지지 않는다
   const unlinked = counterparts.filter((c) => !c.phone && !c.profileId);
   const unlinkedIds = new Set(unlinked.flatMap((c) => c.entries.map((e) => e.id)));
@@ -305,6 +311,8 @@ function EntryForm({ entry, counterparts, onDone, onDelete, fuzzy = false }: { e
       counterpart_name: name.trim(),
       counterpart_phone: phoneDigits || null,
       ...(picked ? { counterpart_profile_id: picked.profileId } : {}),
+      // 목록에서 고른 분이면 그 지인에 바로 연결 (안 고르면 DB가 이름·번호로 찾아 연결)
+      ...(picked?.contactId ? { contact_id: picked.contactId } : {}),
       amount: amountUnknown ? null : amount,
       gift_note: gift.trim() || null,
       event_type: eventType || null,
@@ -564,15 +572,6 @@ const dateOf = (e: LedgerEntry) => e.event_date ?? e.created_at;
 const latest = (list: LedgerEntry[]) => list.reduce((a, b) => (dateOf(b) > dateOf(a) ? b : a));
 
 /** '냄 2번 · 15만 원 / 받음 1번 · 5만 원' (금액을 모르는 기록은 횟수에만 센다) */
-function personSummary(list: LedgerEntry[]): string {
-  const part = (d: LedgerDirection, label: string) => {
-    const xs = list.filter((e) => e.direction === d);
-    if (!xs.length) return null;
-    const won = xs.reduce((s, e) => s + (e.amount ?? 0), 0);
-    return `${label} ${xs.length}번${won ? ` · ${formatWonShort(won)}` : ''}`;
-  };
-  return [part('given', '냄'), part('received', '받음')].filter(Boolean).join(' / ');
-}
 
 /** 한 사람과 주고받은 기록: 최근 것부터. 누르면 그 기록 고치기 */
 function PersonSheet({

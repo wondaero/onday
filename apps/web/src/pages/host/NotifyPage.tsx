@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
   describeHistoryForRecipient,
   formatPhone,
   formatWonShort,
   normalizePhone,
+  type Contact,
   type LedgerEntry,
   type OndayEvent,
   type PublicEvent,
@@ -18,6 +19,7 @@ import { EventInfo } from '../../components/EventInfo';
 import { appUrl } from '../../lib/url';
 import { KakaoShareButton } from '../../components/KakaoShareButton';
 import { formatEventDate } from '../../components/EventInfo';
+import { DEMO_EVENTS, DEMO_LEDGER } from '../../lib/demo';
 
 type Filter = { kind: 'all' } | { kind: 'recent5' } | { kind: 'group'; group: string };
 type Step = 'select' | 'confirm' | 'sent';
@@ -27,24 +29,37 @@ interface Sent {
   url: string;
 }
 
+/** 예시 화면: 예시 행사 + 예시 장부 */
+function demoData() {
+  const d = DEMO_EVENTS.demo!;
+  const event = { ...d, id: 'demo', owner_id: 'demo-owner', public_slug: d.slug, join_token: 'demo', cover_photo_path: null, thanks_message: null, created_at: '' } as unknown as OndayEvent;
+  return { event, people: groupCounterparts(DEMO_LEDGER), prevSent: [] as Array<{ event_id: string; recipient_name: string; recipient_phone: string | null }> };
+}
+
 /**
  * 알림 보낼 명단 선택 → 미리보기·인원 재확인 → 공유 링크 발송
  * 기본은 전부 체크 해제. MVP 발송 수단은 공유 링크(카카오톡/문자 공유)뿐.
+ * 지인 목록에서 '알림 제외'한 분은 명단에 나오지 않는다.
+ * ?first=1: 행사를 막 만든 뒤 이어서 온 경우. '나중에 보내기'로 행사 화면으로 간다.
  */
 export function NotifyPage() {
   const { id = '' } = useParams();
+  const [params] = useSearchParams();
+  const first = params.get('first') === '1';
+  const navigate = useNavigate();
   const { profile } = useAuth();
   const { data } = useQuery(async () => {
-    if (!supabase) return null;
-    const [ev, ledger, prevSent] = await Promise.all([
+    if (!supabase) return demoData();
+    const [ev, ledger, contacts, prevSent] = await Promise.all([
       supabase.from('events').select('*').eq('id', id).single(),
       supabase.from('ledger_entries').select('*'),
+      supabase.from('contacts').select('*'),
       // 조의 모드 빠른 선택용: 다른 행사에서 보낸 명단 중 가장 최근 행사
       supabase.from('notifications_sent').select('event_id, recipient_name, recipient_phone, sent_at').neq('event_id', id).order('sent_at', { ascending: false }).limit(500),
     ]);
     return {
       event: ev.data as OndayEvent,
-      people: groupCounterparts((ledger.data ?? []) as LedgerEntry[]),
+      people: groupCounterparts((ledger.data ?? []) as LedgerEntry[], { contacts: (contacts.data ?? []) as Contact[] }),
       prevSent: (prevSent.data ?? []) as Array<{ event_id: string; recipient_name: string; recipient_phone: string | null }>,
     };
   }, [id]);
@@ -57,14 +72,15 @@ export function NotifyPage() {
   const [sent, setSent] = useState<Sent[]>([]);
   const [busy, setBusy] = useState(false);
 
-  const people = useMemo(() => [...extra, ...(data?.people ?? [])], [extra, data]);
+  const people = useMemo(() => [...extra, ...(data?.people ?? []).filter((p) => !p.excluded)], [extra, data]);
+  const excludedCount = data?.people.filter((p) => p.excluded).length ?? 0;
   const groups = useMemo(() => [...new Set(people.map((p) => p.group).filter(Boolean))] as string[], [people]);
   const visible = people.filter((p) =>
     filter.kind === 'all' ? true : filter.kind === 'recent5' ? !p.stale : p.group === filter.group,
   );
   const selected = people.filter((p) => checked.has(p.key));
 
-  if (!data) return <p className="page muted">{supabase ? '불러오는 중…' : 'Supabase 미연결'}</p>;
+  if (!data) return <p className="page muted">불러오는 중…</p>;
   const condolence = data.event.mode === 'condolence';
 
   const toggle = (k: string) =>
@@ -91,6 +107,11 @@ export function NotifyPage() {
   }
 
   async function send() {
+    if (!supabase) {
+      alert('예시 화면이라 실제로 보내지 않아요.');
+      setSent(selected.map((p) => ({ name: p.name, phone: p.phone, url: appUrl('/i/demo') })));
+      return setStep('sent');
+    }
     setBusy(true);
     const rows = selected.map((p) => ({
       event_id: id,
@@ -182,8 +203,21 @@ export function NotifyPage() {
 
   return (
     <main className="page">
+      {first && (
+        <div className="notice small notify-first">
+          <p>행사를 만들었어요. 이어서 알릴 분을 골라 주세요. 문구·계좌를 더 다듬고 싶다면 나중에 보내도 돼요.</p>
+          <button type="button" className="btn btn-block" onClick={() => navigate(`/host/events/${id}`, { replace: true })}>
+            나중에 보내기
+          </button>
+        </div>
+      )}
       <h1>알릴 분 고르기</h1>
       <p className="muted small">내가 마음을 보냈던 분이 먼저 보입니다.</p>
+      {excludedCount > 0 && (
+        <p className="muted small">
+          알림 제외한 지인 {excludedCount}명은 빠져 있어요. <Link to="/host/people">지인에서 바꾸기</Link>
+        </p>
+      )}
 
       {condolence && (
         <button className="btn btn-block" onClick={selectPreviousList} style={{ marginBottom: 'var(--space-4)' }}>
@@ -230,7 +264,7 @@ export function NotifyPage() {
         setMany([cp.key], true);
       }} />
 
-      <div style={{ position: 'sticky', bottom: 76, marginTop: 'var(--space-4)' }}>
+      <div className="sticky-cta">
         <button className="btn btn-primary btn-block" disabled={selected.length === 0} onClick={() => setStep('confirm')}>
           {selected.length}명 선택 · 미리보기
         </button>
@@ -267,7 +301,7 @@ function AddPerson({ onAdd }: { onAdd: (c: Counterpart) => void }) {
         onClick={() => {
           if (!name.trim()) return;
           const ph = phone ? normalizePhone(phone) : null;
-          onAdd({ key: `x:${name}:${ph ?? Date.now()}`, name: name.trim(), phone: ph, profileId: null, group: null, lastGiven: null, lastReceived: null, lastDate: null, stale: false, entries: [] });
+          onAdd({ key: `x:${name}:${ph ?? Date.now()}`, contactId: null, name: name.trim(), phone: ph, profileId: null, group: null, lastGiven: null, lastReceived: null, lastDate: null, stale: false, excluded: false, entries: [] });
           setName('');
           setPhone('');
         }}

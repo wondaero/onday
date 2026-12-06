@@ -7,7 +7,7 @@ import type { LedgerEntry } from './db.ts';
 const entry = (): LedgerEntry => ({
   id: 'x', owner_id: 'o', counterpart_name: '김민수', counterpart_phone: null, counterpart_profile_id: null,
   direction: 'given', amount: 100000, gift_note: null, event_type: 'wedding', event_date: '2024-05-04',
-  date_precision: 'day', needs_check: false, memo: null, contribution_id: null, group_label: null, method: null, method_note: null, created_at: '',
+  date_precision: 'day', needs_check: false, memo: null, contribution_id: null, group_label: null, method: null, method_note: null, contact_id: null, created_at: '',
 });
 
 test('구분 표기', () => {
@@ -81,7 +81,7 @@ test('내려받은 파일을 다시 올리면 같은 기록 (예시 줄은 건�
   const entry = {
     id: 'x', owner_id: 'o', counterpart_name: '김민수', counterpart_phone: '01012345678', counterpart_profile_id: null,
     direction: 'given' as const, amount: 100000, gift_note: null, event_type: 'wedding' as const, event_date: '2024-05-04',
-    memo: '메모', contribution_id: null, group_label: '회사', method: null, method_note: null, created_at: '', date_precision: 'day' as const, needs_check: false,
+    memo: '메모', contribution_id: null, group_label: '회사', method: null, method_note: null, contact_id: null, created_at: '', date_precision: 'day' as const, needs_check: false,
   };
   const sheet = [[...LEDGER_SHEET_COLUMNS], ...LEDGER_SHEET_EXAMPLES, ...ledgerToSheetRows([entry])];
   const r = parseLedgerSheet(sheet, null);

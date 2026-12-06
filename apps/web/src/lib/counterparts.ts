@@ -1,8 +1,10 @@
-import { isOlderThanYears, normalizePhone, type HistoryLine, type LedgerEntry } from '@onday/shared';
+import { formatWonShort, isOlderThanYears, normalizePhone, type Contact, type HistoryLine, type LedgerEntry } from '@onday/shared';
 
 /** 장부를 거래 상대 단위로 묶은 것 (명단 선택 화면용) */
 export interface Counterpart {
   key: string;
+  /** 지인 목록의 id. 예시 화면·지인을 지운 기록은 null */
+  contactId: string | null;
   name: string;
   phone: string | null;
   profileId: string | null;
@@ -11,6 +13,8 @@ export interface Counterpart {
   lastReceived: LedgerEntry | null; // 내가 받은 가장 최근 기록
   lastDate: string | null;
   stale: boolean; // 마지막 교류 5년 초과
+  /** 알림 보낼 사람 고르기에서 빼기 (지인 목록에서 정함) */
+  excluded: boolean;
   entries: LedgerEntry[];
 }
 
@@ -20,6 +24,7 @@ export interface Counterpart {
  * 입력 화면에서는 장부에 있는 사람을 골라 이름·관계를 그대로 복사하므로 같은 사람이 갈라지지 않는다.
  */
 function keyOf(e: LedgerEntry): string {
+  if (e.contact_id) return `c:${e.contact_id}`; // 지인 목록이 정한 묶음이 우선 (합치기·이름 고치기 반영)
   if (e.counterpart_profile_id) return `p:${e.counterpart_profile_id}`;
   if (e.counterpart_phone) return `t:${normalizePhone(e.counterpart_phone)}`;
   return `n:${e.counterpart_name.trim()}|${e.group_label?.trim() ?? ''}`;
@@ -28,13 +33,20 @@ function keyOf(e: LedgerEntry): string {
 const dateOf = (e: LedgerEntry) => e.event_date ?? e.created_at;
 const newer = (a: LedgerEntry | null, b: LedgerEntry) => (!a || dateOf(b) > dateOf(a) ? b : a);
 
-export function groupCounterparts(entries: LedgerEntry[], now = new Date()): Counterpart[] {
+const blank = (key: string, name: string, contactId: string | null): Counterpart => ({
+  key, contactId, name, phone: null, profileId: null, group: null, lastGiven: null, lastReceived: null, lastDate: null, stale: false, excluded: false, entries: [],
+});
+
+/**
+ * contacts를 주면 지인 목록의 이름·관계·알림 제외를 쓰고, 기록이 없는 지인도 넣는다.
+ * 안 주면(예시 화면 등) 기록만으로 묶는다.
+ */
+export function groupCounterparts(entries: LedgerEntry[], opts: { now?: Date; contacts?: Contact[] } = {}): Counterpart[] {
+  const now = opts.now ?? new Date();
   const map = new Map<string, Counterpart>();
   for (const e of entries) {
     const k = keyOf(e);
-    const c =
-      map.get(k) ??
-      ({ key: k, name: e.counterpart_name, phone: null, profileId: null, group: null, lastGiven: null, lastReceived: null, lastDate: null, stale: false, entries: [] } as Counterpart);
+    const c = map.get(k) ?? blank(k, e.counterpart_name, e.contact_id);
     c.entries.push(e);
     c.phone ??= e.counterpart_phone;
     c.profileId ??= e.counterpart_profile_id;
@@ -42,6 +54,14 @@ export function groupCounterparts(entries: LedgerEntry[], now = new Date()): Cou
     if (e.direction === 'given') c.lastGiven = newer(c.lastGiven, e);
     else c.lastReceived = newer(c.lastReceived, e);
     if (!c.lastDate || dateOf(e) > c.lastDate) c.lastDate = dateOf(e);
+    map.set(k, c);
+  }
+  for (const ct of opts.contacts ?? []) {
+    const k = `c:${ct.id}`;
+    const c = map.get(k) ?? blank(k, ct.name, ct.id);
+    c.name = ct.name;
+    c.group = ct.group_label;
+    c.excluded = ct.notify_excluded;
     map.set(k, c);
   }
   const list = [...map.values()];
@@ -62,4 +82,15 @@ export function historySnapshot(c: Counterpart): HistoryLine[] {
     .sort((a, b) => dateOf(b).localeCompare(dateOf(a)))
     .slice(0, 3)
     .map((e) => ({ direction: e.direction, amount: e.amount, gift_note: e.gift_note, event_type: e.event_type, event_date: e.event_date }));
+}
+
+/** '냄 2번 · 15만 원 / 받음 1번 · 5만 원' (금액을 모르는 기록은 횟수에만 센다) */
+export function personSummary(list: LedgerEntry[]): string {
+  const part = (d: LedgerEntry['direction'], label: string) => {
+    const xs = list.filter((e) => e.direction === d);
+    if (!xs.length) return null;
+    const won = xs.reduce((s, e) => s + (e.amount ?? 0), 0);
+    return `${label} ${xs.length}번${won ? ` · ${formatWonShort(won)}` : ''}`;
+  };
+  return [part('given', '냄'), part('received', '받음')].filter(Boolean).join(' / ') || '기록 없음';
 }

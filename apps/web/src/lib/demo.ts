@@ -73,7 +73,7 @@ export const isDemoSlug = (slug: string) => slug in DEMO_EVENTS;
 const daysAgo = (n: number) => new Date(Date.now() - n * 86400000);
 const L = (id: string, name: string, group: string | null, direction: 'given' | 'received', amount: number, type: LedgerEntry['event_type'], years: number): LedgerEntry => ({
   id, owner_id: 'demo-owner', counterpart_name: name, counterpart_phone: null, counterpart_profile_id: null, direction, amount, gift_note: null,
-  event_type: type, event_date: kstDateKey(daysAgo(years * 365)), date_precision: 'day', needs_check: false, memo: null, contribution_id: null, group_label: group, method: null, method_note: null, created_at: '',
+  event_type: type, event_date: kstDateKey(daysAgo(years * 365)), date_precision: 'day', needs_check: false, memo: null, contribution_id: null, group_label: group, method: null, method_note: null, contact_id: null, created_at: '',
 });
 
 /** 예시 장부: 이름 고르기·동명이인 구분을 보여 주기 위한 데이터 */
