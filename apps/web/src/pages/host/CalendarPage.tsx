@@ -370,60 +370,74 @@ function FeedView({ entries, today, onDelete, onPick }: { entries: CalEntry[]; t
   return (
     <section className="feed">
       {past.length > 0 && (
-        <details className="accordion">
-          <summary>
-            지난 일정 <span className="chip-count">{past.length}</span>
-          </summary>
-          <div className="accordion-body">
-            <SortedGroups list={past} storageKey={`${SORT_KEY}.past`} label="지난 일정" today={today} onDelete={onDelete} onPick={onPick} />
-          </div>
-        </details>
+        <FeedSection id="feed-past" title="지난 일정" list={past} storageKey={`${SORT_KEY}.past`} today={today} onDelete={onDelete} onPick={onPick} />
       )}
-      <details className="accordion" open>
-        <summary>
-          다가오는 일정 <span className="chip-count">{upcoming.length}</span>
-        </summary>
-        <div className="accordion-body">
-          {upcoming.length === 0 ? (
-            <p className="muted">다가오는 일정이 없어요.</p>
-          ) : (
-            <SortedGroups list={upcoming} storageKey={`${SORT_KEY}.upcoming`} label="다가오는 일정" today={today} onDelete={onDelete} onPick={onPick} />
-          )}
-        </div>
-      </details>
+      <FeedSection
+        id="feed-upcoming"
+        title="다가오는 일정"
+        list={upcoming}
+        storageKey={`${SORT_KEY}.upcoming`}
+        defaultOpen
+        empty="다가오는 일정이 없어요."
+        today={today}
+        onDelete={onDelete}
+        onPick={onPick}
+      />
     </section>
   );
 }
 
-/** 묶음마다 따로 정렬. 기본 오름차순, 마지막 선택을 묶음별로 기억한다 */
-function SortedGroups({
+/**
+ * 접었다 펴는 묶음. 머리줄: [제목 개수 ······ (날짜순 ↑) ⌄]
+ * 정렬은 묶음마다 따로(기본 오름차순, 선택 기억). 펼쳤을 때만 정렬 버튼이 보인다.
+ */
+function FeedSection({
+  id,
+  title,
   list,
   storageKey,
-  label,
+  defaultOpen = false,
+  empty,
   ...rest
 }: {
+  id: string;
+  title: string;
   list: CalEntry[];
   storageKey: string;
-  label: string;
+  defaultOpen?: boolean;
+  empty?: string;
   today: string;
   onDelete?: (e: CalEntry) => void;
   onPick: (date: string) => void;
 }) {
+  const [open, setOpen] = useState(defaultOpen);
   const [asc, setAsc] = useState(() => localStorage.getItem(storageKey) !== 'desc');
-  const toggle = () => {
+  const toggleSort = () => {
     localStorage.setItem(storageKey, asc ? 'desc' : 'asc');
     setAsc(!asc);
   };
   const sorted = [...list].sort((a, b) => (asc ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)));
   return (
-    <>
-      <div className="feed-tools">
-        <button type="button" className="sort-btn" onClick={toggle} aria-label={`${label} 날짜 ${asc ? '오름차순. 누르면 내림차순' : '내림차순. 누르면 오름차순'}`}>
-          날짜순 <span aria-hidden="true">{asc ? '↑' : '↓'}</span>
+    <div className="accordion" data-open={open || undefined}>
+      <div className="accordion-head">
+        <button type="button" className="accordion-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+          {title} <span className="chip-count">{list.length}</span>
+          <svg className="accordion-chevron" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         </button>
+        {open && list.length > 1 && (
+          <button type="button" className="sort-btn" onClick={toggleSort} aria-label={`${title} 날짜 ${asc ? '오름차순. 누르면 내림차순' : '내림차순. 누르면 오름차순'}`}>
+            날짜순 <span aria-hidden="true">{asc ? '↑' : '↓'}</span>
+          </button>
+        )}
       </div>
-      <FeedGroups list={sorted} {...rest} />
-    </>
+      {open && (
+        <div className="accordion-body" id={id}>
+          {list.length === 0 ? <p className="muted">{empty}</p> : <FeedGroups list={sorted} {...rest} />}
+        </div>
+      )}
+    </div>
   );
 }
 
