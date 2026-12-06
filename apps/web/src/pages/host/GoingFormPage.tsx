@@ -19,7 +19,8 @@ const withCommas = (d: string) => (d ? Number(d).toLocaleString('ko-KR') : '');
  * 지인 경조사 적기 (별도 화면, /host/calendar/new?date=YYYY-MM-DD)
  *  - 종류 '기타'는 직접 입력
  *  - 기본은 미정(일정만). [+ 마음 전달]을 누르면 그때 금액(축의금·부의금) 또는 선물과 방법을 묻는다
- *    지난 행사: 계좌 이체 / 직접 전달 / 기타(직접 적기) 중 꼭 고름. 앞으로 있을 행사: 미리 계좌 이체로 기록
+ *    먼저 어떻게: 계좌 이체 / 직접 전달 / 기타(직접 적기, 선물 포함). 앞으로 있을 행사는 미리 계좌 이체 / 기타(선물)
+ *    그다음 금액: 이체·직접 전달은 필수, 기타는 선택(비우면 적은 글을 선물로 남김)
  *  - 적었으면 금액(또는 선물) 필수 → 일정 + 장부 '냄'을 add_calendar_item 하나로 저장
  *  - 미정이면 일정만. 행사 뒤 알림의 '얼마 하셨어요?'가 다시 묻는다
  */
@@ -41,17 +42,20 @@ export function GoingFormPage() {
   const [method, setMethod] = useState<GiveMethod | null>(null);
   const [otherNote, setOtherNote] = useState('');
   const [amountText, setAmountText] = useState('');
-  const [isGift, setIsGift] = useState(false);
-  const [gift, setGift] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const attended = date <= today;
-  // 앞으로 있을 행사는 미리 이체한 것으로. 지난 행사는 사용자가 고른 것
-  const effMethod: GiveMethod | null = !giving ? null : attended ? method : 'transfer';
+  const amount = amountText ? Number(amountText) : null; // amountText는 숫자만
+  // 앞으로 있을 행사: 미리 계좌 이체 / 기타(화환 등 선물). 직접 전달은 다녀온 뒤에만
+  const methods = GIVE_METHODS.filter((m) => attended || m.value !== 'in_person');
+  const effMethod: GiveMethod | null = !giving ? null : !attended && method === 'in_person' ? null : method;
+  // 기타는 금액이 선택: 비우면 적은 글을 선물로 남긴다. 앞으로 있을 행사의 기타는 선물만
+  const amountShown = effMethod === 'transfer' || effMethod === 'in_person' || (effMethod === 'other' && attended);
+  const amountRequired = effMethod === 'transfer' || effMethod === 'in_person';
+  const isGift = effMethod === 'other' && (!attended || amount == null);
   const mode = EVENT_TYPE_META[type].defaultMode;
   const money = TERMS[mode].money;
-  const amount = amountText ? Number(amountText) : null; // amountText는 숫자만
 
   // 달력에서 열었으면 뒤로(달력이 그대로), 주소로 바로 들어왔으면 달력으로
   const leave = () => {
@@ -66,18 +70,17 @@ export function GoingFormPage() {
     if (type === 'other' && !customType.trim()) return setError('어떤 경조사인지 적어 주세요. 예: 승진, 집들이');
     if (!date) return setError('날짜를 골라 주세요.');
     const paid = giving;
-    if (paid && !isGift && amount == null) return setError(`${money} 금액을 적어 주세요. 기억나지 않으면 [빼기]를 눌러 두세요.`);
-    if (paid && !isGift && !effMethod) return setError('어떻게 전했는지 골라 주세요.');
-    if (paid && !isGift && effMethod === 'other' && !otherNote.trim()) return setError('어떻게 전했는지 적어 주세요. 예: 동생 편에 전달');
-    if (paid && isGift && !gift.trim()) return setError('어떤 선물이었는지 적어 주세요.');
+    if (paid && !effMethod) return setError('어떻게 전했는지 골라 주세요.');
+    if (paid && effMethod === 'other' && !otherNote.trim()) return setError('무엇을 어떻게 전했는지 적어 주세요. 예: 화환');
+    if (paid && amountRequired && amount == null) return setError(`${money} 금액을 적어 주세요. 기억나지 않으면 [빼기]를 눌러 두세요.`);
     setError(null);
     const label = eventTypeLabel(type, customType);
     const title = `${who.trim()}님 ${label}`;
-    const what = isGift ? gift.trim() : `${(amount ?? 0).toLocaleString('ko-KR')}원`;
+    const what = isGift ? otherNote.trim() : `${(amount ?? 0).toLocaleString('ko-KR')}원`;
 
     if (!supabase) {
-      const methodLabel = isGift ? '선물' : effMethod === 'other' ? otherNote.trim() : (GIVE_METHODS.find((m) => m.value === effMethod)?.label ?? '');
-      alert(`예시 화면이라 저장되지 않아요.\n달력: ${title}${paid ? `\n장부: ${who.trim()} · ${what} 냄 (${methodLabel})` : ''}`);
+      const methodLabel = isGift ? '' : effMethod === 'other' ? ` (${otherNote.trim()})` : ` (${GIVE_METHODS.find((m) => m.value === effMethod)?.label ?? ''})`;
+      alert(`예시 화면이라 저장되지 않아요.\n달력: ${title}${paid ? `\n장부: ${who.trim()} · ${what} 냄${methodLabel}` : ''}`);
       return leave();
     }
     setSaving(true);
@@ -93,9 +96,9 @@ export function GoingFormPage() {
       p_give: paid,
       // 기타는 방법을 비우고 메모로. 선물이면 서버가 방법을 비운다
       p_method: paid && effMethod && effMethod !== 'other' ? effMethod : null,
-      p_method_note: paid && effMethod === 'other' ? otherNote.trim() : null,
+      p_method_note: paid && effMethod === 'other' && !isGift ? otherNote.trim() : null,
       p_amount: paid && !isGift ? amount : null,
-      p_gift_note: paid && isGift ? gift.trim() : null,
+      p_gift_note: paid && isGift ? otherNote.trim() : null,
     });
     setSaving(false);
     if (error) return setError('저장하지 못했습니다. 잠시 뒤 다시 해 주세요.');
@@ -173,23 +176,36 @@ export function GoingFormPage() {
                   setMethod(null);
                   setAmountText('');
                   setOtherNote('');
-                  setGift('');
-                  setIsGift(false);
                   setError(null);
                 }}
               >
                 빼기
               </button>
             </div>
-            {isGift ? (
-              <label className="field">
-                <span className="give-sub">어떤 선물</span>
-                <input className="input" value={gift} onChange={(e) => setGift(e.target.value)} placeholder="예: 화환, 냉장고 — 약 30만 원 상당" maxLength={60} autoFocus />
-              </label>
-            ) : (
+            <p className="give-sub" id="give-how">어떻게 전했나요?</p>
+            <div className="chips" role="group" aria-labelledby="give-how">
+              {methods.map((m) => (
+                <button key={m.value} type="button" className="chip" aria-pressed={effMethod === m.value} onClick={() => (setMethod(m.value), setError(null))}>
+                  {m.value === 'transfer' && !attended ? '미리 계좌 이체' : m.label}
+                </button>
+              ))}
+            </div>
+            {effMethod === 'other' && (
+              <input
+                className="input give-other"
+                aria-label="무엇을 어떻게 전했는지"
+                value={otherNote}
+                onChange={(e) => (setOtherNote(e.target.value), setError(null))}
+                placeholder={attended ? '예: 화환, 동생 편에 전달, 카카오페이' : '예: 화환'}
+                maxLength={40}
+                autoFocus
+              />
+            )}
+            {amountShown && (
               <>
                 <label className="give-sub" htmlFor="give-amount">
                   {money}
+                  {!amountRequired && <span className="muted" style={{ fontWeight: 400 }}> (선택 · 선물이면 비워 두세요)</span>}
                 </label>
                 <input
                   id="give-amount"
@@ -198,7 +214,6 @@ export function GoingFormPage() {
                   value={withCommas(amountText)}
                   onChange={(e) => (setAmountText(digitsOnly(e.target.value)), setError(null))}
                   placeholder="100,000"
-                  autoFocus
                 />
                 <div className="chips give-quick">
                   {QUICK.map((a) => (
@@ -210,41 +225,6 @@ export function GoingFormPage() {
                 {amount != null && <p className="small muted give-amount-read">{readWonKorean(amount)}</p>}
               </>
             )}
-            <button type="button" className="link-btn small" onClick={() => setIsGift(!isGift)}>
-              {isGift ? '돈으로 적기' : '돈이 아니라 선물이었어요'}
-            </button>
-            {!isGift &&
-              (attended ? (
-                <>
-                  <p className="give-sub">어떻게 전했나요?</p>
-                  <div className="chips" role="group" aria-label="낸 방법">
-                    {GIVE_METHODS.map((m) => (
-                      <button
-                        key={m.value}
-                        type="button"
-                        className="chip"
-                        aria-pressed={method === m.value}
-                        onClick={() => (setMethod(m.value), setError(null))}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
-                  {method === 'other' && (
-                    <input
-                      className="input give-other"
-                      aria-label="어떻게 전했는지"
-                      value={otherNote}
-                      onChange={(e) => (setOtherNote(e.target.value), setError(null))}
-                      placeholder="예: 동생 편에 전달, 카카오페이"
-                      maxLength={40}
-                      autoFocus
-                    />
-                  )}
-                </>
-              ) : (
-                <p className="small muted give-sub">아직 행사 전이라, 미리 계좌 이체한 것으로 남아요.</p>
-              ))}
           </fieldset>
         )}
 
