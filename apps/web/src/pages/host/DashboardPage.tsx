@@ -33,14 +33,18 @@ function recordRows(recs: Rec[], linked: Set<string>): { rows: Row[]; loose: Rec
     }));
   return { rows, loose: recs.filter((l) => l.direction === 'received' && !l.event_id) };
 }
-const FILTER_KEY = 'onday.eventsView'; // 기본을 '내 경조사'로 바꾸며 키를 새로 (예전 '전체' 저장값을 따르지 않게)
+// 고른 필터는 이번에 쓰는 동안만 기억 (sessionStorage). 새로 열면 기본 규칙: 내 경조사가 있으면 내 경조사, 없고 지인 경조사만 있으면 지인 경조사
+const FILTER_KEY = 'onday.eventsView';
+const isFilter = (v: string | null): v is Filter => v === 'mine' || v === 'going' || v === 'all' || v === 'nodate' || v === 'check';
 const FILTERS: Array<[Filter, string]> = [
+  ['all', '전체'],
   ['mine', '내 경조사'],
   ['going', '지인 경조사'],
-  ['all', '전체'],
   ['nodate', '날짜 미정'],
   ['check', '확인 필요'],
 ];
+
+const matchFilter = (e: Row, f: Filter) => (f === 'all' ? true : f === 'nodate' ? !e.date : f === 'check' ? !!e.check : e.kind === f);
 
 /**
  * 경조사 탭: 내 경조사(내가 치르는 행사) + 지인 경조사(남의 일, 지난 것·앞으로 것 모두)를 한곳에. 필터로 나눠 본다.
@@ -51,13 +55,14 @@ const FILTERS: Array<[Filter, string]> = [
 export function DashboardPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [filter, setFilterState] = useState<Filter>(() => {
-    const v = params.get('view') ?? localStorage.getItem(FILTER_KEY); // ?view=going 처럼 바로 열기
-    return v === 'all' || v === 'going' || v === 'nodate' || v === 'check' ? v : 'mine'; // 기본: 내 경조사 (지인 경조사는 달력에서도 보인다)
+  // 직접 고른 필터 (?view=going 처럼 주소로 바로 열기 포함). 없으면 아래 기본 규칙
+  const [chosen, setChosen] = useState<Filter | null>(() => {
+    const v = params.get('view') ?? sessionStorage.getItem(FILTER_KEY);
+    return isFilter(v) ? v : null;
   });
   const setFilter = (f: Filter) => {
-    localStorage.setItem(FILTER_KEY, f);
-    setFilterState(f);
+    sessionStorage.setItem(FILTER_KEY, f);
+    setChosen(f);
   };
   const [choosing, setChoosing] = useState(false);
 
@@ -87,16 +92,18 @@ export function DashboardPage() {
   const loose = data?.loose ?? [];
 
   const today = kstDateKey(new Date());
-  const { upcoming, past, undated, counts } = useMemo(() => {
+  const counts = useMemo(() => {
     const all = entries ?? [];
-    const match = (e: Row, f: Filter) => (f === 'all' ? true : f === 'nodate' ? !e.date : f === 'check' ? !!e.check : e.kind === f);
-    const shown = all.filter((e) => match(e, filter));
+    return Object.fromEntries(FILTERS.map(([f]) => [f, all.filter((e) => matchFilter(e, f)).length])) as Record<Filter, number>;
+  }, [entries]);
+  const filter: Filter = chosen ?? (counts.mine === 0 && counts.going > 0 ? 'going' : 'mine');
+  const { upcoming, past, undated } = useMemo(() => {
+    const shown = (entries ?? []).filter((e) => matchFilter(e, filter));
     return {
       // 다가오는 일정은 가까운 순, 지난 일정은 최근 순, 날짜 미정은 맨 아래
       upcoming: shown.filter((e) => e.date && e.date >= today).sort((a, b) => a.date.localeCompare(b.date)),
       past: shown.filter((e) => e.date && e.date < today).sort((a, b) => b.date.localeCompare(a.date)),
       undated: shown.filter((e) => !e.date),
-      counts: Object.fromEntries(FILTERS.map(([f]) => [f, all.filter((e) => match(e, f)).length])) as Record<Filter, number>,
     };
   }, [entries, filter, today]);
 
