@@ -1099,7 +1099,10 @@ textarea.input {
 }
 /* 접었다 펴기 (목록 보기의 지난 일정 / 다가오는 일정) */
 .accordion + .accordion {
-  margin-top: var(--space-3);
+  margin-top: var(--space-5); /* 배지가 위로 넘치므로 묶음 사이를 넉넉히 */
+}
+.feed > .accordion:first-child {
+  margin-top: var(--space-4);
 }
 /* 머리줄 전체가 접기 버튼, 정렬 버튼은 그 위 오른쪽(펼침 표시 왼쪽)에 얹는다 */
 .accordion-head {
@@ -1133,8 +1136,10 @@ textarea.input {
 }
 .count-badge {
   position: absolute;
-  top: -8px;
-  left: calc(100% - 10px);
+  /* 머리줄 상자 윗선에 걸치게: 배지 가운데가 상자 윗선에 오게 */
+  top: -15px;
+  left: calc(100% - 8px);
+  box-shadow: 0 0 0 2px var(--color-bg);
   min-width: 22px;
   height: 22px;
   padding: 0 6px;
@@ -1156,7 +1161,7 @@ textarea.input {
 }
 .accordion-head .sort-btn {
   justify-self: end;
-  margin-right: calc(var(--space-4) + 22px + var(--space-2));
+  margin-right: calc(var(--space-4) + 22px + var(--space-4));
 }
 .accordion-body {
   padding-top: var(--space-3);
@@ -1220,10 +1225,11 @@ textarea.input {
   gap: var(--space-1);
   min-height: 44px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-border-chip);
+  /* 입력칸과 같은 경계선(대비 3:1 이상)으로 '누를 수 있는 것'이 분명하게 */
+  border: 1.5px solid var(--color-border-strong);
   border-radius: 999px;
   background: var(--color-surface);
-  color: var(--color-text);
+  color: var(--color-primary);
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 700;
