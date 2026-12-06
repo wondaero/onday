@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { describeHistoryForOwner, formatPhone, formatWon, type Contact, type LedgerEntry } from '@onday/shared';
+import { MaybeKnownCard } from '../../components/MaybeKnownCard';
 import { Sheet } from '../../components/Sheet';
 import { groupCounterparts, personSummary, type Counterpart } from '../../lib/counterparts';
 import { DEMO_LEDGER } from '../../lib/demo';
@@ -103,6 +104,7 @@ export function PeoplePage() {
       <p className="small muted" style={{ marginTop: 0 }}>
         장부에 적은 분이 자동으로 모여요. 나만 볼 수 있어요.
       </p>
+      <MaybeKnownCard />
 
       <select
         className="input events-filter people-filter"

@@ -1493,3 +1493,11 @@ a.row-main {
   border-radius: var(--radius);
   margin-bottom: var(--space-3);
 }
+
+/* 지인 탭: 알 수도 있는 지인 */
+.maybe-known {
+  margin: 0 0 var(--space-4);
+}
+.maybe-known .list {
+  margin: var(--space-2) 0;
+}
