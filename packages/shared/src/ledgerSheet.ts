@@ -4,7 +4,7 @@
  */
 import { EVENT_TYPE_META, type EventType } from './events.ts';
 import { normalizePhone, parseAmount } from './format.ts';
-import type { LedgerDirection, LedgerEntry } from './db.ts';
+import type { DatePrecision, LedgerDirection, LedgerEntry } from './db.ts';
 
 export type SheetCell = string | number | boolean | Date | null | undefined;
 
@@ -87,6 +87,29 @@ export function parseSheetDate(v: SheetCell, now = new Date()): string | null {
   return ymd(y, +m[2]!, +m[3]!);
 }
 
+/**
+ * 날짜 + 정확도. 연도만("2019", "2019년쯤") → 그해 1월 1일·year, 연월("2019.5", "2019년 5월") → 그달 1일·month.
+ * 정확한 날짜는 parseSheetDate와 같다.
+ */
+export function parseSheetDateFuzzy(v: SheetCell, now = new Date()): { date: string; precision: DatePrecision } | null {
+  if (typeof v === 'number' && Number.isInteger(v) && v >= 1900 && v <= 2100) return { date: ymd(v, 1, 1)!, precision: 'year' };
+  const exact = parseSheetDate(v, now);
+  if (exact) return { date: exact, precision: 'day' };
+  if (typeof v !== 'string') return null;
+  const t = v.trim();
+  const ym = /^(\d{4})\s*[.\-/년]\s*(\d{1,2})\s*월?\s*(쯤|경|무렵)?$/.exec(t);
+  if (ym) {
+    const d = ymd(+ym[1]!, +ym[2]!, 1);
+    return d ? { date: d, precision: 'month' } : null;
+  }
+  const y = /^(\d{4})\s*년?\s*(쯤|경|무렵|정도)?$/.exec(t);
+  if (y && +y[1]! >= 1900 && +y[1]! <= 2100) return { date: ymd(+y[1]!, 1, 1)!, precision: 'year' };
+  return null;
+}
+
+/** 금액 칸에 "모름", "?", "기억 안 남"처럼 적은 경우 */
+const UNKNOWN_AMOUNT = /^(모름|몰라|모르겠|기억\s*안|기억\s*없|\?+|-)/;
+
 function parseSheetAmount(v: SheetCell): number | null {
   if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? Math.round(v) : null;
   return parseAmount(String(v ?? ''));
@@ -101,7 +124,8 @@ const text = (v: SheetCell) => {
 export type LedgerDraft = Pick<
   LedgerEntry,
   'direction' | 'counterpart_name' | 'counterpart_phone' | 'amount' | 'gift_note' | 'event_type' | 'event_date' | 'group_label' | 'memo'
->;
+> &
+  Partial<Pick<LedgerEntry, 'date_precision' | 'needs_check'>>;
 
 export interface ParsedSheetRow {
   /** 엑셀 행 번호 (1부터, 머리글 포함) */
@@ -155,14 +179,16 @@ export function parseLedgerSheet(data: SheetCell[][], defaultDirection: LedgerDi
       else errors.push('구분(냄/받음)이 비어 있어요');
     }
     const amountRaw = at(r, 'amount');
-    const amount = parseSheetAmount(amountRaw);
-    if (text(amountRaw) && amount == null) errors.push(`금액 '${text(amountRaw)}'을(를) 읽지 못했어요`);
+    const amountUnknown = UNKNOWN_AMOUNT.test(text(amountRaw));
+    const amount = amountUnknown ? null : parseSheetAmount(amountRaw);
+    if (text(amountRaw) && !amountUnknown && amount == null) errors.push(`금액 '${text(amountRaw)}'을(를) 읽지 못했어요`);
     const gift = text(at(r, 'gift'));
-    if (amount == null && !gift && !text(amountRaw)) errors.push('금액이나 선물 중 하나는 있어야 해요');
+    // 금액·선물이 모두 없으면 '금액 모름'으로 올리고 확인 필요로 표시한다
+    if (amount == null && !gift && !amountUnknown && !text(amountRaw)) warnings.push("금액이 없어 '금액 모름 · 확인 필요'로 올려요");
 
     const dateRaw = at(r, 'date');
-    const date = parseSheetDate(dateRaw ?? null);
-    if (text(dateRaw) && !date) warnings.push(`날짜 '${text(dateRaw)}'을(를) 읽지 못해 비워 둡니다`);
+    const when = parseSheetDateFuzzy(dateRaw ?? null);
+    if (text(dateRaw) && !when) warnings.push(`날짜 '${text(dateRaw)}'을(를) 읽지 못해 비워 둡니다`);
     const typeRaw = at(r, 'event_type');
     const eventType = parseEventType(typeRaw ?? null);
     const phoneRaw = text(at(r, 'phone'));
@@ -182,7 +208,9 @@ export function parseLedgerSheet(data: SheetCell[][], defaultDirection: LedgerDi
             amount,
             gift_note: gift || null,
             event_type: eventType,
-            event_date: date,
+            event_date: when?.date ?? null,
+            date_precision: when?.precision ?? 'day',
+            needs_check: amount == null && !gift,
             group_label: text(at(r, 'group')) || null,
             memo: [eventType === 'other' && text(typeRaw) ? text(typeRaw) : '', text(at(r, 'memo'))].filter(Boolean).join(' · ') || null,
           },
@@ -202,14 +230,23 @@ export function ledgerToSheetRows(entries: LedgerEntry[]): Array<Array<string | 
   return entries.map((e) => [
     e.direction === 'given' ? '냄' : '받음',
     e.counterpart_name,
-    e.amount,
+    e.amount ?? (e.gift_note ? null : '모름'),
     e.event_type ? EVENT_TYPE_META[e.event_type].label : '',
-    e.event_date ?? '',
+    sheetDate(e),
     e.group_label ?? '',
     e.counterpart_phone ?? '',
     e.gift_note ?? '',
     e.memo ?? '',
   ]);
+}
+
+/** 정확도에 맞춘 날짜 칸: "2024-05-03" / "2019.5" / "2019" (다시 올리면 같은 정확도로 읽힌다) */
+function sheetDate(e: Pick<LedgerEntry, 'event_date' | 'date_precision'>): string {
+  if (!e.event_date) return '';
+  const [y, m] = e.event_date.split('-');
+  if (e.date_precision === 'year') return y!;
+  if (e.date_precision === 'month') return `${y}.${Number(m)}`;
+  return e.event_date;
 }
 
 /** 양식에 넣는 예시 줄 (올릴 때 자동으로 건너뜀) */

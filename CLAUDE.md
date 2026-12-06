@@ -23,7 +23,7 @@ pnpm 모노레포 (`apps/web` React + Vite PWA · Cloudflare Worker `apps/web/wo
 
 ## 검증
 
-- 타입: `cd apps/web && npx tsc --noEmit -p .` (CI는 증분 캐시가 없으니 로컬 통과만 믿지 말 것)
+- 타입: `pnpm -r typecheck` (web은 `tsc -b`). 주의: `apps/web`에서 `tsc -p .`는 tsconfig.json이 files: [] 라 아무것도 검사하지 않는다
 - 단위 테스트: `pnpm -r test`
 - DB/RLS: 일반 Postgres 16에서 `PGHOST=/tmp PGPORT=5499 PGUSER=postgres ./supabase/tests/run.sh`
   (auth·storage는 `supabase/tests/supabase_stub.sql`이 흉내 냄). 마이그레이션을 바꾸면 `rls_smoke.sql`에 테스트를 추가한다.

@@ -275,3 +275,19 @@ select count(*) as old_ip_hash_left_0 from contributions where ip_hash is not nu
 set role authenticated;
 do $$ begin perform public.purge_old_ip_hashes(); raise exception 'should fail'; exception when insufficient_privilege then raise notice 'user purge blocked ok'; end $$;
 reset role;
+
+-- 기억이 흐린 기록: 날짜 정확도·확인 필요
+set role authenticated; set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+insert into ledger_entries (owner_id, counterpart_name, direction, amount, event_date, date_precision, needs_check)
+  values (auth.uid(), '정우성', 'given', null, '2019-01-01', 'year', true) returning date_precision, needs_check;
+do $$ begin
+  insert into public.ledger_entries (owner_id, counterpart_name, direction, date_precision) values (auth.uid(), 'x', 'given', 'week');
+  raise exception 'should fail';
+exception when check_violation then raise notice 'bad precision rejected ok'; end $$;
+reset role;
+set role authenticated; set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+do $$ begin
+  insert into public.ledger_entries (owner_id, counterpart_name, direction) values (auth.uid(), 'x', 'given');
+  raise exception 'should fail';
+exception when check_violation then raise notice 'empty amount without needs_check rejected ok'; end $$;
+reset role;

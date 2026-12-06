@@ -72,7 +72,7 @@ export const isDemoSlug = (slug: string) => slug in DEMO_EVENTS;
 const daysAgo = (n: number) => new Date(Date.now() - n * 86400000);
 const L = (id: string, name: string, group: string | null, direction: 'given' | 'received', amount: number, type: LedgerEntry['event_type'], years: number): LedgerEntry => ({
   id, owner_id: 'demo-owner', counterpart_name: name, counterpart_phone: null, counterpart_profile_id: null, direction, amount, gift_note: null,
-  event_type: type, event_date: kstDateKey(daysAgo(years * 365)), memo: null, contribution_id: null, group_label: group, created_at: '',
+  event_type: type, event_date: kstDateKey(daysAgo(years * 365)), date_precision: 'day', needs_check: false, memo: null, contribution_id: null, group_label: group, created_at: '',
 });
 
 /** 예시 장부: 이름 고르기·동명이인 구분을 보여 주기 위한 데이터 */
@@ -81,6 +81,8 @@ export const DEMO_LEDGER: LedgerEntry[] = [
   L('l2', '김민수', '대학 동기', 'received', 50000, 'first_birthday', 4),
   L('l3', '박지훈', '회사', 'given', 50000, 'wedding', 1),
   L('l4', '최수진', '친척', 'received', 100000, 'wedding', 6),
+  // 기억이 흐린 기록: 결혼식 다녀온 것만 기억남
+  { ...L('l5', '정우성', '고등학교 동창', 'given', 0, 'wedding', 7), amount: null, event_date: `${new Date().getFullYear() - 7}-01-01`, date_precision: 'year', needs_check: true },
 ];
 
 const C = (id: string, title: string, name: string, type: CalendarItem['event_type'], mode: CalendarItem['mode'], days: number): CalendarItem => ({

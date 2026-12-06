@@ -636,3 +636,7 @@ textarea.input {
 .landing-footer a {
   color: inherit;
 }
+.badge-warn {
+  background: var(--color-accent-soft);
+  color: var(--status-warn);
+}

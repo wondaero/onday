@@ -86,6 +86,10 @@ export interface LedgerEntry {
   gift_note: string | null;
   event_type: EventType | null;
   event_date: string | null;
+  /** event_date를 어디까지 믿을 수 있는지. month·year면 그달 1일·그해 1월 1일로 저장 */
+  date_precision: DatePrecision;
+  /** 기억이 흐려 나중에 확인할 기록 */
+  needs_check: boolean;
   memo: string | null;
   contribution_id: string | null;
   group_label: string | null;
@@ -131,12 +135,15 @@ export interface Invitation {
   history: HistoryLine[];
 }
 
+export type DatePrecision = 'day' | 'month' | 'year';
+
 export interface HistoryLine {
   direction: LedgerDirection;
   amount: number | null;
   gift_note: string | null;
   event_type: EventType | null;
   event_date: string | null;
+  date_precision?: DatePrecision;
 }
 
 /** 달력의 "갈 곳" 일정 (받은 알림에서 저장 또는 직접 입력) */

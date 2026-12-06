@@ -44,7 +44,8 @@ export function LedgerPage() {
     return Object.fromEntries(((data ?? []) as Array<{ entry_id: string; note: string }>).map((r) => [r.entry_id, r.note]));
   }, []);
   const [viewing, setViewing] = useState<{ src: string; title: string } | null>(null);
-  const [editing, setEditing] = useState<LedgerEntry | 'new' | null>(params.get('new') ? 'new' : null);
+  const [editing, setEditing] = useState<LedgerEntry | 'new' | 'fuzzy' | null>(params.get('new') ? 'new' : null);
+  const [checkOnly, setCheckOnly] = useState(false);
   const [q, setQ] = useState('');
   const [noPhoneOnly, setNoPhoneOnly] = useState(false);
   const counterparts = useMemo(() => groupCounterparts(entries ?? []), [entries]);
@@ -53,8 +54,9 @@ export function LedgerPage() {
   const unlinkedIds = new Set(unlinked.flatMap((c) => c.entries.map((e) => e.id)));
 
   const list = (entries ?? []).filter(
-    (e) => (!noPhoneOnly || unlinkedIds.has(e.id)) && (!q || e.counterpart_name.includes(q) || e.group_label?.includes(q) || e.memo?.includes(q)),
+    (e) => (!noPhoneOnly || unlinkedIds.has(e.id)) && (!checkOnly || e.needs_check) && (!q || e.counterpart_name.includes(q) || e.group_label?.includes(q) || e.memo?.includes(q)),
   );
+  const needCheckCount = (entries ?? []).filter((e) => e.needs_check).length;
   const sum = (d: LedgerDirection) => list.filter((e) => e.direction === d).reduce((s, e) => s + (e.amount ?? 0), 0);
 
   async function remove(e: LedgerEntry) {
@@ -74,11 +76,23 @@ export function LedgerPage() {
   return (
     <main className="page">
       <h1>장부</h1>
-      <button className="btn btn-primary btn-block" onClick={() => setEditing('new')} style={{ marginBottom: 'var(--space-4)' }}>
+      <button className="btn btn-primary btn-block" onClick={() => setEditing('new')} style={{ marginBottom: 'var(--space-2)' }}>
         다른 행사에 낸 돈 기록하기
       </button>
+      <button className="btn btn-ghost btn-block" onClick={() => setEditing('fuzzy')} style={{ marginBottom: 'var(--space-4)' }}>
+        날짜·금액 몰라도 기억나는 것만 적기
+      </button>
       <LedgerSheetTools entries={entries ?? []} onImported={() => void reload()} />
-      {editing && <EntryForm key={editing === 'new' ? 'new' : editing.id} entry={editing === 'new' ? null : editing} counterparts={counterparts} onDone={close} onDelete={editing === 'new' ? undefined : () => void remove(editing)} />}
+      {editing && (
+        <EntryForm
+          key={typeof editing === 'string' ? editing : editing.id}
+          entry={typeof editing === 'string' ? null : editing}
+          fuzzy={editing === 'fuzzy'}
+          counterparts={counterparts}
+          onDone={close}
+          onDelete={typeof editing === 'string' ? undefined : () => void remove(editing)}
+        />
+      )}
       <div className="card stat-pair">
         <div>
           <span className="small muted">준 금액</span>
@@ -90,6 +104,14 @@ export function LedgerPage() {
         </div>
         <p className="small muted">금액이 숫자로 적힌 기록만 더했어요.</p>
       </div>
+      {needCheckCount > 0 && (
+        <div className="notice small" style={{ marginBottom: 'var(--space-3)' }}>
+          기억이 흐려 <b>확인할 기록 {needCheckCount}건</b>. 생각나면 눌러서 날짜·금액을 채워 주세요.{' '}
+          <button type="button" className="btn btn-ghost small" style={{ minHeight: 0, padding: 0 }} onClick={() => setCheckOnly((v) => !v)}>
+            {checkOnly ? '전체 보기' : '확인할 기록만 보기'}
+          </button>
+        </div>
+      )}
       {unlinked.length > 0 && (
         <div className="notice small" style={{ marginBottom: 'var(--space-3)' }}>
           전화번호가 없는 분 <b>{unlinked.length}명</b>. 번호를 채워 두면 그분이 온데이에 가입했을 때 이어질 수 있어요.{' '}
@@ -116,6 +138,7 @@ export function LedgerPage() {
               <span className="row-title">
                 <b>{e.counterpart_name}</b>
                 {e.group_label && <span className="badge">{e.group_label}</span>}
+                {e.needs_check && <span className="badge badge-warn">확인 필요</span>}
                 {e.counterpart_profile_id && <span className="badge badge-brand" title="그분이 허락해 계정과 이어졌어요">가입</span>}
               </span>
               <span className="small">{describeHistoryForOwner(e)}</span>
@@ -151,7 +174,7 @@ const QUICK_TYPES: EventType[] = ['wedding', 'funeral', 'first_birthday'];
  * 기록 입력. 처음엔 꼭 필요한 것만(누구에게 · 얼마 · 무슨 행사), 나머지는 "더 적기"에 접어 둔다.
  * 날짜는 오늘, 방향은 "내가 줌", 행사는 결혼으로 미리 채운다.
  */
-function EntryForm({ entry, counterparts, onDone, onDelete }: { entry: LedgerEntry | null; counterparts: Counterpart[]; onDone: () => void; onDelete?: () => void }) {
+function EntryForm({ entry, counterparts, onDone, onDelete, fuzzy = false }: { entry: LedgerEntry | null; counterparts: Counterpart[]; onDone: () => void; onDelete?: () => void; fuzzy?: boolean }) {
   const { session, profile } = useAuth();
   const [direction, setDirection] = useState<LedgerDirection>(entry?.direction ?? 'given');
   const [name, setName] = useState(entry?.counterpart_name ?? '');
@@ -160,10 +183,14 @@ function EntryForm({ entry, counterparts, onDone, onDelete }: { entry: LedgerEnt
   const [amountText, setAmountText] = useState(entry?.amount?.toString() ?? '');
   const [gift, setGift] = useState(entry?.gift_note ?? '');
   const [eventType, setEventType] = useState<EventType | ''>(entry ? (entry.event_type ?? '') : 'wedding');
-  const [date, setDate] = useState(entry ? (entry.event_date ?? '') : kstDateKey(new Date()));
+  const [date, setDate] = useState(entry ? (entry.event_date ?? '') : fuzzy ? '' : kstDateKey(new Date()));
+  // 날짜 정확도: 정확히 / 그달쯤 / 그해쯤 / 몰라요
+  const [when, setWhen] = useState<When>(entry ? (entry.event_date ? entry.date_precision : 'unknown') : fuzzy ? 'unknown' : 'day');
+  const [amountUnknown, setAmountUnknown] = useState(entry ? entry.amount == null && !entry.gift_note : fuzzy);
+  const [needsCheck, setNeedsCheck] = useState(entry ? entry.needs_check : fuzzy);
   const [group, setGroup] = useState(entry?.group_label ?? '');
   const [memo, setMemo] = useState(entry?.memo ?? '');
-  const [more, setMore] = useState(!!entry);
+  const [more, setMore] = useState(!!entry || fuzzy);
   const [error, setError] = useState<string | null>(null);
   const [phoneChecked, setPhoneChecked] = useState(false);
 
@@ -192,7 +219,9 @@ function EntryForm({ entry, counterparts, onDone, onDelete }: { entry: LedgerEnt
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) return setError('이름을 입력해 주세요.');
-    if (amount == null && !gift.trim()) return setError('금액이나 선물 중 하나는 입력해 주세요.');
+    if (amount == null && !gift.trim() && !amountUnknown) return setError("금액을 적거나 '금액 몰라요'를 눌러 주세요.");
+    const eventDate = when === 'unknown' ? null : when === 'year' ? (date ? `${date.slice(0, 4)}-01-01` : null) : when === 'month' ? (date ? `${date.slice(0, 7)}-01` : null) : date || null;
+    if (when !== 'unknown' && !eventDate) return setError("날짜를 고르거나 '몰라요'를 눌러 주세요.");
     if (phoneDigits && !phoneValid) return setError('전화번호를 다시 확인해 주세요. 예: 010-1234-5678');
     if (phoneIsNew && !phoneChecked) return setError("전화번호가 맞는지 확인하고 '번호 확인했어요'에 표시해 주세요.");
     if (needGroup) return setError(`장부에 같은 이름(${name.trim()})이 있어요. 같은 분이면 목록에서 고르고, 다른 분이면 관계를 적어 주세요.`);
@@ -201,10 +230,13 @@ function EntryForm({ entry, counterparts, onDone, onDelete }: { entry: LedgerEnt
       counterpart_name: name.trim(),
       counterpart_phone: phoneDigits || null,
       ...(picked ? { counterpart_profile_id: picked.profileId } : {}),
-      amount,
+      amount: amountUnknown ? null : amount,
       gift_note: gift.trim() || null,
       event_type: eventType || null,
-      event_date: date || null,
+      event_date: eventDate,
+      date_precision: when === 'unknown' ? 'day' : when,
+      // 금액·선물을 모르면 확인 필요로 남긴다 (DB 제약과 같음)
+      needs_check: needsCheck || ((amountUnknown || amount == null) && !gift.trim()),
       group_label: group.trim() || null,
       memo: memo.trim() || null,
     };
@@ -261,13 +293,40 @@ function EntryForm({ entry, counterparts, onDone, onDelete }: { entry: LedgerEnt
 
       <label className="field">
         <span>얼마</span>
-        <input className="input" inputMode="numeric" value={amountText} onChange={(e) => setAmountText(e.target.value)} placeholder="예: 10만" />
+        <input
+          className="input"
+          inputMode="numeric"
+          value={amountUnknown ? '' : amountText}
+          disabled={amountUnknown}
+          onChange={(e) => setAmountText(e.target.value)}
+          placeholder={amountUnknown ? '금액 모름' : '예: 10만'}
+        />
         <div className="chips" style={{ marginTop: 'var(--space-2)' }}>
           {QUICK_AMOUNTS.map((a) => (
-            <button key={a} type="button" className="chip" aria-pressed={amount === a} onClick={() => setAmountText(String(a))}>
+            <button
+              key={a}
+              type="button"
+              className="chip"
+              aria-pressed={!amountUnknown && amount === a}
+              onClick={() => {
+                setAmountUnknown(false);
+                setAmountText(String(a));
+              }}
+            >
               {a / 10000}만 원
             </button>
           ))}
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={amountUnknown}
+            onClick={() => {
+              setAmountUnknown((v) => !v);
+              if (!amountUnknown) setNeedsCheck(true);
+            }}
+          >
+            금액 몰라요
+          </button>
         </div>
       </label>
 
@@ -298,14 +357,20 @@ function EntryForm({ entry, counterparts, onDone, onDelete }: { entry: LedgerEnt
 
       {!more ? (
         <button type="button" className="btn btn-ghost btn-block" onClick={() => setMore(true)}>
-          날짜 {date === kstDateKey(new Date()) ? '오늘' : date || '없음'} · 더 적기 (관계, 선물, 메모)
+          날짜 {when === 'unknown' ? '모름' : when !== 'day' ? '대략' : date === kstDateKey(new Date()) ? '오늘' : date || '없음'} · 더 적기 (관계, 선물, 메모)
         </button>
       ) : (
         <>
-          <label className="field">
-            <span>날짜</span>
-            <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </label>
+          <WhenField
+            when={when}
+            setWhen={(w) => {
+              setWhen(w);
+              if (w !== 'day') setNeedsCheck(true);
+              if (w === 'year' && !date) setDate(`${new Date().getFullYear()}-01-01`);
+            }}
+            date={date}
+            setDate={setDate}
+          />
           <label className="field">
             <span>관계 {dupes > 0 && <b style={{ color: 'var(--status-warn)' }}>(같은 이름이 있어 구분이 필요해요)</b>}</span>
             <input className="input" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="예: 회사, 대학 동기, 친척" />
@@ -320,6 +385,10 @@ function EntryForm({ entry, counterparts, onDone, onDelete }: { entry: LedgerEnt
           </label>
         </>
       )}
+      <label className="row field" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
+        <input type="checkbox" checked={needsCheck} onChange={(e) => setNeedsCheck(e.target.checked)} style={{ width: 24, height: 24, flex: 'none' }} />
+        <span>기억이 흐려요 · 나중에 확인할래요</span>
+      </label>
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
       <div className="row">
         <button className="btn btn-primary" style={{ flex: 1 }}>
@@ -374,6 +443,40 @@ function PhoneField({
           </span>
         </label>
       )}
+    </div>
+  );
+}
+
+type When = 'day' | 'month' | 'year' | 'unknown';
+const WHEN_LABEL: Record<When, string> = { day: '정확히', month: '그달쯤', year: '그해쯤', unknown: '몰라요' };
+const YEARS = Array.from({ length: 60 }, (_, i) => new Date().getFullYear() - i);
+
+/** 날짜: 정확히 / 그달쯤 / 그해쯤 / 몰라요 */
+function WhenField({ when, setWhen, date, setDate }: { when: When; setWhen: (w: When) => void; date: string; setDate: (d: string) => void }) {
+  const year = date.slice(0, 4) || String(new Date().getFullYear());
+  return (
+    <div className="field">
+      <span>언제</span>
+      <div className="chips" role="group" aria-label="날짜를 얼마나 아는지">
+        {(Object.keys(WHEN_LABEL) as When[]).map((w) => (
+          <button key={w} type="button" className="chip" aria-pressed={when === w} onClick={() => setWhen(w)}>
+            {WHEN_LABEL[w]}
+          </button>
+        ))}
+      </div>
+      <div style={{ marginTop: 'var(--space-2)' }}>
+        {when === 'day' && <input className="input" type="date" aria-label="날짜" value={date} onChange={(e) => setDate(e.target.value)} />}
+        {when === 'month' && <input className="input" type="month" aria-label="연월" value={date.slice(0, 7)} onChange={(e) => setDate(e.target.value ? `${e.target.value}-01` : '')} />}
+        {when === 'year' && (
+          <select className="input" aria-label="연도" value={year} onChange={(e) => setDate(`${e.target.value}-01-01`)} onFocus={() => !date && setDate(`${year}-01-01`)}>
+            {YEARS.map((y) => (
+              <option key={y} value={y}>
+                {y}년쯤
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
     </div>
   );
 }
