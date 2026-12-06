@@ -17,7 +17,7 @@ const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
 export function NotificationsPage() {
   const { data } = useQuery(loadReminderData, []);
   const { data: links } = useQuery(fetchLinkRequests, []);
-  // 마음 기록이 없는 지난 지인 경조사 → 그 일정의 가장 최근 알림 한 줄에만 '마음 기록 안 됨'
+  // 마음 기록이 없는 지난 지인 경조사 → 그 일정의 가장 최근 알림 한 줄에만 '미기록' 배지, 그 줄을 누르면 기록 창
   const followups = useFollowups();
   const [recording, setRecording] = useState<CalendarItem | null>(null);
   const pendingLinks = (links ?? []).filter((r) => r.status === 'pending').length;
@@ -98,12 +98,7 @@ function Group({ title, list, empty, muted, onGift }: { title: string; list: Rem
         <ul className={`list reminder-list${muted ? ' is-past' : ''}`}>
           {list.map((r) => (
             <li key={r.key} data-mode={r.target.mode}>
-              <ReminderRow r={r} />
-              {onGift(r) && (
-                <button type="button" className="chip gift-missing" onClick={onGift(r)}>
-                  마음 기록 안 됨
-                </button>
-              )}
+              <ReminderRow r={r} onOpen={onGift(r)} />
             </li>
           ))}
         </ul>
@@ -112,7 +107,8 @@ function Group({ title, list, empty, muted, onGift }: { title: string; list: Rem
   );
 }
 
-function ReminderRow({ r }: { r: Reminder }) {
+/** onOpen이 있으면(미기록) 줄 전체가 기록 창을 여는 버튼 */
+function ReminderRow({ r, onOpen }: { r: Reminder; onOpen?: () => void }) {
   const body = (
     <>
       <span className="reminder-date">{md(r.fireDate)}</span>
@@ -120,19 +116,26 @@ function ReminderRow({ r }: { r: Reminder }) {
         <span className="row-title">
           <b>{r.target.title}</b>
           {r.type === 'annual' && <span className="badge">매년</span>}
+          {onOpen && <span className="badge badge-muted">미기록</span>}
         </span>
         <span className="small muted">
           {r.type === 'annual' ? `${md(r.onDate)} ${r.target.eventType === 'funeral' ? '기일' : '기념일'}` : `${md(r.onDate)} 행사`} ·{' '}
           {r.label.split(' · ').slice(1).join(' · ')}
         </span>
       </span>
-      {r.target.to && (
+      {(onOpen || r.target.to) && (
         <span className="row-chevron" aria-hidden="true">
           ›
         </span>
       )}
     </>
   );
+  if (onOpen)
+    return (
+      <button type="button" className="reminder-row reminder-row-btn" onClick={onOpen}>
+        {body}
+      </button>
+    );
   return r.target.to ? (
     <Link className="reminder-row" to={r.target.to}>
       {body}

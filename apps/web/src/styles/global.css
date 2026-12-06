@@ -1521,15 +1521,14 @@ a.row-main {
   gap: var(--space-2);
 }
 
-/* 알림 목록: 지난 지인 경조사에 마음 기록이 없을 때 (누르면 기록) */
-.reminder-list li:has(.gift-missing) {
-  flex-wrap: wrap;
-  row-gap: var(--space-2);
-}
-.reminder-list li:has(.gift-missing) .reminder-row {
-  flex-basis: 100%;
-}
-.gift-missing {
-  margin-left: calc(3.25rem + var(--space-3));
-  font-size: var(--text-sm);
+/* 알림 목록: 미기록 줄은 줄 전체가 버튼 (누르면 기록 창) */
+.reminder-row-btn {
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
