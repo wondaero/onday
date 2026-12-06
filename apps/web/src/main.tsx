@@ -27,8 +27,9 @@ import { NotificationsPage } from './pages/host/NotificationsPage';
 import { MenuPage } from './pages/host/MenuPage';
 import { ReminderSettingsPage } from './pages/host/ReminderSettingsPage';
 import { GoingFormPage } from './pages/host/GoingFormPage';
-import { LedgerPage } from './pages/host/LedgerPage';
+import { ImportPage } from './pages/host/ImportPage';
 import { PeoplePage } from './pages/host/PeoplePage';
+import { RecordPage } from './pages/host/RecordPage';
 import { NotifyPage } from './pages/host/NotifyPage';
 import { InstallGuidePage } from './pages/host/InstallGuidePage';
 import { CalendarPage } from './pages/host/CalendarPage';
@@ -64,8 +65,12 @@ const router = createBrowserRouter([
       { path: 'events/:id/reconcile', element: <ReconcilePage /> },
       { path: 'join/:token', element: <JoinEventPage /> },
       { path: 'events/:id/notify', element: <NotifyPage /> },
-      { path: 'ledger', element: <LedgerPage /> },
+      // 장부 탭은 없앴다: 예전 주소는 기록 적기 / 경조사 탭으로
+      { path: 'ledger', element: <LedgerRedirect /> },
+      { path: 'import', element: <ImportPage /> },
       { path: 'people', element: <PeoplePage /> },
+      { path: 'records/new', element: <RecordPage /> },
+      { path: 'records/:id', element: <RecordPage /> },
       { path: 'calendar', element: <Navigate to="/host" replace /> },
       { path: 'calendar/new', element: <GoingFormPage /> },
       { path: 'install', element: <InstallGuidePage /> },
@@ -90,3 +95,8 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 hideSplashWhenReady();
+
+/** 예전 /host/ledger 주소: ?new=1이면 기록 적기, 아니면 경조사 탭 */
+function LedgerRedirect() {
+  return <Navigate to={new URLSearchParams(window.location.search).get('new') ? '/host/records/new' : '/host/events'} replace />;
+}

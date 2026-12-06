@@ -99,6 +99,8 @@ export interface LedgerEntry {
   method_note: string | null;
   /** 지인 목록의 사람 (contacts). 새 기록은 DB가 자동으로 연결한다. null = 지인을 지우고 기록만 남김 */
   contact_id: string | null;
+  /** 받은 기록이 속한 내 경조사. 낸 기록은 null (사람이 단위) */
+  event_id: string | null;
   created_at: string;
 }
 

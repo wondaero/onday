@@ -47,6 +47,12 @@ export function MenuPage() {
         <li>
           <Link to="/me/links">나를 장부에 적어 둔 분</Link>
         </li>
+        <li>
+          <Link to="/host/import">
+            엑셀로 옮기기
+            <small>예전에 낸 기록 올리기 · 모든 기록 내려받기</small>
+          </Link>
+        </li>
         {!isStandalone() && (
           <li>
             <Link to="/host/install">앱처럼 쓰기 (홈 화면에 추가)</Link>

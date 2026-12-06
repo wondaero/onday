@@ -34,7 +34,7 @@ export interface CalEntry {
   deletable?: boolean;
 }
 
-const KIND_LABEL: Record<Kind, string> = { mine: '내 경조사', going: '갈 곳', ledger: '장부' };
+const KIND_LABEL: Record<Kind, string> = { mine: '내 경조사', going: '갈 곳', ledger: '기록' };
 const KIND_COLOR: Record<Kind, string> = {
   mine: 'var(--brand-forest-700)',
   going: 'var(--brand-terracotta-600)',
@@ -47,7 +47,7 @@ const SORT_KEY = 'onday.feedSort';
 const timeFmt = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' });
 
 /** 장부 기록 한 줄 요약: '10만 원 냄 · 이체' */
-const giftLine = (l: LedgerLite) =>
+export const giftLine = (l: LedgerLite) =>
   `${l.amount != null ? formatWonShort(l.amount) : (l.gift_note ?? '')} ${l.direction === 'given' ? '냄' : '받음'}${giveMethodLabel(l) ? ` · ${giveMethodLabel(l)}` : ''}`;
 
 /** 달력에 필요한 장부 열만 (장부는 한 행사에 수백 줄이 될 수 있다) */
@@ -95,6 +95,7 @@ export function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: L
         title: `${l.counterpart_name}${l.event_type ? ` ${EVENT_TYPE_META[l.event_type].label}` : ''}`,
         sub: giftLine(l),
         mode: l.event_type === 'funeral' ? 'condolence' : 'celebration',
+        to: `/host/records/${l.id}`,
       })),
   ];
 }
@@ -354,7 +355,7 @@ export function CalendarPage() {
 /**
  * 목록 보기: 맨 위 '지난 일정'(접힘) → '다가오는 일정'(펼침). 둘 다 접었다 펼 수 있다.
  * 정렬 버튼: 묶음마다 따로. 날짜 오름차순(기본) / 내림차순.
- * 장부(지난 기록)는 장부 탭에 있으므로 뺀다.
+ * 장부 기록(지난 기록)은 경조사 탭에 있으므로 뺀다.
  */
 function FeedView({ entries, today, onDelete, onPick }: { entries: CalEntry[]; today: string; onDelete?: (e: CalEntry) => void; onPick: (date: string) => void }) {
   const own = entries.filter((e) => e.kind !== 'ledger');

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { labeledQrPng, qrDataUrl, qrPng, savePng } from '../../lib/qrImage';
-import { eventTypeLabel, type EventMode, type EventType } from '@onday/shared';
+import { eventTypeLabel, formatWon, kstDateKey, type EventMode, type EventType, type LedgerEntry } from '@onday/shared';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { useQuery } from '../../lib/useQuery';
@@ -9,7 +9,9 @@ import { formatEventDate } from '../../components/EventInfo';
 import { useEventMode } from '../../lib/theme';
 import { appUrl } from '../../lib/url';
 import { KakaoShareButton } from '../../components/KakaoShareButton';
-import { DEMO_EVENTS } from '../../lib/demo';
+import { DEMO_EVENTS, DEMO_LEDGER } from '../../lib/demo';
+import { LedgerSheetTools } from '../../components/LedgerSheetTools';
+import type { RecordEvent } from '../../components/EntryForm';
 import { PHOTO_BUCKET, photoUrl, shrinkImage } from '../../lib/photo';
 
 interface Detail {
@@ -53,6 +55,20 @@ export function EventDetailPage() {
   const isOwner = !supabase || ev.owner_id === session?.user.id;
   const started = Date.parse(ev.starts_at) <= Date.now();
   const photo = ev.mode === 'celebration' && <CoverPhotoCard ev={ev} started={started} />;
+  const recordEvent: RecordEvent = { id: ev.id, type: ev.type, date: kstDateKey(ev.starts_at), title: ev.title };
+  // 계좌가 하나도 없으면 기록용(지난 행사): 하객 링크·QR 없이 받은 기록만
+  if (ev.sides.length === 0)
+    return (
+      <main className="page">
+        <span className="badge">{eventTypeLabel(ev.type, ev.custom_type)}</span> <span className="badge badge-muted">기록용</span>
+        <h1>{ev.title}</h1>
+        <p className="muted">{formatEventDate(ev.starts_at)}</p>
+        <ReceivedSection event={recordEvent} />
+        <Link className="btn btn-ghost btn-block" to={`/host/events/${ev.id}/edit`} style={{ marginTop: 'var(--space-5)' }}>
+          행사 정보 수정
+        </Link>
+      </main>
+    );
 
   return (
     <main className="page">
@@ -108,8 +124,57 @@ export function EventDetailPage() {
           알릴 사람 고르기
         </Link>
       </div>
+      <ReceivedSection event={recordEvent} />
       {!started && photo}
     </main>
+  );
+}
+
+/**
+ * 이 내 경조사에서 받은 기록 (내 장부). 한 명씩 적기 · 하객 명단 엑셀 올리기.
+ * 온데이 하객 신고는 확인하면 여기에 자동으로 들어온다.
+ * 합계는 보여 주지 않는다 (행사 전체 합계를 만들지 않는 원칙). 공동 관리자의 기록은 그분 장부에만 있다.
+ * 불러오기: 이 행사 기록만 (event_id 인덱스).
+ */
+function ReceivedSection({ event }: { event: RecordEvent }) {
+  const { data: entries, reload } = useQuery(async (): Promise<LedgerEntry[]> => {
+    if (!supabase) return DEMO_LEDGER.filter((e) => e.direction === 'received');
+    const { data, error } = await supabase.from('ledger_entries').select('*').eq('event_id', event.id).order('created_at', { ascending: false });
+    if (error) throw error;
+    return data as LedgerEntry[];
+  }, [event.id]);
+  const [q, setQ] = useState('');
+  const list = (entries ?? []).filter((e) => !q.trim() || `${e.counterpart_name} ${e.group_label ?? ''} ${e.memo ?? ''}`.includes(q.trim()));
+
+  return (
+    <section className="received">
+      <h2>
+        받은 기록 {entries && <span className="muted small">{entries.length}명</span>}
+      </h2>
+      <p className="small muted">내 장부에만 남아요. 공동 관리자에게는 보이지 않아요.</p>
+      <Link className="btn btn-primary btn-block" to={`/host/records/new?event=${event.id}`} style={{ marginBottom: 'var(--space-2)' }}>
+        + 한 명 적기
+      </Link>
+      <LedgerSheetTools entries={entries ?? []} event={event} onImported={() => void reload()} />
+      {(entries?.length ?? 0) > 10 && <input className="input" type="search" placeholder="이름·관계·메모로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />}
+      {entries && entries.length === 0 && <p className="muted">아직 받은 기록이 없어요.</p>}
+      <ul className="list">
+        {list.map((e) => (
+          <li key={e.id}>
+            <Link className="row-main" to={`/host/records/${e.id}`} aria-label={`${e.counterpart_name} 기록 고치기`}>
+              <span className="row-title">
+                <b>{e.counterpart_name}</b>
+                {e.group_label && <span className="badge">{e.group_label}</span>}
+                {e.needs_check && <span className="badge badge-warn">확인 필요</span>}
+              </span>
+              <span className="small">{e.amount != null ? formatWon(e.amount) : (e.gift_note ?? '금액 모름')}</span>
+              {e.memo && <span className="small muted">{e.memo}</span>}
+            </Link>
+            <span className="row-chevron" aria-hidden="true">›</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

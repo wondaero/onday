@@ -119,7 +119,7 @@ function FollowupCard({ item, onDone }: { item: CalendarItem; onDone: () => void
           안 했어요
         </button>
       </div>
-      <Link className="small muted followup-alt" to="/host/ledger?new=1">선물 등 다른 방식이었다면 직접 기록하기</Link>
+      <Link className="small muted followup-alt" to="/host/records/new">선물 등 다른 방식이었다면 직접 기록하기</Link>
     </div>
   );
 }

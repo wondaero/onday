@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { describeHistoryForOwner, formatPhone, formatWon, type Contact, type LedgerEntry } from '@onday/shared';
 import { Sheet } from '../../components/Sheet';
 import { groupCounterparts, personSummary, type Counterpart } from '../../lib/counterparts';
@@ -306,20 +307,20 @@ function ContactSheet({ person, people, groups, actions, onClose }: { person: Co
       </p>
       {sorted.length > 0 && (
         <ul className="list person-history">
-          {sorted.slice(0, 5).map((e) => (
+          {sorted.map((e) => (
             <li key={e.id} data-mode={e.event_type === 'funeral' ? 'condolence' : undefined}>
-              <div className="row-main">
+              <Link className="row-main" to={`/host/records/${e.id}`} aria-label={`${describeHistoryForOwner(e)} 기록 고치기`}>
                 <span className="row-title">
                   <span className={`badge ${e.direction === 'given' ? 'badge-brand' : ''}`}>{e.direction === 'given' ? '냄' : '받음'}</span>
                   <b>{describeHistoryForOwner(e).replace(/ · .*$/, '')}</b>
                 </span>
                 <span className="small">{e.amount != null ? formatWon(e.amount) : (e.gift_note ?? '금액 모름')}</span>
-              </div>
+              </Link>
+              <span className="row-chevron" aria-hidden="true">›</span>
             </li>
           ))}
         </ul>
       )}
-      {sorted.length > 5 && <p className="small muted">최근 5건만 보여요. 전체는 장부의 사람별 보기에서 볼 수 있어요.</p>}
 
       <div className="people-actions">
         <button type="button" className="btn btn-block" onClick={() => setStep('merge')} disabled={people.length < 2}>

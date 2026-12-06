@@ -429,3 +429,34 @@ do $$ begin perform public.merge_contacts((select contact_id from public.ledger_
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 select count(*) as secret_still_there_1 from contacts where id = :'c_secret';
 reset role;
+
+-- 받은 기록은 내 경조사에 속한다 (event_id)
+select id as my_event from events where owner_id = '11111111-1111-1111-1111-111111111111' order by created_at limit 1 \gset
+select set_config('test.my_event', :'my_event', false);
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into ledger_entries (owner_id, counterpart_name, direction, amount, event_id) values (auth.uid(), '옛하객', 'received', 50000, :'my_event') returning event_id is not null as received_in_event_ok;
+do $$ begin
+  insert into public.ledger_entries (owner_id, counterpart_name, direction, amount, event_id) values (auth.uid(), '낸기록', 'given', 50000, current_setting('test.my_event')::uuid);
+  raise exception 'should fail';
+exception when invalid_parameter_value then raise notice 'given with event blocked ok'; end $$;
+-- 하객 신고를 확인하면 받은 기록이 그 행사에 자동으로 붙는다
+select set_contribution_status(:'cid'::uuid, 'confirmed');
+select event_id = :'my_event'::uuid as contribution_event_filled from ledger_entries where contribution_id = :'cid' and direction = 'received';
+-- 관리하지 않는 행사에는 못 붙인다
+-- 공동 관리자(33…)는 붙일 수 있다 (기록은 자기 장부에만)
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+insert into ledger_entries (owner_id, counterpart_name, direction, amount, event_id) values (auth.uid(), '공동관리 하객', 'received', 30000, :'my_event') returning event_id is not null as cohost_event_ok;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select count(*) as owner_cannot_see_cohost_entry_0 from ledger_entries where counterpart_name = '공동관리 하객';
+-- 하객(22…)은 관리하지 않으므로 막힌다
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin
+  insert into public.ledger_entries (owner_id, counterpart_name, direction, amount, event_id) values (auth.uid(), '남의행사', 'received', 1000, current_setting('test.my_event')::uuid);
+  raise exception 'should fail';
+exception when insufficient_privilege then raise notice 'others event blocked ok'; end $$;
+insert into ledger_entries (owner_id, counterpart_name, direction, amount) values (auth.uid(), '내기록2', 'received', 1000);
+do $$ begin
+  update public.ledger_entries set event_id = current_setting('test.my_event')::uuid where counterpart_name = '내기록2';
+  raise exception 'should fail';
+exception when insufficient_privilege then raise notice 'others event update blocked ok'; end $$;
+reset role;

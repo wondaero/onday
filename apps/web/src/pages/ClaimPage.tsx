@@ -24,8 +24,8 @@ export function ClaimPage() {
         ) : (
           <p>{claimed > 0 ? `보낸 기록 ${claimed}건을 내 장부에 남겼어요. 다음에 내 경조사 때 참고하세요.` : '연결할 기록이 없습니다.'}</p>
         )}
-        <Link className="btn btn-primary btn-block" to="/host/ledger">
-          내 장부 보기
+        <Link className="btn btn-primary btn-block" to="/host/events?view=going">
+          낸 기록 보기
         </Link>
       </div>
     </main>

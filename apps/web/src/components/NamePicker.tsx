@@ -13,7 +13,10 @@ export function NamePicker({
   counterparts,
   onName,
   onPick,
+  label = '누구에게',
 }: {
+  /** 받은 기록이면 '누구에게서' */
+  label?: string;
   name: string;
   picked: Counterpart | null;
   counterparts: Counterpart[];
@@ -28,7 +31,7 @@ export function NamePicker({
   if (picked) {
     return (
       <div className="field">
-        <span>누구에게</span>
+        <span>{label}</span>
         <div className="card" style={{ margin: 0, padding: 'var(--space-3)', display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
           <div style={{ flex: 1 }}>
             <b>{picked.name}</b> {picked.group && <span className="badge">{picked.group}</span>}
@@ -45,7 +48,7 @@ export function NamePicker({
   return (
     <div className="field">
       <label htmlFor={`${listId}-in`}>
-        <span>누구에게</span>
+        <span>{label}</span>
       </label>
       <input
         id={`${listId}-in`}

@@ -1479,3 +1479,17 @@ p.small.muted.give-sub {
   font-size: var(--text-base);
   color: var(--color-text-muted);
 }
+a.row-main {
+  text-decoration: none;
+}
+.received {
+  margin-top: var(--space-5);
+}
+.record-photo {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  object-fit: cover;
+  border-radius: var(--radius);
+  margin-bottom: var(--space-3);
+}

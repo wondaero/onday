@@ -17,6 +17,7 @@ import {
 } from '@onday/shared';
 import { requireSupabase, supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
+import type { RecordEvent } from './EntryForm';
 
 const WIDTHS = [8, 14, 12, 10, 12, 12, 15, 14, 20];
 
@@ -32,34 +33,37 @@ async function writeSheet(rows: Array<Array<string | number | null>>, fileName: 
  * 장부 엑셀 내려받기 · 양식 받기 · 올리기.
  * 올리기는 미리보기 → 확인 후 저장. 같은 파일을 두 번 올려도 이미 있는 기록(구분·이름·금액·날짜가 같음)은 건너뛴다.
  */
-export function LedgerSheetTools({ entries, onImported }: { entries: LedgerEntry[]; onImported: () => void }) {
+/** event를 주면 그 내 경조사의 하객 명단 올리기: 모두 받은 기록, 행사·날짜는 그 행사 것으로 채운다 */
+export function LedgerSheetTools({ entries, onImported, event }: { entries: LedgerEntry[]; onImported: () => void; event?: RecordEvent }) {
   const [open, setOpen] = useState(false);
   return (
     <section style={{ marginBottom: 'var(--space-4)' }}>
       <div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
         <button type="button" className="btn" style={{ flex: 1 }} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-          엑셀 올리기
+          {event ? '하객 명단 엑셀 올리기' : '엑셀 올리기'}
         </button>
         <button
           type="button"
           className="btn"
           style={{ flex: 1 }}
           disabled={!entries.length}
-          onClick={() => void writeSheet(ledgerToSheetRows(entries), `온데이_장부_${kstDateKey(new Date())}.xlsx`)}
+          onClick={() => void writeSheet(ledgerToSheetRows(entries), `onday_${event ? 'guests' : 'ledger'}_${kstDateKey(new Date())}.xlsx`)}
         >
           엑셀 내려받기
         </button>
       </div>
-      {open && <ImportPanel entries={entries} onDone={() => { setOpen(false); onImported(); }} />}
+      {open && <ImportPanel entries={entries} event={event} onDone={() => { setOpen(false); onImported(); }} />}
     </section>
   );
 }
 
-function ImportPanel({ entries, onDone }: { entries: LedgerEntry[]; onDone: () => void }) {
+function ImportPanel({ entries, onDone, event }: { entries: LedgerEntry[]; onDone: () => void; event?: RecordEvent }) {
   const { session } = useAuth();
   const [raw, setRaw] = useState<SheetCell[][] | null>(null);
   const [fileName, setFileName] = useState('');
-  const [defaultDir, setDefaultDir] = useState<LedgerDirection | null>(null);
+  // 내 경조사 안: 받은 기록만 / 그 밖(메뉴): 낸 기록만 (받은 기록은 경조사가 단위)
+  const onlyDir: LedgerDirection = event ? 'received' : 'given';
+  const defaultDir = onlyDir; // '구분' 열이 없으면 모두 이 방향
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [phonesChecked, setPhonesChecked] = useState(false);
@@ -67,7 +71,6 @@ function ImportPanel({ entries, onDone }: { entries: LedgerEntry[]; onDone: () =
   async function readFile(f: File) {
     setError(null);
     setRaw(null);
-    setDefaultDir(null);
     const isCsv = /\.csv$/i.test(f.name);
     if (!isCsv && !/\.xlsx$/i.test(f.name))
       return setError('엑셀(.xlsx)이나 CSV 파일을 올려 주세요. 예전 엑셀(.xls)은 엑셀에서 [다른 이름으로 저장 → Excel 통합 문서]로 저장한 뒤 올려 주세요.');
@@ -86,15 +89,21 @@ function ImportPanel({ entries, onDone }: { entries: LedgerEntry[]; onDone: () =
   const parsed: ParsedSheet | { error: string } | null = raw ? parseLedgerSheet(raw, defaultDir) : null;
   const existing = new Set(entries.map(ledgerDupKey));
   const ok = parsed && !('error' in parsed) ? parsed.rows.filter((r) => r.draft) : [];
-  const fresh: LedgerDraft[] = [];
+  // 내 경조사 안에서 올리면: 받은 기록만, 행사·날짜는 그 행사 것으로
+  const drafts = ok
+    .map((r) => r.draft!)
+    .filter((d) => d.direction === onlyDir)
+    .map((d) => (event ? { ...d, event_type: d.event_type ?? event.type, event_date: d.event_date ?? event.date, event_id: event.id } : d));
+  const otherSkipped = ok.length - drafts.length;
+  const fresh: Array<LedgerDraft & { event_id?: string }> = [];
   const seen = new Set<string>();
   let dupCount = 0;
-  for (const r of ok) {
-    const k = ledgerDupKey(r.draft!);
+  for (const d of drafts) {
+    const k = ledgerDupKey(d);
     if (existing.has(k) || seen.has(k)) dupCount++;
     else {
       seen.add(k);
-      fresh.push(r.draft!);
+      fresh.push(d);
     }
   }
   const bad = parsed && !('error' in parsed) ? parsed.rows.filter((r) => !r.draft) : [];
@@ -127,7 +136,11 @@ function ImportPanel({ entries, onDone }: { entries: LedgerEntry[]; onDone: () =
   return (
     <div className="card stack" style={{ marginTop: 'var(--space-3)' }}>
       <p className="small" style={{ margin: 0 }}>
-        종이 장부나 엑셀로 정리해 둔 기록을 한 번에 올려요. 엑셀(.xlsx)이나 CSV, 제목 줄에 <b>이름·금액</b>이 있으면 되고, 구분(냄/받음)·행사·날짜·관계·전화번호·선물·메모는 있으면 같이 읽어요.
+        {event ? (
+          <>방명록이나 엑셀로 정리해 둔 하객 명단을 한 번에 올려요. 제목 줄에 <b>이름·금액</b>이 있으면 되고, 관계·전화번호·선물·메모는 있으면 같이 읽어요. 모두 이 행사에서 받은 기록으로 들어가요.</>
+        ) : (
+          <>종이 장부나 엑셀로 정리해 둔 <b>낸 기록</b>을 한 번에 올려요. 엑셀(.xlsx)이나 CSV, 제목 줄에 <b>이름·금액</b>이 있으면 되고, 행사·날짜·관계·전화번호·선물·메모는 있으면 같이 읽어요.</>
+        )}
       </p>
       <button
         type="button"
@@ -158,24 +171,12 @@ function ImportPanel({ entries, onDone }: { entries: LedgerEntry[]; onDone: () =
             읽은 열: {parsed.columns.filter((c) => c.field).map((c) => c.header).join(', ')}
             {parsed.columns.some((c) => c.header && !c.field) && ` · 무시한 열: ${parsed.columns.filter((c) => c.header && !c.field).map((c) => c.header).join(', ')}`}
           </p>
-          {!parsed.hasDirectionColumn && (
-            <div className="field" style={{ margin: 0 }}>
-              <span>'구분' 열이 없어요. 이 파일의 기록은 모두</span>
-              <div className="chips">
-                <button type="button" className="chip" aria-pressed={defaultDir === 'received'} onClick={() => setDefaultDir('received')}>
-                  내가 받은 기록 (방명록 등)
-                </button>
-                <button type="button" className="chip" aria-pressed={defaultDir === 'given'} onClick={() => setDefaultDir('given')}>
-                  내가 낸 기록
-                </button>
-              </div>
-            </div>
-          )}
           {!needDirection && (
             <>
               <div className="notice small" style={{ margin: 0 }}>
                 추가할 기록 <b>{fresh.length}건</b>
                 {dupCount > 0 && <> · 이미 있는 기록 {dupCount}건은 건너뜀</>}
+                {otherSkipped > 0 && (event ? <> · '냄' 기록 {otherSkipped}건은 뺌 (낸 기록은 메뉴의 엑셀로 옮기기에서)</> : <> · '받음' 기록 {otherSkipped}건은 뺌 (그 내 경조사 화면에서 올려 주세요)</>)}
                 {bad.length > 0 && <> · 고쳐야 할 줄 <b>{bad.length}건</b> (빼고 올림)</>}
               </div>
               {bad.length > 0 && (
@@ -220,7 +221,7 @@ function ImportPanel({ entries, onDone }: { entries: LedgerEntry[]; onDone: () =
                 </label>
               )}
               <button type="button" className="btn btn-primary btn-block" disabled={!fresh.length || busy || (withPhone > 0 && !phonesChecked)} onClick={save}>
-                {busy ? '저장 중…' : `${fresh.length}건 장부에 추가`}
+                {busy ? '저장 중…' : `${fresh.length}건 ${event ? '받은 기록에' : '장부에'} 추가`}
               </button>
             </>
           )}
