@@ -104,7 +104,6 @@ export function PeoplePage() {
         장부에 적은 분이 자동으로 모여요. 나만 볼 수 있어요.
       </p>
 
-      <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름·관계 찾기" aria-label="지인 찾기" />
       <select
         className="input events-filter people-filter"
         aria-label="지인 거르기"
@@ -122,6 +121,7 @@ export function PeoplePage() {
         ))}
         {excludedCount > 0 && <option value="excluded">알림 제외 ({excludedCount})</option>}
       </select>
+      <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름·관계 찾기" aria-label="지인 찾기" />
 
       {!data ? (
         <p className="muted">불러오는 중…</p>

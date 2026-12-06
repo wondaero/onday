@@ -1433,7 +1433,7 @@ p.small.muted.give-sub {
   font-weight: 400;
 }
 .events-filter.people-filter {
-  margin-top: var(--space-3);
+  margin: 0 0 var(--space-2);
 }
 .people-settings {
   margin: var(--space-4) 0 0;
