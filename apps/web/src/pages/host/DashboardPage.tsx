@@ -6,7 +6,7 @@ import { useQuery } from '../../lib/useQuery';
 import { formatEventDate } from '../../components/EventInfo';
 import { DEMO_EVENTS } from '../../lib/demo';
 
-/** 내 행사 목록 (행사 탭). 첫 화면은 달력 */
+/** 내 경조사 목록 (내 경조사 탭). 첫 화면은 달력 */
 export function DashboardPage() {
   const { session } = useAuth();
   const { data: events, loading } = useQuery(async () => {
@@ -23,15 +23,15 @@ export function DashboardPage() {
   return (
     <main className="page">
       <div className="page-head">
-        <h1>내 행사</h1>
+        <h1>내 경조사</h1>
         <Link className="btn btn-primary" to="/host/events/new">
-          + 행사 등록
+          + 등록
         </Link>
       </div>
       {loading && <p className="muted">불러오는 중…</p>}
       {events?.length === 0 && (
         <div className="card">
-          <p>아직 등록한 행사가 없어요.</p>
+          <p>아직 등록한 경조사가 없어요.</p>
           <p className="small muted">결혼식·돌잔치처럼 내가 여는 행사를 등록하면 하객용 QR과 링크가 생기고, 하객이 남긴 기록이 모여요.</p>
         </div>
       )}

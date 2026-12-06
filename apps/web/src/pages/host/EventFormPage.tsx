@@ -109,7 +109,7 @@ export function EventFormPage() {
 
   return (
     <main className="page">
-      <h1>행사 등록</h1>
+      <h1>내 경조사 등록</h1>
       {!supabase && <p className="notice small">미리보기: 입력해도 저장되지 않습니다. 등록 버튼을 누르면 예시 QR 화면으로 이동합니다.</p>}
       <form onSubmit={submit} noValidate>
         <h2>행사 정보</h2>

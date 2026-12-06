@@ -49,7 +49,7 @@ export function NotificationsPage() {
       {past.length > 0 && <Group title="지난 알림 · 2주" list={past} muted />}
 
       <p className="small muted" style={{ marginTop: 'var(--space-5)' }}>
-        내 행사와 달력에 적어 둔 일정을 기준으로 알려 드려요. 휴대폰 알림(푸시)은 서버 연결 뒤에 켜져요.
+        내 경조사와 달력에 적어 둔 일정을 기준으로 알려 드려요. 휴대폰 알림(푸시)은 서버 연결 뒤에 켜져요.
       </p>
     </main>
   );

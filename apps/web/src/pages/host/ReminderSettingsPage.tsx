@@ -86,7 +86,7 @@ export function ReminderSettingsPage() {
       </section>
 
       <h2>행사별로 따로 정하기</h2>
-      <p className="small muted">내 행사와 달력에 적어 둔 일정이에요. 따로 정하지 않으면 위 기본값을 따라요.</p>
+      <p className="small muted">내 경조사와 달력에 적어 둔 일정이에요. 따로 정하지 않으면 위 기본값을 따라요.</p>
       <ul className="list">
         {targets.map((t) => {
           const key = targetKey(t);

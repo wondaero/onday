@@ -20,7 +20,7 @@ import { GiftFollowups, useFollowups } from '../../components/GiftFollowups';
 
 /**
  * 달력: 한 화면에서 경조사 일정을 본다.
- *  - 내 행사: 내가 등록한 행사 (events)
+ *  - 내 경조사: 내가 등록한 행사 (events)
  *  - 갈 곳: 받은 알림에서 저장했거나 직접 적어 둔 경조사 (calendar_items)
  *  - 장부: 과거에 주고받은 날 (ledger_entries.event_date)
  * 날짜는 모두 한국 시간 기준.
@@ -37,7 +37,7 @@ interface CalEntry {
   deletable?: boolean;
 }
 
-const KIND_LABEL: Record<Kind, string> = { mine: '우리 집', going: '갈 곳', ledger: '장부' };
+const KIND_LABEL: Record<Kind, string> = { mine: '내 경조사', going: '갈 곳', ledger: '장부' };
 const KIND_COLOR: Record<Kind, string> = {
   mine: 'var(--brand-forest-700)',
   going: 'var(--brand-terracotta-600)',
@@ -259,7 +259,7 @@ export function CalendarPage() {
   );
 }
 
-/** 일정 추가: 다른 분 경조사(달력에 적기) / 우리 집 경조사(하객용 QR 만들기) */
+/** 일정 추가: 지인 경조사(달력에 적기) / 내 경조사(하객용 QR 만들기) */
 function AddChooser({ date, onClose, onOthers, onMine }: { date: string; onClose: () => void; onOthers: () => void; onMine: () => void }) {
   return (
     <div className="sheet-backdrop" onClick={onClose}>
@@ -268,12 +268,12 @@ function AddChooser({ date, onClose, onOthers, onMine }: { date: string; onClose
           {Number(date.slice(5, 7))}월 {Number(date.slice(8))}일에 무엇을 적을까요?
         </h2>
         <button type="button" className="choice" onClick={onOthers} autoFocus>
-          <b>다른 분 경조사</b>
+          <b>지인 경조사</b>
           <span className="small muted">갈 곳·부고 받은 곳을 달력에 적어 둬요</span>
         </button>
         <button type="button" className="choice" onClick={onMine}>
-          <b>우리 집 경조사</b>
-          <span className="small muted">결혼식·장례 등. 하객용 QR과 계좌 안내를 만들어요</span>
+          <b>내 경조사</b>
+          <span className="small muted">내가(우리 집이) 치르는 결혼식·돌잔치·장례. 하객용 QR과 계좌 안내를 만들어요</span>
         </button>
         <button type="button" className="btn btn-ghost btn-block" onClick={onClose}>
           닫기
