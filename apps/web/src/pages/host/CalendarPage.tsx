@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type TouchEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Sheet } from '../../components/Sheet';
+import { ReminderCard } from '../../components/ReminderCard';
 import {
   EVENT_TYPE_META,
   eventTypeLabel,
@@ -11,6 +12,7 @@ import {
   type EventMode,
   type LedgerEntry,
   type OndayEvent,
+  type ReminderTarget,
 } from '@onday/shared';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
@@ -32,6 +34,8 @@ export interface CalEntry {
   mode: EventMode;
   to?: string; // 누르면 이동할 앱 내부 경로
   deletable?: boolean;
+  /** 지인 경조사: 이 일정만 알림 따로 정하기 */
+  reminder?: Pick<ReminderTarget, 'kind' | 'id' | 'title' | 'date'>;
 }
 
 const KIND_LABEL: Record<Kind, string> = { mine: '내 경조사', going: '지인 경조사', ledger: '기록' };
@@ -85,6 +89,7 @@ export function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: L
       mode: c.mode,
       to: c.event_slug ? `/e/${c.event_slug}` : undefined,
       deletable: true,
+      reminder: { kind: 'item', id: c.id, title: c.title, date: kstDateKey(c.starts_at) },
     })),
     ...ledger
       .filter((l) => l.event_date && !linked.has(l.id))
@@ -111,7 +116,7 @@ export function demoEntries(): CalEntry[] {
     const last = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, 0)).getUTCDate();
     return `${base.toISOString().slice(0, 8)}${String(Math.min(n, last)).padStart(2, '0')}`;
   };
-  const G = (id: string, date: string, title: string, sub: string, mode: EventMode = 'celebration', to?: string): CalEntry => ({ id, date, kind: 'going', title, sub, mode, to, deletable: true });
+  const G = (id: string, date: string, title: string, sub: string, mode: EventMode = 'celebration', to?: string): CalEntry => ({ id, date, kind: 'going', title, sub, mode, to, deletable: true, reminder: { kind: 'item', id, title, date } });
   return [
     // 이번 달
     G('d1', d(6), '박지훈님 결혼식', '오후 12:30 · 예시웨딩홀', 'celebration', '/e/demo'),
@@ -533,6 +538,7 @@ export function EntryRow({ e, showDate, onDelete, label }: { e: CalEntry; showDa
       </div>
     </>
   );
+  const [remindOpen, setRemindOpen] = useState(false);
   return (
     <li>
       {e.to ? (
@@ -542,10 +548,20 @@ export function EntryRow({ e, showDate, onDelete, label }: { e: CalEntry; showDa
       ) : (
         body
       )}
+      {e.reminder && (
+        <button type="button" className="btn btn-ghost small" onClick={() => setRemindOpen(true)} aria-label={`${e.title} 알림 설정`}>
+          알림
+        </button>
+      )}
       {onDelete && (
         <button className="btn btn-ghost small" onClick={onDelete}>
           삭제
         </button>
+      )}
+      {remindOpen && e.reminder && (
+        <Sheet title={`${e.title} 알림`} onClose={() => setRemindOpen(false)}>
+          <ReminderCard target={e.reminder} bare />
+        </Sheet>
       )}
     </li>
   );

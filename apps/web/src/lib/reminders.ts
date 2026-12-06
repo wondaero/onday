@@ -114,3 +114,23 @@ export async function saveOverride(t: Pick<ReminderTarget, 'kind' | 'id'>, o: Re
   });
   return !error;
 }
+
+/** 모든 행사 기본값 (1행) */
+export async function loadPrefs(): Promise<ReminderPrefs> {
+  if (!supabase) return demoPrefs;
+  const { data } = await supabase.from('reminder_prefs').select('dday_offsets, annual_offsets').maybeSingle();
+  return data ? { dday: data.dday_offsets as number[], annual: data.annual_offsets as number[] } : { ...DEFAULT_REMINDER_PREFS };
+}
+
+/** 행사 하나의 알림 설정: 기본값 + 이 행사 따로 설정 (작은 요청 2건) */
+export async function loadTargetReminder(t: Pick<ReminderTarget, 'kind' | 'id'>): Promise<{ prefs: ReminderPrefs; override: ReminderOverride | null }> {
+  if (!supabase) return { prefs: demoPrefs, override: demoOverrides[targetKey(t)] ?? null };
+  const [prefs, ov] = await Promise.all([
+    supabase.from('reminder_prefs').select('dday_offsets, annual_offsets').maybeSingle(),
+    supabase.from('reminder_overrides').select('dday_offsets, annual_offsets').match({ target_kind: t.kind, target_id: t.id }).maybeSingle(),
+  ]);
+  return {
+    prefs: prefs.data ? { dday: prefs.data.dday_offsets as number[], annual: prefs.data.annual_offsets as number[] } : { ...DEFAULT_REMINDER_PREFS },
+    override: ov.data ? { dday: ov.data.dday_offsets as number[] | null, annual: ov.data.annual_offsets as number[] | null } : null,
+  };
+}

@@ -12,6 +12,7 @@ import { KakaoShareButton } from '../../components/KakaoShareButton';
 import { DEMO_EVENTS, DEMO_LEDGER } from '../../lib/demo';
 import { LedgerSheetTools } from '../../components/LedgerSheetTools';
 import type { RecordEvent } from '../../components/EntryForm';
+import { ReminderCard } from '../../components/ReminderCard';
 import { PHOTO_BUCKET, photoUrl, shrinkImage } from '../../lib/photo';
 
 interface Detail {
@@ -65,7 +66,8 @@ export function EventDetailPage() {
         <span className="badge">{eventTypeLabel(ev.type, ev.custom_type)}</span> <span className="badge badge-muted">기록용</span>
         <h1>{ev.title}</h1>
         <p className="muted">{formatEventDate(ev.starts_at)}</p>
-        <ReceivedSection event={recordEvent} />
+        <ReminderCard target={{ kind: 'event', id: ev.id, title: ev.title, date: kstDateKey(ev.starts_at) }} />
+      <ReceivedSection event={recordEvent} />
         <Link className="btn btn-ghost btn-block" to={`/host/events/${ev.id}/edit`} style={{ marginTop: 'var(--space-5)' }}>
           행사 정보 수정
         </Link>
@@ -128,13 +130,11 @@ export function EventDetailPage() {
         <Link className="btn btn-primary btn-block" to={`/host/events/${ev.id}/reconcile`}>
           받은 내역 확인하기
         </Link>
-        <Link className="btn btn-block" to={`/host/notifications/settings?target=event:${ev.id}`}>
-          이 행사 알림 설정
-        </Link>
         <Link className="btn btn-block" to={`/host/events/${ev.id}/notify`}>
           알릴 사람 고르기
         </Link>
       </div>
+      <ReminderCard target={{ kind: 'event', id: ev.id, title: ev.title, date: kstDateKey(ev.starts_at) }} />
       <ReceivedSection event={recordEvent} />
       {!started && photo}
     </main>
