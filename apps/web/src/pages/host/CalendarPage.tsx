@@ -44,6 +44,7 @@ const KIND_COLOR: Record<Kind, string> = {
 };
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const VIEW_KEY = 'onday.calendarView';
+const SORT_KEY = 'onday.feedSort';
 
 const timeFmt = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' });
 
@@ -358,15 +359,30 @@ export function CalendarPage() {
 }
 
 /**
- * 목록 보기: 맨 위 '지난 일정'(접힘, 최근 것부터) → '다가오는 일정'(펼침, 오늘부터). 둘 다 접었다 펼 수 있다.
+ * 목록 보기: 맨 위 '지난 일정'(접힘) → '다가오는 일정'(펼침). 둘 다 접었다 펼 수 있다.
+ * 정렬 버튼: 날짜 오름차순(기본) / 내림차순. 두 묶음에 같이 적용.
  * 장부(지난 기록)는 장부 탭에 있으므로 뺀다.
  */
 function FeedView({ entries, today, onDelete, onPick }: { entries: CalEntry[]; today: string; onDelete?: (e: CalEntry) => void; onPick: (date: string) => void }) {
+  // 정렬: 기본 오름차순(오래된 날짜부터). 마지막 선택을 기억한다
+  const [asc, setAscState] = useState(() => localStorage.getItem(SORT_KEY) !== 'desc');
+  const toggleSort = () => {
+    setAscState((v) => {
+      localStorage.setItem(SORT_KEY, v ? 'desc' : 'asc');
+      return !v;
+    });
+  };
+  const byDate = (a: CalEntry, b: CalEntry) => (asc ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date));
   const own = entries.filter((e) => e.kind !== 'ledger');
-  const upcoming = own.filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date));
-  const past = own.filter((e) => e.date < today).sort((a, b) => b.date.localeCompare(a.date));
+  const upcoming = own.filter((e) => e.date >= today).sort(byDate);
+  const past = own.filter((e) => e.date < today).sort(byDate);
   return (
     <section className="feed">
+      <div className="feed-tools">
+        <button type="button" className="sort-btn" onClick={toggleSort} aria-label={asc ? '날짜 오름차순. 누르면 내림차순' : '날짜 내림차순. 누르면 오름차순'}>
+          날짜순 <span aria-hidden="true">{asc ? '↑' : '↓'}</span>
+        </button>
+      </div>
       {past.length > 0 && (
         <details className="accordion">
           <summary>
