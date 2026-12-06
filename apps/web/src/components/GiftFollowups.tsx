@@ -32,26 +32,49 @@ function whenLabel(iso: string): string {
  * 다녀온 경조사 → "얼마 하셨어요?" 금액만 넣으면 장부에 기록.
  * 이름·행사 종류·날짜는 달력 일정에서 채운다 (입력을 0에 가깝게).
  */
-export function GiftFollowups() {
+export function useFollowups() {
   const { data, reload } = useQuery(loadFollowups, []);
   const [hidden, setHidden] = useState<string[]>([]);
   const items = (data ?? []).filter((c) => !hidden.includes(c.id));
+  const done = (id: string) => {
+    setHidden((h) => [...h, id]);
+    if (supabase) void reload();
+  };
+  return { items, done };
+}
+export type FollowupsState = ReturnType<typeof useFollowups>;
+
+export const FOLLOWUPS_ID = 'followups';
+
+export function GiftFollowups({ state }: { state?: FollowupsState }) {
+  const own = useFollowups();
+  const { items, done } = state ?? own;
   if (!items.length) return null;
 
   return (
-    <section className="stack" style={{ marginBottom: 'var(--space-5)' }}>
-      <h2 style={{ margin: 0 }}>다녀오신 곳</h2>
+    <section className="followups" id={FOLLOWUPS_ID}>
+      <h2>다녀오신 곳</h2>
       {items.map((c) => (
-        <FollowupCard
-          key={c.id}
-          item={c}
-          onDone={() => {
-            setHidden((h) => [...h, c.id]);
-            if (supabase) void reload();
-          }}
-        />
+        <FollowupCard key={c.id} item={c} onDone={() => done(c.id)} />
       ))}
     </section>
+  );
+}
+
+/** 달력 위에 한 줄: 아래 '다녀오신 곳'으로 내려가기 */
+export function FollowupsNotice({ count }: { count: number }) {
+  if (!count) return null;
+  return (
+    <button
+      type="button"
+      className="notice notice-link"
+      onClick={() => document.getElementById(FOLLOWUPS_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+    >
+      <span>
+        다녀오신 곳 <b>{count}곳</b> · 얼마 하셨는지 적어 주세요
+      </span>
+      <span aria-hidden="true">↓</span>
+    </button>
   );
 }
 
@@ -84,12 +107,12 @@ function FollowupCard({ item, onDone }: { item: CalendarItem; onDone: () => void
   }
 
   return (
-    <div className="card stack" data-mode={item.mode} style={{ margin: 0 }}>
-      <div>
+    <div className="card followup-card" data-mode={item.mode}>
+      <div className="followup-head">
         <span className="small muted">{whenLabel(item.starts_at)} · {typeLabel}</span>
         <div style={{ fontWeight: 700 }}>{item.title}</div>
       </div>
-      <p style={{ margin: 0 }}>{terms.money}은 얼마 하셨어요?</p>
+      <p className="followup-q">{terms.money}은 얼마 하셨어요?</p>
       {!item.counterpart_name && (
         <label className="field" style={{ margin: 0 }}>
           <span>누구의 경조사</span>
@@ -113,7 +136,7 @@ function FollowupCard({ item, onDone }: { item: CalendarItem; onDone: () => void
           안 했어요
         </button>
       </div>
-      <Link className="small muted" to="/host/ledger?new=1">선물 등 다른 방식이었다면 직접 기록하기</Link>
+      <Link className="small muted followup-alt" to="/host/ledger?new=1">선물 등 다른 방식이었다면 직접 기록하기</Link>
     </div>
   );
 }

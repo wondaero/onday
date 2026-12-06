@@ -15,7 +15,7 @@ import {
 import { useAuth } from '../../lib/auth';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
-import { GiftFollowups } from '../../components/GiftFollowups';
+import { FollowupsNotice, GiftFollowups, useFollowups } from '../../components/GiftFollowups';
 
 /**
  * 달력: 한 화면에서 경조사 일정을 본다.
@@ -99,6 +99,7 @@ export function CalendarPage() {
   const [month, setMonth] = useState(() => todayKey.slice(0, 7)); // "YYYY-MM"
   const [selected, setSelected] = useState(todayKey);
   const [adding, setAdding] = useState(false);
+  const followups = useFollowups();
 
   const { data: entries, reload } = useQuery(async () => {
     if (!supabase) return demoEntries();
@@ -145,18 +146,7 @@ export function CalendarPage() {
   return (
     <main className="page">
       <h1>달력</h1>
-      <GiftFollowups />
-
-      {upcoming.length > 0 && (
-        <section className="card">
-          <h2 style={{ fontSize: 'var(--text-base)' }}>다가오는 일정</h2>
-          <ul className="list">
-            {upcoming.map((e) => (
-              <EntryRow key={e.id} e={e} showDate />
-            ))}
-          </ul>
-        </section>
-      )}
+      <FollowupsNotice count={followups.items.length} />
 
       <section className="card" style={{ padding: 'var(--space-3)' }}>
         <div className="row" style={{ justifyContent: 'space-between', marginBottom: 'var(--space-2)' }}>
@@ -234,6 +224,18 @@ export function CalendarPage() {
           </button>
         )}
       </section>
+      {upcoming.length > 0 && (
+        <section className="card" style={{ marginTop: 'var(--space-6)' }}>
+          <h2 style={{ fontSize: 'var(--text-base)' }}>다가오는 일정</h2>
+          <ul className="list">
+            {upcoming.map((e) => (
+              <EntryRow key={e.id} e={e} showDate />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <GiftFollowups state={followups} />
     </main>
   );
 }

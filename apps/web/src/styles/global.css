@@ -729,3 +729,58 @@ textarea.input {
   background: var(--color-surface-muted);
   font-size: var(--text-sm);
 }
+
+/* 다녀오신 곳 (얼마 하셨어요?) */
+.followups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: var(--space-6) 0 var(--space-5);
+}
+.page > .followups:first-child,
+.page > h1 + .followups {
+  margin-top: 0;
+}
+.followups > h2 {
+  margin: 0 !important;
+}
+.followups > .card {
+  margin: 0;
+}
+.followup-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.followup-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.followup-q {
+  margin: 0;
+}
+.followup-card .chips {
+  margin: 0;
+}
+.followup-alt {
+  display: block;
+  margin-top: var(--space-1);
+  padding: var(--space-2) 0;
+  text-align: center;
+}
+.notice-link {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-min);
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
