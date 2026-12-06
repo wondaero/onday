@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { requireSupabase, supabase } from '../lib/supabase';
-import { demoStore } from '../pages/host/PeoplePage';
+import { demoStore } from '../lib/people';
 import { Sheet } from './Sheet';
 
 /** 지인 고르기에 필요한 것만 (이름·관계) */

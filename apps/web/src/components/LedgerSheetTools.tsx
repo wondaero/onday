@@ -11,12 +11,13 @@ import {
   parseLedgerSheet,
   type LedgerDirection,
   type LedgerDraft,
-  type LedgerEntry,
   type ParsedSheet,
   type SheetCell,
 } from '@onday/shared';
 import { requireSupabase, supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
+import { fetchAllLedger } from '../lib/ledgerAll';
+import { useQuery } from '../lib/useQuery';
 import type { RecordEvent } from './EntryForm';
 
 const WIDTHS = [8, 14, 12, 10, 12, 12, 15, 14, 20];
@@ -34,8 +35,22 @@ async function writeSheet(rows: Array<Array<string | number | null>>, fileName: 
  * 올리기는 미리보기 → 확인 후 저장. 같은 파일을 두 번 올려도 이미 있는 기록(구분·이름·금액·날짜가 같음)은 건너뛴다.
  */
 /** event를 주면 그 내 경조사의 하객 명단 올리기: 모두 받은 기록, 행사·날짜는 그 행사 것으로 채운다 */
-export function LedgerSheetTools({ entries, onImported, event }: { entries: LedgerEntry[]; onImported: () => void; event?: RecordEvent }) {
+export function LedgerSheetTools({ onImported, event }: { onImported: () => void; event?: RecordEvent }) {
   const [open, setOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  // 내려받기: 누를 때 1000건씩 끝까지 받아서 (화면을 열 때 장부 전체를 받지 않는다)
+  async function download() {
+    setDownloading(true);
+    try {
+      const all = await fetchAllLedger(event?.id);
+      if (!all.length) return alert('내려받을 기록이 없어요.');
+      await writeSheet(ledgerToSheetRows(all), `onday_${event ? 'guests' : 'ledger'}_${kstDateKey(new Date())}.xlsx`);
+    } catch {
+      alert('내려받지 못했어요. 잠시 뒤 다시 해 주세요.');
+    } finally {
+      setDownloading(false);
+    }
+  }
   const downloadTemplate = () => {
     const t = ledgerSheetTemplate(event ? 'received' : 'given');
     // 파일 이름은 영문만: 한글 이름은 일부 브라우저에서 'download'로 바뀐다
@@ -60,19 +75,21 @@ export function LedgerSheetTools({ entries, onImported, event }: { entries: Ledg
           type="button"
           className="btn"
           style={{ flex: 1 }}
-          disabled={!entries.length}
-          onClick={() => void writeSheet(ledgerToSheetRows(entries), `onday_${event ? 'guests' : 'ledger'}_${kstDateKey(new Date())}.xlsx`)}
+          disabled={downloading}
+          onClick={() => void download()}
         >
-          엑셀 내려받기
+          {downloading ? '준비하는 중…' : '엑셀 내려받기'}
         </button>
       </div>
-      {open && <ImportPanel entries={entries} event={event} onDone={() => { setOpen(false); onImported(); }} />}
+      {open && <ImportPanel event={event} onDone={() => { setOpen(false); onImported(); }} />}
     </section>
   );
 }
 
-function ImportPanel({ entries, onDone, event }: { entries: LedgerEntry[]; onDone: () => void; event?: RecordEvent }) {
+function ImportPanel({ onDone, event }: { onDone: () => void; event?: RecordEvent }) {
   const { session } = useAuth();
+  // 중복 확인용 기존 기록: 올리기를 열 때만 1000건씩 끝까지
+  const { data: entries, error: loadError } = useQuery(() => fetchAllLedger(event?.id), [event?.id]);
   const [raw, setRaw] = useState<SheetCell[][] | null>(null);
   const [fileName, setFileName] = useState('');
   // 내 경조사 안: 받은 기록만 / 그 밖(메뉴): 낸 기록만 (받은 기록은 경조사가 단위)
@@ -101,7 +118,7 @@ function ImportPanel({ entries, onDone, event }: { entries: LedgerEntry[]; onDon
   }
 
   const parsed: ParsedSheet | { error: string } | null = raw ? parseLedgerSheet(raw, defaultDir) : null;
-  const existing = new Set(entries.map(ledgerDupKey));
+  const existing = new Set((entries ?? []).map(ledgerDupKey));
   const ok = parsed && !('error' in parsed) ? parsed.rows.filter((r) => r.draft) : [];
   // 내 경조사 안에서 올리면: 받은 기록만, 행사·날짜는 그 행사 것으로
   const drafts = ok
@@ -127,7 +144,7 @@ function ImportPanel({ entries, onDone, event }: { entries: LedgerEntry[]; onDon
   const withPhone = fresh.filter((d) => d.counterpart_phone).length;
 
   async function save() {
-    if (!fresh.length) return;
+    if (!fresh.length || !entries) return;
     if (withPhone && !phonesChecked) return setError('전화번호를 확인했다고 표시해 주세요.');
     if (!supabase) {
       alert(`예시 화면이라 저장되지 않아요.\n실제로는 ${fresh.length}건이 장부에 추가됩니다.`);
@@ -227,7 +244,12 @@ function ImportPanel({ entries, onDone, event }: { entries: LedgerEntry[]; onDon
                   </span>
                 </label>
               )}
-              <button type="button" className="btn btn-primary btn-block" disabled={!fresh.length || busy || (withPhone > 0 && !phonesChecked)} onClick={save}>
+              {!entries && (
+                <p className="small muted" role="status">
+                  {loadError ? '이미 있는 기록을 확인하지 못했어요. 닫았다가 다시 열어 주세요.' : '이미 있는 기록과 겹치는지 확인하는 중…'}
+                </p>
+              )}
+              <button type="button" className="btn btn-primary btn-block" disabled={!entries || !fresh.length || busy || (withPhone > 0 && !phonesChecked)} onClick={save}>
                 {busy ? '저장 중…' : `${fresh.length}건 ${event ? '받은 기록에' : '장부에'} 추가`}
               </button>
             </>

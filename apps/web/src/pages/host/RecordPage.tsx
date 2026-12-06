@@ -5,7 +5,7 @@ import { EntryForm, type RecordEvent, type RecordItem } from '../../components/E
 import { groupCounterparts } from '../../lib/counterparts';
 import { demoCalendarItem } from './CalendarPage';
 import { DEMO_EVENTS, DEMO_FOLLOWUPS, DEMO_LEDGER_NOTES, DEMO_LEDGER_PHOTOS } from '../../lib/demo';
-import { demoStore } from './PeoplePage';
+import { demoStore } from '../../lib/people';
 import { photoUrl } from '../../lib/photo';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';

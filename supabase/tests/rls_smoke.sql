@@ -499,3 +499,35 @@ select count(*) filter (where g = '교회 청년부') as my_group_once, count(*)
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 select count(*) filter (where g = '교회 청년부') as others_group_hidden_0 from my_contact_groups() g;
 reset role;
+
+-- 사람별 요약 한 쪽씩 (my_people): 장부 전체를 받지 않고 지인 30명과 요약만
+reset role;
+insert into auth.users (id, raw_user_meta_data) values ('44444444-4444-4444-4444-444444444444', '{"nickname":"요약"}');
+set role authenticated; set request.jwt.claim.sub = '44444444-4444-4444-4444-444444444444';
+insert into ledger_entries (owner_id, counterpart_name, direction, amount, event_date, group_label) values
+  (auth.uid(), '요약가', 'given', 50000, '2020-03-01', '회사'),
+  (auth.uid(), '요약가', 'given', 100000, '2024-05-01', '회사'),
+  (auth.uid(), '요약가', 'received', 30000, '2023-01-01', '회사'),
+  (auth.uid(), '요약나', 'received', 70000, '2015-01-01', null);
+select name, given_count = 2 and given_sum = 150000 and received_count = 1 and received_sum = 30000 as sums_ok,
+       last_given_date = '2024-05-01' and last_amount = 100000 as last_ok
+  from my_people() where name = '요약가';
+-- 이름순 · 쪽 나누기
+select string_agg(name, ',') as page1 from my_people(p_limit => 1);
+select string_agg(name, ',') as page2 from my_people(p_offset => 1, p_limit => 1);
+-- 검색(이름·관계) · 관계 · 최근 5년(요약나는 2015년이라 빠짐) · 준 사람 먼저
+select count(*) as search_by_group_1 from my_people(p_q => '회사');
+select count(*) as group_filter_1 from my_people(p_group => '회사');
+select string_agg(name, ',') as recent5_only_ga from my_people(p_filter => 'recent5');
+select string_agg(name, ',' order by 1) is not null as given_order_ok, (array_agg(name))[1] = '요약가' as given_first from my_people(p_order => 'given');
+-- 알림 제외 거르기 · 숫자
+update contacts set notify_excluded = true where name = '요약나';
+select count(*) as excluded_1 from my_people(p_filter => 'excluded');
+select count(*) as notify_1 from my_people(p_filter => 'notify');
+select sum(n) as total_2, sum(excluded_n) as excluded_count_1 from my_people_counts();
+-- 한 번에 최대 100명
+select count(*) <= 100 as limit_capped from my_people(p_limit => 100000);
+-- 남의 지인·장부는 보이지 않는다
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select count(*) as others_people_hidden_0 from my_people(p_q => '요약');
+reset role;

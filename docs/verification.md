@@ -92,6 +92,17 @@
 - integrity(SRI) 해시 → **미확인**. 이 작업 환경에서는 카카오 CDN과 문서 접근이 프록시에서 막혀(403) 파일을 받아 계산할 수 없었다. 추측해 넣지 않고 빌드 변수로 받는다. 값이 없으면 버튼이 숨겨진다.
 - feed 템플릿 필드(`content.title/description/imageUrl/link`, `buttons`)는 기존 SDK 지식과 데브톡 사용 예로 작성했다. 공식 피드 템플릿 문서를 직접 열어 보지는 못했다 → 실제 키로 공유해 보고 확인해야 한다.
 
+## 12. 한 번에 받는 행 수 (Supabase API max rows) — 확인됨 (2026-12-06)
+
+- **확인됨**: Supabase 프로젝트는 기본적으로 한 요청에 최대 1,000행만 돌려준다. 테이블·뷰·함수(setof) 모두 해당. 프로젝트 API 설정에서 바꿀 수 있고, 공식 문서는 낮게 두라고 권한다. 더 받으려면 `range()`로 나눠 받으라고 안내한다.
+  - 출처: https://supabase.com/docs/reference/javascript/limit , https://supabase.com/docs/guides/local-development/cli/config (`api.max_rows` 기본 1000)
+- **구현 결정**:
+  - 목록은 30건씩 나눠 받는다 (`lib/usePaged.ts`, 무한 스크롤). 사람별 횟수·금액은 서버 함수 `my_people`에서 계산한다 (한 번에 최대 100명).
+  - '전부'가 필요한 작업(엑셀 내려받기, 올릴 때 중복 확인)만 1000건씩 끝까지 받는다 (`lib/ledgerAll.ts`). 그것도 누를 때만.
+  - **주의**: 프로젝트 설정에서 max rows를 1000보다 낮추면 `ledgerAll`의 '덜 받으면 끝' 판단이 틀린다. 낮추려면 `CHUNK`도 같이 낮출 것.
+- **확인 못 함**: PostgREST `or()` 안의 `ilike`에서 `*`를 `%` 대신 쓰는 문법 (받은 기록 찾기). PostgREST 문서에 있는 것으로 알지만 이 세션에서 원문을 열어 확인하지 못했다. 실제 Supabase에 연결한 뒤 찾기가 되는지 확인할 것.
+- **남은 일 (2차)**: 알릴 분 고르기·기록 화면·경조사 탭·달력은 아직 장부(또는 지인) 전체를 받는다.
+
 ## 출처
 - 토스 송금 딥링크 (비공식): https://github.com/nemokoala/TossMe , https://github.com/orca-svg/agent-settlement/pull/13
 - 토스 QR 송금 링크 예시: https://techchat.tosspayments.com/m/1331065347226206320

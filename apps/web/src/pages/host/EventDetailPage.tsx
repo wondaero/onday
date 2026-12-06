@@ -13,6 +13,9 @@ import { DEMO_EVENTS, DEMO_LEDGER } from '../../lib/demo';
 import { LedgerSheetTools } from '../../components/LedgerSheetTools';
 import type { RecordEvent } from '../../components/EntryForm';
 import { ReminderButton } from '../../components/ReminderCard';
+import { usePaged } from '../../lib/usePaged';
+import { useDebounced } from '../../lib/useDebounced';
+import { PagedStatus } from '../../components/PagedStatus';
 import { PHOTO_BUCKET, photoUrl, shrinkImage } from '../../lib/photo';
 
 interface Detail {
@@ -157,29 +160,50 @@ export function EventDetailPage() {
  * 불러오기: 이 행사 기록만 (event_id 인덱스).
  */
 function ReceivedSection({ event }: { event: RecordEvent }) {
-  const { data: entries, reload } = useQuery(async (): Promise<LedgerEntry[]> => {
-    if (!supabase) return DEMO_LEDGER.filter((e) => e.direction === 'received');
-    const { data, error } = await supabase.from('ledger_entries').select('*').eq('event_id', event.id).order('created_at', { ascending: false });
-    if (error) throw error;
-    return data as LedgerEntry[];
-  }, [event.id]);
   const [q, setQ] = useState('');
-  const list = (entries ?? []).filter((e) => !q.trim() || `${e.counterpart_name} ${e.group_label ?? ''} ${e.memo ?? ''}`.includes(q.trim()));
+  const dq = useDebounced(q.trim());
+  // 건수는 서버에서 센다 (행을 받지 않음)
+  const count = useQuery(async (): Promise<number> => {
+    if (!supabase) return DEMO_LEDGER.filter((e) => e.direction === 'received').length;
+    const { count: n, error } = await supabase.from('ledger_entries').select('id', { count: 'exact', head: true }).eq('event_id', event.id);
+    if (error) throw error;
+    return n ?? 0;
+  }, [event.id]);
+  // 목록은 30건씩 (큰 결혼식은 수백 건). 찾기도 서버에서 (이름·관계·메모)
+  const list = usePaged(
+    async (from): Promise<LedgerEntry[]> => {
+      if (!supabase)
+        return DEMO_LEDGER.filter((e) => e.direction === 'received' && (!dq || `${e.counterpart_name} ${e.group_label ?? ''} ${e.memo ?? ''}`.includes(dq))).slice(from, from + 30);
+      let query = supabase.from('ledger_entries').select('*').eq('event_id', event.id).order('created_at', { ascending: false }).order('id').range(from, from + 29);
+      const term = searchTerm(dq);
+      if (term) query = query.or(`counterpart_name.ilike.*${term}*,group_label.ilike.*${term}*,memo.ilike.*${term}*`);
+      const { data, error } = await query;
+      if (error) throw error;
+      return data as LedgerEntry[];
+    },
+    [event.id, dq],
+  );
+  const total = count.data;
+  const refresh = () => {
+    list.reset();
+    void count.reload();
+  };
 
   return (
     <section className="received">
       <h2>
-        받은 기록 {entries && <span className="muted small">{entries.length}명</span>}
+        받은 기록 {total !== undefined && <span className="muted small">{total}명</span>}
       </h2>
       <p className="small muted">내 장부에만 남아요. 공동 관리자에게는 보이지 않아요.</p>
       <Link className="btn btn-primary btn-block" to={`/host/records/new?event=${event.id}`} style={{ marginBottom: 'var(--space-2)' }}>
         + 한 명 적기
       </Link>
-      <LedgerSheetTools entries={entries ?? []} event={event} onImported={() => void reload()} />
-      {(entries?.length ?? 0) > 10 && <input className="input" type="search" placeholder="이름·관계·메모로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />}
-      {entries && entries.length === 0 && <p className="muted">아직 받은 기록이 없어요.</p>}
+      <LedgerSheetTools event={event} onImported={refresh} />
+      {(total ?? 0) > 10 && <input className="input" type="search" placeholder="이름·관계·메모로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />}
+      {total === 0 && <p className="muted">아직 받은 기록이 없어요.</p>}
+      {!!total && !list.busy && !list.failed && list.items.length === 0 && <p className="muted">찾는 분이 없어요.</p>}
       <ul className="list">
-        {list.map((e) => (
+        {list.items.map((e) => (
           <li key={e.id}>
             <Link className="row-main" to={`/host/records/${e.id}`} aria-label={`${e.counterpart_name} 기록 고치기`}>
               <span className="row-title">
@@ -193,10 +217,15 @@ function ReceivedSection({ event }: { event: RecordEvent }) {
             <span className="row-chevron" aria-hidden="true">›</span>
           </li>
         ))}
+        <li ref={list.endRef} aria-hidden="true" className="list-end" />
       </ul>
+      <PagedStatus busy={list.busy} failed={list.failed} retry={list.retry} />
     </section>
   );
 }
+
+/** 서버 찾기(or + ilike)에 넣을 말: 필터 문법·와일드카드로 읽히는 글자는 뺀다 */
+const searchTerm = (s: string) => s.replace(/[,()"\\*%_.:]/g, ' ').trim();
 
 function QrCard({ title, sub, url, fileName, eventTitle, caption }: { title: string; sub: string; url: string; fileName: string; eventTitle: string; caption: string }) {
   const [qr, setQr] = useState<string | null>(null);

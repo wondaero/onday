@@ -1465,8 +1465,17 @@ p.small.muted.give-sub {
 .people-actions .people-delete {
   color: var(--danger);
 }
+.list-end {
+  height: 1px;
+  padding: 0 !important;
+  border: 0 !important;
+  list-style: none;
+}
 .merge-list {
   margin: var(--space-3) 0;
+  /* 30명씩 더 불러오는 스크롤 상자 (끝 표시가 이 상자 안에서 보일 때만 다음 쪽) */
+  max-height: 50vh;
+  overflow-y: auto;
 }
 .merge-list .row-main:disabled {
   opacity: 0.5;

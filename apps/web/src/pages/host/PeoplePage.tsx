@@ -1,28 +1,24 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { describeHistoryForOwner, formatPhone, formatWon, type Contact, type LedgerEntry } from '@onday/shared';
+import { describeHistoryForOwner, formatPhone, formatWon, type Contact } from '@onday/shared';
 import { GroupSelect } from '../../components/GroupSelect';
 import { MaybeKnownCard } from '../../components/MaybeKnownCard';
 import { Sheet } from '../../components/Sheet';
-import { groupCounterparts, personSummary, type Counterpart } from '../../lib/counterparts';
-import { DEMO_LEDGER } from '../../lib/demo';
-import { requireSupabase, supabase } from '../../lib/supabase';
+import {
+  PERSON_ENTRIES,
+  fetchPeople,
+  fetchPeopleCounts,
+  fetchPersonEntries,
+  mergePeople,
+  personRowSummary,
+  removePerson,
+  updatePerson,
+    type PersonRow,
+} from '../../lib/people';
+import { usePaged } from '../../lib/usePaged';
+import { useDebounced } from '../../lib/useDebounced';
+import { PagedStatus } from '../../components/PagedStatus';
 import { useQuery } from '../../lib/useQuery';
-
-interface Store {
-  entries: LedgerEntry[];
-  contacts: Contact[];
-}
-
-/** 예시: 장부를 사람 단위로 묶어 지인으로 (화면 안에서만 바뀌고 저장되지 않는다) */
-export function demoStore(): Store {
-  const people = groupCounterparts(DEMO_LEDGER);
-  const contacts: Contact[] = people.map((p, i) => ({
-    id: `demo-c${i}`, owner_id: 'demo-owner', name: p.name, group_label: p.group, notify_excluded: false, created_at: '', updated_at: '',
-  }));
-  const idOf = new Map(people.flatMap((p, i) => p.entries.map((e) => [e.id, `demo-c${i}`] as const)));
-  return { contacts, entries: DEMO_LEDGER.map((e) => ({ ...e, contact_id: idOf.get(e.id) ?? null })) };
-}
 
 type Filter = { kind: 'all' } | { kind: 'excluded' } | { kind: 'group'; group: string };
 
@@ -30,77 +26,31 @@ type Filter = { kind: 'all' } | { kind: 'excluded' } | { kind: 'group'; group: s
  * 지인 목록 (하단 탭). 장부 기록이 사람 단위로 묶여 자동으로 생긴다.
  * 여기서 이름·관계를 고치고, 알림 보낼 사람에서 빼고, 같은 사람을 합치고, 지운다.
  * 본인만 본다 (공동 관리자에게도 안 보임).
+ * 불러오기: 30명씩(무한 스크롤) + 사람별 요약은 서버(my_people)에서. 장부 전체를 받지 않는다.
  */
 export function PeoplePage() {
-  const { data, reload, setData } = useQuery(async (): Promise<Store> => {
-    if (!supabase) return demoStore();
-    const [entries, contacts] = await Promise.all([supabase.from('ledger_entries').select('*'), supabase.from('contacts').select('*')]);
-    if (entries.error) throw entries.error;
-    if (contacts.error) throw contacts.error;
-    return { entries: entries.data as LedgerEntry[], contacts: contacts.data as Contact[] };
-  }, []);
   const [q, setQ] = useState('');
+  const dq = useDebounced(q.trim());
   const [filter, setFilter] = useState<Filter>({ kind: 'all' });
-  const [openId, setOpenId] = useState<string | null>(null);
-
-  const people = useMemo(() => {
-    if (!data) return [];
-    return groupCounterparts(data.entries, { contacts: data.contacts })
-      .filter((p) => p.contactId) // 지인을 지우고 기록만 남긴 것은 장부 '기록별'에만
-      .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-  }, [data]);
-  const groups = useMemo(() => [...new Set(people.map((p) => p.group).filter(Boolean))].sort((a, b) => a!.localeCompare(b!, 'ko')) as string[], [people]);
-  const excludedCount = people.filter((p) => p.excluded).length;
-  const shown = people.filter(
-    (p) =>
-      (filter.kind === 'all' || (filter.kind === 'excluded' ? p.excluded : p.group === filter.group)) &&
-      (!q.trim() || `${p.name} ${p.group ?? ''}`.includes(q.trim())),
+  const [open, setOpen] = useState<PersonRow | null>(null); // 목록을 다시 불러와도 시트는 그대로
+  const counts = useQuery(fetchPeopleCounts, []);
+  const list = usePaged(
+    (from) => fetchPeople({ q: dq, group: filter.kind === 'group' ? filter.group : null, filter: filter.kind === 'excluded' ? 'excluded' : 'all' }, from),
+    [dq, filter.kind, filter.kind === 'group' ? filter.group : ''],
   );
-  const open = people.find((p) => p.contactId === openId) ?? null;
+  const c = counts.data;
 
-  /** 바꾸기: 서버면 저장 후 다시 불러오고, 예시면 화면 안에서만 */
-  const actions = {
-    async update(id: string, patch: Partial<Pick<Contact, 'name' | 'group_label' | 'notify_excluded'>>) {
-      if (!supabase) return setData((s) => s && { ...s, contacts: s.contacts.map((c) => (c.id === id ? { ...c, ...patch } : c)) });
-      const { error } = await requireSupabase().from('contacts').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id);
-      if (error) throw error;
-      await reload();
-    },
-    async merge(keep: string, other: string) {
-      if (!supabase)
-        return setData((s) => {
-          if (!s) return s;
-          const o = s.contacts.find((c) => c.id === other);
-          return {
-            entries: s.entries.map((e) => (e.contact_id === other ? { ...e, contact_id: keep } : e)),
-            contacts: s.contacts
-              .filter((c) => c.id !== other)
-              .map((c) => (c.id === keep ? { ...c, notify_excluded: c.notify_excluded || !!o?.notify_excluded, group_label: c.group_label ?? o?.group_label ?? null } : c)),
-          };
-        });
-      const { error } = await requireSupabase().rpc('merge_contacts', { p_keep: keep, p_others: [other] });
-      if (error) throw error;
-      await reload();
-    },
-    async remove(id: string, withEntries: boolean) {
-      if (!supabase)
-        return setData((s) =>
-          s && {
-            contacts: s.contacts.filter((c) => c.id !== id),
-            entries: withEntries ? s.entries.filter((e) => e.contact_id !== id) : s.entries.map((e) => (e.contact_id === id ? { ...e, contact_id: null } : e)),
-          },
-        );
-      const { error } = await requireSupabase().rpc('delete_contact', { p_id: id, p_with_entries: withEntries });
-      if (error) throw error;
-      await reload();
-    },
+  /** 고친 뒤: 목록·숫자를 다시 */
+  const refresh = () => {
+    list.reset();
+    void counts.reload();
   };
 
   return (
     <main className="page">
       <div className="page-head">
         <h1>지인</h1>
-        {data && <span className="muted small">{people.length}명</span>}
+        {c && <span className="muted small">{c.total}명</span>}
       </div>
       <p className="small muted" style={{ marginTop: 0 }}>
         장부에 적은 분이 자동으로 모여요. 나만 볼 수 있어요.
@@ -116,68 +66,77 @@ export function PeoplePage() {
           setFilter(v === 'all' || v === 'excluded' ? { kind: v } : { kind: 'group', group: v.slice(2) });
         }}
       >
-        <option value="all">전체 ({people.length})</option>
-        {groups.map((g) => (
-          <option key={g} value={`g:${g}`}>
-            {g} ({people.filter((p) => p.group === g).length})
+        <option value="all">전체{c ? ` (${c.total})` : ''}</option>
+        {c?.groups.map((g) => (
+          <option key={g.group} value={`g:${g.group}`}>
+            {g.group} ({g.n})
           </option>
         ))}
-        {excludedCount > 0 && <option value="excluded">알림 제외 ({excludedCount})</option>}
+        {!!c?.excluded && <option value="excluded">알림 제외 ({c.excluded})</option>}
       </select>
       <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름·관계 찾기" aria-label="지인 찾기" />
 
-      {!data ? (
-        <p className="muted">불러오는 중…</p>
-      ) : shown.length === 0 ? (
-        <p className="muted">{people.length === 0 ? '아직 지인이 없어요. 장부에 기록을 남기면 여기에 모여요.' : '찾는 분이 없어요.'}</p>
-      ) : (
-        <ul className="list">
-          {shown.map((p) => (
-            <li key={p.key}>
-              <button type="button" className="row-main" onClick={() => setOpenId(p.contactId)} aria-label={`${p.name} 관리`}>
-                <span className="row-title">
-                  <b>{p.name}</b>
-                  {p.group && <span className="badge">{p.group}</span>}
-                  {p.excluded && <span className="badge badge-muted">알림 제외</span>}
-                </span>
-                <span className="small">{personSummary(p.entries)}</span>
-              </button>
-              <span className="row-chevron" aria-hidden="true">›</span>
-            </li>
-          ))}
-        </ul>
+      {list.items.length === 0 && !list.busy && !list.failed && (
+        <p className="muted">{c?.total === 0 ? '아직 지인이 없어요. 장부에 기록을 남기면 여기에 모여요.' : '찾는 분이 없어요.'}</p>
       )}
+      <ul className="list">
+        {list.items.map((p) => (
+          <li key={p.id}>
+            <button type="button" className="row-main" onClick={() => setOpen(p)} aria-label={`${p.name} 관리`}>
+              <span className="row-title">
+                <b>{p.name}</b>
+                {p.group_label && <span className="badge">{p.group_label}</span>}
+                {p.notify_excluded && <span className="badge badge-muted">알림 제외</span>}
+              </span>
+              <span className="small">{personRowSummary(p)}</span>
+            </button>
+            <span className="row-chevron" aria-hidden="true">›</span>
+          </li>
+        ))}
+        <li ref={list.endRef} aria-hidden="true" className="list-end" />
+      </ul>
+      <PagedStatus busy={list.busy} failed={list.failed} retry={list.retry} />
 
-      {open && <ContactSheet key={open.contactId} person={open} people={people} groups={groups} actions={actions} onClose={() => setOpenId(null)} />}
+      {open && c && <ContactSheet key={open.id} person={open} groups={c.groups.map((g) => g.group)} onPerson={setOpen} onChanged={refresh} onClose={() => setOpen(null)} />}
     </main>
   );
 }
 
-type Actions = {
-  update: (id: string, patch: Partial<Pick<Contact, 'name' | 'group_label' | 'notify_excluded'>>) => Promise<unknown>;
-  merge: (keep: string, other: string) => Promise<unknown>;
-  remove: (id: string, withEntries: boolean) => Promise<unknown>;
-};
+const dateOf = (e: { event_date: string | null; created_at: string }) => e.event_date ?? e.created_at;
 
-const dateOf = (e: LedgerEntry) => e.event_date ?? e.created_at;
-
-/** 한 지인 관리: 이름·관계 고치기, 알림 받기 켜고 끄기, 합치기, 삭제 */
-function ContactSheet({ person, people, groups, actions, onClose }: { person: Counterpart; people: Counterpart[]; groups: string[]; actions: Actions; onClose: () => void }) {
-  const id = person.contactId!;
+/**
+ * 한 지인 관리: 이름·관계 고치기, 알림 받기 켜고 끄기, 합치기, 삭제.
+ * 요약 숫자는 서버 요약(person), 기록 목록은 이분 것만 따로 (최근 200건).
+ */
+function ContactSheet({
+  person,
+  groups,
+  onPerson,
+  onChanged,
+  onClose,
+}: {
+  person: PersonRow;
+  groups: string[];
+  onPerson: (p: PersonRow) => void;
+  onChanged: () => void;
+  onClose: () => void;
+}) {
+  const id = person.id;
   const [name, setName] = useState(person.name);
-  const [group, setGroup] = useState(person.group ?? '');
+  const [group, setGroup] = useState(person.group_label ?? '');
   const [step, setStep] = useState<'edit' | 'merge' | 'delete'>('edit');
-  const [mq, setMq] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const changed = name.trim() !== person.name || (group.trim() || null) !== (person.group ?? null);
-  const sorted = [...person.entries].sort((a, b) => dateOf(b).localeCompare(dateOf(a)));
+  const history = useQuery(() => fetchPersonEntries(id), [id]);
+  const changed = name.trim() !== person.name || (group.trim() || null) !== (person.group_label ?? null);
+  const n = person.given_count + person.received_count;
 
   const run = async (fn: () => Promise<unknown>, after?: () => void) => {
     setBusy(true);
     setError(null);
     try {
       await fn();
+      onChanged();
       after?.();
     } catch {
       setError('저장하지 못했습니다. 잠시 뒤 다시 해 주세요.');
@@ -185,58 +144,57 @@ function ContactSheet({ person, people, groups, actions, onClose }: { person: Co
       setBusy(false);
     }
   };
+  const patch = (p: Partial<Pick<Contact, 'name' | 'group_label' | 'notify_excluded'>>) =>
+    run(
+      () => updatePerson(id, p),
+      () => onPerson({ ...person, ...p }),
+    );
 
   function save(ev: FormEvent) {
     ev.preventDefault();
     if (!name.trim()) return setError('이름을 적어 주세요.');
-    void run(() => actions.update(id, { name: name.trim(), group_label: group.trim() || null }));
+    void patch({ name: name.trim(), group_label: group.trim() || null });
   }
 
-  if (step === 'merge') {
-    const others = people.filter((p) => p.contactId !== id && (!mq.trim() || `${p.name} ${p.group ?? ''}`.includes(mq.trim())));
+  // 단계마다 같은 <Sheet>를 쓴다: 다른 컴포넌트로 바꾸면 창이 닫혔다 열리며 '뒤로 가기' 기록이 꼬여 새 창이 바로 닫힌다
+  if (step === 'merge')
     return (
       <Sheet title="같은 분과 합치기" onClose={onClose}>
-        <p className="small" style={{ marginTop: 0 }}>
-          <b>{person.name}</b>님과 같은 분을 고르세요. 고른 분의 기록이 이쪽으로 옮겨지고 이름은 <b>{person.name}</b>으로 남아요.
-        </p>
-        <input className="input" type="search" value={mq} onChange={(e) => setMq(e.target.value)} placeholder="이름·관계 찾기" aria-label="합칠 지인 찾기" autoFocus />
-        <ul className="list merge-list">
-          {others.map((p) => (
-            <li key={p.key}>
-              <button
-                type="button"
-                className="row-main"
-                disabled={busy}
-                onClick={() => {
-                  const n = p.entries.length;
-                  if (!window.confirm(`${p.name}${p.group ? `(${p.group})` : ''}님을 ${person.name}님으로 합칠까요?\n기록 ${n}건이 옮겨지고, 되돌릴 수 없어요.`)) return;
-                  void run(() => actions.merge(id, p.contactId!), () => setStep('edit'));
-                }}
-              >
-                <span className="row-title">
-                  <b>{p.name}</b>
-                  {p.group && <span className="badge">{p.group}</span>}
-                </span>
-                <span className="small">{personSummary(p.entries)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
-        <button type="button" className="btn btn-block" onClick={() => setStep('edit')}>
-          돌아가기
-        </button>
+      <MergeBody
+        person={person}
+        busy={busy}
+        error={error}
+        onBack={() => setStep('edit')}
+        onPick={(o) =>
+          void run(
+            () => mergePeople(id, o.id),
+            () => {
+              // 합친 분의 숫자를 더해 두고, 기록은 다시 불러온다
+              onPerson({
+                ...person,
+                notify_excluded: person.notify_excluded || o.notify_excluded,
+                group_label: person.group_label ?? o.group_label,
+                given_count: person.given_count + o.given_count,
+                given_sum: person.given_sum + o.given_sum,
+                received_count: person.received_count + o.received_count,
+                received_sum: person.received_sum + o.received_sum,
+                phone: person.phone ?? o.phone,
+              });
+              void history.reload();
+              setStep('edit');
+            },
+          )
+        }
+      />
       </Sheet>
     );
-  }
 
-  if (step === 'delete') {
-    const n = person.entries.length;
+  if (step === 'delete')
     return (
       <Sheet title={`${person.name}님 지우기`} onClose={onClose}>
         <p style={{ marginTop: 0 }}>장부 기록은 어떻게 할까요?</p>
         <div className="stack">
-          <button type="button" className="btn btn-block" disabled={busy} onClick={() => void run(() => actions.remove(id, false), onClose)}>
+          <button type="button" className="btn btn-block" disabled={busy} onClick={() => void run(() => removePerson(id, false), onClose)}>
             지인에서만 지우기{n > 0 && ' (장부 기록은 남김)'}
           </button>
           {n > 0 && (
@@ -246,7 +204,7 @@ function ContactSheet({ person, people, groups, actions, onClose }: { person: Co
               disabled={busy}
               onClick={() => {
                 if (!window.confirm(`${person.name}님의 장부 기록 ${n}건도 함께 지울까요? 되돌릴 수 없어요.`)) return;
-                void run(() => actions.remove(id, true), onClose);
+                void run(() => removePerson(id, true), onClose);
               }}
             >
               장부 기록 {n}건까지 지우기
@@ -259,8 +217,8 @@ function ContactSheet({ person, people, groups, actions, onClose }: { person: Co
         {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
       </Sheet>
     );
-  }
 
+  const sorted = [...(history.data ?? [])].sort((a, b) => dateOf(b).localeCompare(dateOf(a)));
   return (
     <Sheet title={person.name} onClose={onClose}>
       <form onSubmit={save} noValidate>
@@ -282,13 +240,13 @@ function ContactSheet({ person, people, groups, actions, onClose }: { person: Co
             type="button"
             className="switch-row"
             role="switch"
-            aria-checked={!person.excluded}
+            aria-checked={!person.notify_excluded}
             disabled={busy}
-            onClick={() => void run(() => actions.update(id, { notify_excluded: !person.excluded }))}
+            onClick={() => void patch({ notify_excluded: !person.notify_excluded })}
           >
             <span>
               알림 보낼 사람에 넣기
-              <small>{person.excluded ? '내 경조사 알림을 보낼 때 명단에 나오지 않아요' : '내 경조사 알림을 보낼 때 명단에 나와요'}</small>
+              <small>{person.notify_excluded ? '내 경조사 알림을 보낼 때 명단에 나오지 않아요' : '내 경조사 알림을 보낼 때 명단에 나와요'}</small>
             </span>
             <span className="switch" aria-hidden="true" />
           </button>
@@ -299,28 +257,33 @@ function ContactSheet({ person, people, groups, actions, onClose }: { person: Co
 
       <h3 className="people-sub">주고받은 기록</h3>
       <p className="small" style={{ margin: '0 0 var(--space-2)' }}>
-        {personSummary(person.entries)}
+        {personRowSummary(person)}
         {person.phone && <span className="muted"> · {formatPhone(person.phone)}</span>}
       </p>
-      {sorted.length > 0 && (
-        <ul className="list person-history">
-          {sorted.map((e) => (
-            <li key={e.id} data-mode={e.event_type === 'funeral' ? 'condolence' : undefined}>
-              <Link className="row-main" to={`/host/records/${e.id}`} aria-label={`${describeHistoryForOwner(e)} 기록 고치기`}>
-                <span className="row-title">
-                  <span className={`badge ${e.direction === 'given' ? 'badge-brand' : ''}`}>{e.direction === 'given' ? '냄' : '받음'}</span>
-                  <b>{describeHistoryForOwner(e).replace(/ · .*$/, '')}</b>
-                </span>
-                <span className="small">{e.amount != null ? formatWon(e.amount) : (e.gift_note ?? '금액 모름')}</span>
-              </Link>
-              <span className="row-chevron" aria-hidden="true">›</span>
-            </li>
-          ))}
-        </ul>
+      {!history.data ? (
+        <p className="small muted">불러오는 중…</p>
+      ) : (
+        sorted.length > 0 && (
+          <ul className="list person-history">
+            {sorted.map((e) => (
+              <li key={e.id} data-mode={e.event_type === 'funeral' ? 'condolence' : undefined}>
+                <Link className="row-main" to={`/host/records/${e.id}`} aria-label={`${describeHistoryForOwner(e)} 기록 고치기`}>
+                  <span className="row-title">
+                    <span className={`badge ${e.direction === 'given' ? 'badge-brand' : ''}`}>{e.direction === 'given' ? '냄' : '받음'}</span>
+                    <b>{describeHistoryForOwner(e).replace(/ · .*$/, '')}</b>
+                  </span>
+                  <span className="small">{e.amount != null ? formatWon(e.amount) : (e.gift_note ?? '금액 모름')}</span>
+                </Link>
+                <span className="row-chevron" aria-hidden="true">›</span>
+              </li>
+            ))}
+          </ul>
+        )
       )}
+      {sorted.length >= PERSON_ENTRIES && <p className="small muted">최근 {PERSON_ENTRIES}건까지 보여요.</p>}
 
       <div className="people-actions">
-        <button type="button" className="btn btn-block" onClick={() => setStep('merge')} disabled={people.length < 2}>
+        <button type="button" className="btn btn-block" onClick={() => setStep('merge')}>
           같은 분과 합치기
         </button>
         <button type="button" className="btn btn-ghost btn-block people-delete" onClick={() => setStep('delete')}>
@@ -328,5 +291,63 @@ function ContactSheet({ person, people, groups, actions, onClose }: { person: Co
         </button>
       </div>
     </Sheet>
+  );
+}
+
+/** 같은 분과 합치기: 이름·관계로 찾고 30명씩 (지인 전체를 받지 않는다) */
+function MergeBody({
+  person,
+  busy,
+  error,
+  onPick,
+  onBack,
+}: {
+  person: PersonRow;
+  busy: boolean;
+  error: string | null;
+  onPick: (o: PersonRow) => void;
+  onBack: () => void;
+}) {
+  const [mq, setMq] = useState('');
+  const dq = useDebounced(mq.trim());
+  const box = useRef<HTMLUListElement>(null);
+  const list = usePaged((from) => fetchPeople({ q: dq }, from), [dq], { root: box });
+  const others = list.items.filter((p) => p.id !== person.id);
+  return (
+    <>
+      <p className="small" style={{ marginTop: 0 }}>
+        <b>{person.name}</b>님과 같은 분을 고르세요. 고른 분의 기록이 이쪽으로 옮겨지고 이름은 <b>{person.name}</b>으로 남아요.
+      </p>
+      <input className="input" type="search" value={mq} onChange={(e) => setMq(e.target.value)} placeholder="이름·관계 찾기" aria-label="합칠 지인 찾기" autoFocus />
+      <ul ref={box} className="list merge-list">
+        {others.map((p) => (
+          <li key={p.id}>
+            <button
+              type="button"
+              className="row-main"
+              disabled={busy}
+              onClick={() => {
+                const k = p.given_count + p.received_count;
+                if (!window.confirm(`${p.name}${p.group_label ? `(${p.group_label})` : ''}님을 ${person.name}님으로 합칠까요?\n기록 ${k}건이 옮겨지고, 되돌릴 수 없어요.`)) return;
+                onPick(p);
+              }}
+            >
+              <span className="row-title">
+                <b>{p.name}</b>
+                {p.group_label && <span className="badge">{p.group_label}</span>}
+              </span>
+              <span className="small">{personRowSummary(p)}</span>
+            </button>
+          </li>
+        ))}
+        <li ref={list.endRef} aria-hidden="true" className="list-end" />
+      </ul>
+      {!list.busy && !list.failed && others.length === 0 && <p className="small muted">{dq ? '찾는 분이 없어요.' : '합칠 다른 지인이 없어요.'}</p>}
+      <PagedStatus busy={list.busy} failed={list.failed} retry={list.retry} />
+      {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
+      <button type="button" className="btn btn-block" onClick={onBack}>
+        돌아가기
+      </button>
+    </>
   );
 }

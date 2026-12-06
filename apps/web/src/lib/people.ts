@@ -1,0 +1,195 @@
+import { formatWonShort, type Contact, type LedgerEntry } from '@onday/shared';
+import { groupCounterparts } from './counterparts';
+import { DEMO_LEDGER } from './demo';
+import { requireSupabase, supabase } from './supabase';
+
+/** 지인 한 분 + 주고받은 요약 (서버 my_people 한 줄과 같은 모양) */
+export interface PersonRow {
+  id: string;
+  name: string;
+  group_label: string | null;
+  notify_excluded: boolean;
+  phone: string | null;
+  profile_id: string | null;
+  given_count: number;
+  given_sum: number;
+  received_count: number;
+  received_sum: number;
+  last_date: string | null;
+  last_given_date: string | null;
+  last_direction: 'given' | 'received' | null;
+  last_amount: number | null;
+  last_gift_note: string | null;
+  last_event_date: string | null;
+}
+
+export type PeopleFilter = 'all' | 'excluded' | 'notify' | 'recent5';
+export interface PeopleQuery {
+  q?: string;
+  group?: string | null;
+  filter?: PeopleFilter;
+  order?: 'name' | 'given';
+}
+export const PEOPLE_PAGE = 30;
+
+/* ── 예시(미리보기): 화면 안에서만 바뀌는 지인·장부. 새로 고치면 처음으로 ── */
+interface Store {
+  entries: LedgerEntry[];
+  contacts: Contact[];
+}
+let demo: Store | null = null;
+/** 예시 장부를 사람 단위로 묶어 지인으로 (지인 탭·지인 찾기·기록 화면이 같이 쓴다) */
+export function demoStore(): Store {
+  if (demo) return demo;
+  const people = groupCounterparts(DEMO_LEDGER);
+  const contacts: Contact[] = people.map((p, i) => ({
+    id: `demo-c${i}`, owner_id: 'demo-owner', name: p.name, group_label: p.group, notify_excluded: false, created_at: '', updated_at: '',
+  }));
+  const idOf = new Map(people.flatMap((p, i) => p.entries.map((e) => [e.id, `demo-c${i}`] as const)));
+  demo = { contacts, entries: DEMO_LEDGER.map((e) => ({ ...e, contact_id: idOf.get(e.id) ?? null })) };
+  return demo;
+}
+
+const dateOf = (e: LedgerEntry) => e.event_date ?? e.created_at.slice(0, 10);
+const fiveYearsAgo = () => {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - 5);
+  return d.toISOString().slice(0, 10);
+};
+
+/** 예시용: 서버 my_people과 같은 계산 */
+function demoRows(): PersonRow[] {
+  const s = demoStore();
+  return s.contacts.map((c) => {
+    const xs = s.entries.filter((e) => e.contact_id === c.id).sort((a, b) => dateOf(b).localeCompare(dateOf(a)) || b.created_at.localeCompare(a.created_at));
+    const g = xs.filter((e) => e.direction === 'given');
+    const r = xs.filter((e) => e.direction === 'received');
+    const last = xs[0];
+    return {
+      id: c.id, name: c.name, group_label: c.group_label, notify_excluded: c.notify_excluded,
+      phone: xs.find((e) => e.counterpart_phone)?.counterpart_phone ?? null,
+      profile_id: xs.find((e) => e.counterpart_profile_id)?.counterpart_profile_id ?? null,
+      given_count: g.length, given_sum: g.reduce((t, e) => t + (e.amount ?? 0), 0),
+      received_count: r.length, received_sum: r.reduce((t, e) => t + (e.amount ?? 0), 0),
+      last_date: last ? dateOf(last) : null, last_given_date: g[0] ? dateOf(g[0]) : null,
+      last_direction: last?.direction ?? null, last_amount: last?.amount ?? null, last_gift_note: last?.gift_note ?? null, last_event_date: last?.event_date ?? null,
+    };
+  });
+}
+
+/** 한 쪽(30명). 서버에서 검색·거르기·정렬·요약까지 해서 받는다 (장부 전체를 받지 않는다) */
+export async function fetchPeople(query: PeopleQuery, from: number, pageSize = PEOPLE_PAGE): Promise<PersonRow[]> {
+  const q = query.q?.trim() || null;
+  const filter = query.filter ?? 'all';
+  const order = query.order ?? 'name';
+  if (!supabase) {
+    const old = fiveYearsAgo();
+    const rows = demoRows()
+      .filter((p) => !q || `${p.name} ${p.group_label ?? ''}`.includes(q))
+      .filter((p) => !query.group || p.group_label === query.group)
+      .filter((p) => (filter === 'excluded' ? p.notify_excluded : filter === 'notify' ? !p.notify_excluded : filter === 'recent5' ? !p.notify_excluded && !!p.last_date && p.last_date >= old : true))
+      .sort((a, b) =>
+        order === 'given'
+          ? Number(!a.last_given_date) - Number(!b.last_given_date) || (b.last_given_date ?? '').localeCompare(a.last_given_date ?? '') || (b.last_date ?? '').localeCompare(a.last_date ?? '') || a.name.localeCompare(b.name, 'ko')
+          : a.name.localeCompare(b.name, 'ko'),
+      );
+    return rows.slice(from, from + pageSize);
+  }
+  const { data, error } = await requireSupabase().rpc('my_people', {
+    p_q: q, p_group: query.group ?? null, p_filter: filter, p_order: order, p_offset: from, p_limit: pageSize,
+  });
+  if (error) throw error;
+  return (data ?? []) as PersonRow[];
+}
+
+/** 거르기 셀렉트 숫자: 전체·관계별·알림 제외 */
+export interface PeopleCounts {
+  total: number;
+  excluded: number;
+  groups: Array<{ group: string; n: number }>;
+}
+export async function fetchPeopleCounts(): Promise<PeopleCounts> {
+  let rows: Array<{ group_label: string | null; n: number; excluded_n: number }>;
+  if (!supabase) {
+    const m = new Map<string | null, { n: number; excluded_n: number }>();
+    for (const c of demoStore().contacts) {
+      const v = m.get(c.group_label) ?? { n: 0, excluded_n: 0 };
+      v.n++;
+      if (c.notify_excluded) v.excluded_n++;
+      m.set(c.group_label, v);
+    }
+    rows = [...m].map(([group_label, v]) => ({ group_label, ...v }));
+  } else {
+    const { data, error } = await requireSupabase().rpc('my_people_counts');
+    if (error) throw error;
+    rows = (data ?? []) as typeof rows;
+  }
+  return {
+    total: rows.reduce((t, r) => t + r.n, 0),
+    excluded: rows.reduce((t, r) => t + r.excluded_n, 0),
+    groups: rows
+      .filter((r): r is { group_label: string; n: number; excluded_n: number } => !!r.group_label)
+      .map((r) => ({ group: r.group_label, n: r.n }))
+      .sort((a, b) => a.group.localeCompare(b.group, 'ko')),
+  };
+}
+
+/** 한 분의 기록 (상세 시트). 최근 것부터 최대 PERSON_ENTRIES건 */
+export const PERSON_ENTRIES = 200;
+export async function fetchPersonEntries(contactId: string): Promise<LedgerEntry[]> {
+  if (!supabase)
+    return demoStore()
+      .entries.filter((e) => e.contact_id === contactId)
+      .sort((a, b) => dateOf(b).localeCompare(dateOf(a)));
+  const { data, error } = await requireSupabase()
+    .from('ledger_entries')
+    .select('*')
+    .eq('contact_id', contactId)
+    .order('event_date', { ascending: false, nullsFirst: false })
+    .order('created_at', { ascending: false })
+    .limit(PERSON_ENTRIES);
+  if (error) throw error;
+  return data as LedgerEntry[];
+}
+
+/** '냄 2번 · 15만 원 / 받음 1번 · 5만 원' (금액을 모르는 기록은 횟수에만 센다) */
+export function personRowSummary(p: Pick<PersonRow, 'given_count' | 'given_sum' | 'received_count' | 'received_sum'>): string {
+  const part = (n: number, won: number, label: string) => (n ? `${label} ${n}번${won ? ` · ${formatWonShort(won)}` : ''}` : null);
+  return [part(p.given_count, p.given_sum, '냄'), part(p.received_count, p.received_sum, '받음')].filter(Boolean).join(' / ') || '기록 없음';
+}
+
+/* ── 고치기 (서버면 저장, 예시면 화면 안에서만) ── */
+export async function updatePerson(id: string, patch: Partial<Pick<Contact, 'name' | 'group_label' | 'notify_excluded'>>) {
+  if (!supabase) {
+    const s = demoStore();
+    s.contacts = s.contacts.map((c) => (c.id === id ? { ...c, ...patch } : c));
+    return;
+  }
+  const { error } = await requireSupabase().from('contacts').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) throw error;
+}
+
+export async function mergePeople(keep: string, other: string) {
+  if (!supabase) {
+    const s = demoStore();
+    const o = s.contacts.find((c) => c.id === other);
+    s.entries = s.entries.map((e) => (e.contact_id === other ? { ...e, contact_id: keep } : e));
+    s.contacts = s.contacts
+      .filter((c) => c.id !== other)
+      .map((c) => (c.id === keep ? { ...c, notify_excluded: c.notify_excluded || !!o?.notify_excluded, group_label: c.group_label ?? o?.group_label ?? null } : c));
+    return;
+  }
+  const { error } = await requireSupabase().rpc('merge_contacts', { p_keep: keep, p_others: [other] });
+  if (error) throw error;
+}
+
+export async function removePerson(id: string, withEntries: boolean) {
+  if (!supabase) {
+    const s = demoStore();
+    s.contacts = s.contacts.filter((c) => c.id !== id);
+    s.entries = withEntries ? s.entries.filter((e) => e.contact_id !== id) : s.entries.map((e) => (e.contact_id === id ? { ...e, contact_id: null } : e));
+    return;
+  }
+  const { error } = await requireSupabase().rpc('delete_contact', { p_id: id, p_with_entries: withEntries });
+  if (error) throw error;
+}
