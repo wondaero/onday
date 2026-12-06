@@ -7,6 +7,7 @@ import {
   describeHistoryForOwner,
   formatWon,
   formatWonShort,
+  giveMethodLabel,
   kstDateKey,
   formatPhone,
   normalizePhone,
@@ -198,7 +199,7 @@ export function LedgerPage() {
               </span>
               <span className="small">
                 {describeHistoryForOwner(e)}
-                {e.method && ` · ${e.method === 'transfer' ? '계좌 이체' : '직접 냄'}`}
+                {giveMethodLabel(e) && ` · ${giveMethodLabel(e)}`}
               </span>
               {e.memo && <span className="small muted">{e.memo}</span>}
               {notes?.[e.id] && <span className="small private-note">나만 보는 메모 · {notes[e.id]}</span>}
@@ -611,7 +612,7 @@ function PersonSheet({
               </span>
               <span className="small">
                 {e.amount != null ? formatWon(e.amount) : (e.gift_note ?? '금액 모름')}
-                {e.method && ` · ${e.method === 'transfer' ? '계좌 이체' : '직접 냄'}`}
+                {giveMethodLabel(e) && ` · ${giveMethodLabel(e)}`}
               </span>
               {e.memo && <span className="small muted">{e.memo}</span>}
               {notes[e.id] && <span className="small private-note">나만 보는 메모 · {notes[e.id]}</span>}

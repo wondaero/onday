@@ -63,3 +63,17 @@ export function kstDateKey(iso: string | Date): string {
   const d = typeof iso === 'string' ? new Date(iso) : iso;
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 }
+
+/** 금액을 한글 단위로 읽기: 75000 → "7만 5천 원", 1250000 → "125만 원", 120000000 → "1억 2,000만 원" */
+export function readWonKorean(amount: number): string {
+  if (!Number.isFinite(amount) || amount <= 0) return '0원';
+  const eok = Math.floor(amount / 100_000_000);
+  const man = Math.floor((amount % 100_000_000) / 10_000);
+  const rest = amount % 10_000;
+  const parts: string[] = [];
+  if (eok) parts.push(`${eok.toLocaleString('ko-KR')}억`);
+  if (man) parts.push(`${man.toLocaleString('ko-KR')}만`);
+  if (rest) parts.push(rest % 1000 === 0 ? `${rest / 1000}천` : rest.toLocaleString('ko-KR'));
+  const last = parts[parts.length - 1] ?? '';
+  return /\d$/.test(last) ? `${parts.join(' ')}원` : `${parts.join(' ')} 원`;
+}

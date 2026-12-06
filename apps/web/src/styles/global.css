@@ -1349,3 +1349,6 @@ textarea.input {
 p.small.muted.give-sub {
   font-weight: 400;
 }
+.give-other {
+  margin-top: var(--space-2);
+}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatWonShort, parseAmount, toE164KR, isOlderThanYears } from './format.ts';
+import { formatWonShort, parseAmount, readWonKorean, toE164KR, isOlderThanYears } from './format.ts';
 import { sanitizeRemitLink } from './remit.ts';
 import { describeHistoryForRecipient } from './history.ts';
 
@@ -62,4 +62,13 @@ test('kstDateKey uses Korea time', async () => {
   const { kstDateKey } = await import('./format.ts');
   assert.equal(kstDateKey('2027-04-30T15:30:00Z'), '2027-05-01');
   assert.equal(kstDateKey('2027-04-30T14:59:00Z'), '2027-04-30');
+});
+
+test('readWonKorean: 한글 단위로 읽기', () => {
+  assert.equal(readWonKorean(100000), '10만 원');
+  assert.equal(readWonKorean(75000), '7만 5천 원');
+  assert.equal(readWonKorean(1250000), '125만 원');
+  assert.equal(readWonKorean(120000000), '1억 2,000만 원');
+  assert.equal(readWonKorean(3500), '3,500원');
+  assert.equal(readWonKorean(53500), '5만 3,500원');
 });

@@ -37,3 +37,10 @@ export function describeWhen(line: Pick<HistoryLine, 'event_date' | 'date_precis
   if (line.date_precision === 'month') return `${y}년 ${m}월쯤`;
   return `${y}년`;
 }
+
+/** 장부의 전한 방법 표시: 계좌 이체 / 직접 전달 / 기타 메모 */
+export function giveMethodLabel(line: { method: 'transfer' | 'in_person' | null; method_note?: string | null }): string | null {
+  if (line.method === 'transfer') return '계좌 이체';
+  if (line.method === 'in_person') return '직접 전달';
+  return line.method_note?.trim() || null;
+}

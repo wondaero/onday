@@ -93,8 +93,10 @@ export interface LedgerEntry {
   memo: string | null;
   contribution_id: string | null;
   group_label: string | null;
-  /** 전한 방법 (계좌 이체 / 직접 냄). null = 모름·해당 없음 */
+  /** 전한 방법 (계좌 이체 / 직접 전달). null = 모름·해당 없음·기타(method_note) */
   method: ContributionMethod | null;
+  /** 전한 방법 '기타'일 때 적은 말 (예: 동생 편에 전달) */
+  method_note: string | null;
   created_at: string;
 }
 
