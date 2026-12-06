@@ -1,4 +1,5 @@
-import { kstDateKey, type CalendarItem, type Invitation, type LedgerEntry, type PublicEvent } from '@onday/shared';
+import type { ReconcileData, Review } from '../pages/host/ReconcilePage';
+import { kstDateKey, type CalendarItem, type Contribution, type EventSide, type Invitation, type LedgerEntry, type PublicEvent } from '@onday/shared';
 
 /**
  * 미리보기용 예시 데이터. Supabase가 연결되지 않은 배포(GitHub Pages 등)에서
@@ -100,3 +101,30 @@ export const DEMO_FOLLOWUPS: CalendarItem[] = [
 export const DEMO_LEDGER_PHOTOS: Record<string, string> = { l3: 'demo/wedding-cover.svg' };
 /** 하객 본인만 보는 메모 (그 행사 화면에서 남긴 것) */
 export const DEMO_LEDGER_NOTES: Record<string, string> = { l3: '주차장 좁음. 다음엔 지하철 2번 출구로' };
+
+/** 받은 기록 확인 화면 예시: 신랑 계좌 관리자로 본 화면 (중복·안 들어옴 사례 포함) */
+export function demoReconcile(id: string): ReconcileData {
+  const pub = DEMO_EVENTS[id] ?? wedding;
+  const sides: EventSide[] = pub.sides.map((s, i) => ({ ...s, event_id: id, sort_order: i, owner_profile_id: i === 0 ? 'demo-owner' : null }));
+  const side = sides[0]!;
+  const ago = (min: number) => new Date(Date.now() - min * 60000).toISOString();
+  const C = (cid: string, name: string, amount: number, min: number, extra: Partial<Contribution> = {}): Contribution => ({
+    id: cid, event_id: id, side_id: side.id, guest_name: name, guest_profile_id: null, amount, memo: null, message: null,
+    status: 'reported', source: 'qr', method: 'transfer', created_at: ago(min), confirmed_at: null, ...extra,
+  });
+  const list: Contribution[] = [
+    C('c1', '박지훈', 100000, 30, { message: '결혼 진심으로 축하해!' }),
+    C('c2', '최수진', 50000, 95),
+    C('c3', '최수진', 50000, 92, { memo: '회사 동기' }),
+    C('c4', '김영자', 300000, 200, { method: 'in_person', memo: '이모' }),
+    C('c5', '정다은', 100000, 600, { status: 'confirmed', confirmed_at: ago(500) }),
+    C('c6', '김*호', 50000, 700, { status: 'unmatched', source: 'manual', confirmed_at: ago(700), memo: '입금자명만 보임' }),
+    C('c7', '홍길동', 30000, 800),
+  ];
+  const reviews: Record<string, Review> = {
+    c5: { note: '12/3 통장 확인', removed_reason: null },
+    c7: { note: '통장에 없음. 나중에 물어보기', removed_reason: 'not_received' },
+  };
+  const event = { ...pub, id, owner_id: 'demo-owner', public_slug: pub.slug, join_token: 'demo', cover_photo_path: null, thanks_message: null, created_at: ago(10000) };
+  return { event, sides, list, reviews, mySides: [side] };
+}

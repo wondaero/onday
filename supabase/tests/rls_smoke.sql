@@ -291,3 +291,46 @@ do $$ begin
   raise exception 'should fail';
 exception when check_violation then raise notice 'empty amount without needs_check rejected ok'; end $$;
 reset role;
+
+-- 받은 기록 확인: 주최 측 메모·지우기(되돌리기). 하객과 다른 측 관리자는 못 본다
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select set_contribution_status(:'cid'::uuid, 'confirmed');
+select set_contribution_note(:'cid'::uuid, '통장에 김하객 이름으로 들어옴');
+select note as host_note from contribution_reviews where contribution_id = :'cid';
+do $$ begin
+  insert into public.contribution_reviews (contribution_id, note) values ((select id from public.contributions limit 1), 'x');
+  raise exception 'should fail';
+exception when insufficient_privilege then raise notice 'direct review insert blocked ok'; end $$;
+select remove_contribution(:'cid'::uuid, 'duplicate');
+select count(*) as host_received_after_remove_0 from ledger_entries where contribution_id = :'cid' and direction = 'received';
+do $$ begin
+  perform public.set_contribution_status((select contribution_id from public.contribution_reviews where removed_at is not null limit 1), 'confirmed');
+  raise exception 'should fail';
+exception when invalid_parameter_value then raise notice 'confirm removed blocked ok'; end $$;
+do $$ begin
+  perform public.remove_contribution((select contribution_id from public.contribution_reviews limit 1), 'whatever');
+  raise exception 'should fail';
+exception when invalid_parameter_value then raise notice 'bad remove reason blocked ok'; end $$;
+reset role;
+select count(*) as guest_given_kept_after_remove_1 from ledger_entries where contribution_id = :'cid' and direction = 'given';
+-- 하객(가져간 사람)은 메모·지움 표시를 못 읽고 못 쓴다
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select count(*) as guest_sees_own_contribution_1 from contributions where id = :'cid';
+select count(*) as guest_sees_reviews_0 from contribution_reviews;
+do $$ begin
+  perform public.set_contribution_note((select id from public.contributions limit 1), 'x');
+  raise exception 'should fail';
+exception when insufficient_privilege then raise notice 'guest note blocked ok'; end $$;
+-- 다른 측(신부) 관리자도 못 본다
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select count(*) as other_side_sees_reviews_0 from contribution_reviews where contribution_id = :'cid';
+do $$ begin
+  perform public.restore_contribution((select id from public.contributions where guest_name = '김하객'));
+  raise exception 'should fail';
+exception when others then raise notice 'other side restore blocked: %', sqlerrm; end $$;
+-- 되돌리면 확인된 기록은 장부로 돌아온다
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select restore_contribution(:'cid'::uuid);
+select count(*) as host_received_after_restore_1 from ledger_entries where contribution_id = :'cid' and direction = 'received';
+select removed_at is null as restored, note as note_kept from contribution_reviews where contribution_id = :'cid';
+reset role;
