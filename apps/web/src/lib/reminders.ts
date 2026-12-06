@@ -26,10 +26,10 @@ function demoTargets(): ReminderTarget[] {
   const today = kstDateKey(new Date());
   const yearsAgo = (d: string, n: number) => `${+d.slice(0, 4) - n}${d.slice(4)}`;
   return [
-    { kind: 'item', id: 'd1', title: '박지훈님 결혼식', date: addDays(today, 7), eventType: 'wedding', mode: 'celebration', to: '/e/demo' },
+    { kind: 'item', id: 'd1', title: '박지훈님 결혼식', date: addDays(today, 7), eventType: 'wedding', mode: 'celebration', to: '/host/calendar/d1' },
     { kind: 'item', id: 'd4', title: '회사 동기 개업', date: addDays(today, 14), eventType: 'opening', mode: 'celebration' },
-    { kind: 'item', id: 'd6', title: '최수진님 결혼식', date: addDays(today, -1), eventType: 'wedding', mode: 'celebration' },
-    { kind: 'item', id: 'd2', title: '이영희님 부친상', date: addDays(today, -3), eventType: 'funeral', mode: 'condolence', to: '/e/demo-funeral' },
+    { kind: 'item', id: 'f6', title: '최수진님 결혼식', date: addDays(today, -1), eventType: 'wedding', mode: 'celebration' },
+    { kind: 'item', id: 'f2', title: '이영희님 부친상', date: addDays(today, -3), eventType: 'funeral', mode: 'condolence', to: '/e/demo-funeral' },
     { kind: 'item', id: 'd5', title: '할아버지 (故 김영수님)', date: yearsAgo(addDays(today, 7), 3), eventType: 'funeral', mode: 'condolence' },
     { kind: 'event', id: 'demo', title: '김민수 ♥ 이지은 결혼식', date: '2027-05-01', eventType: 'wedding', mode: 'celebration', to: '/host/events/demo' },
     { kind: 'event', id: 'demo-old', title: '부모님 결혼식', date: yearsAgo(addDays(today, 30), 35), eventType: 'wedding', mode: 'celebration' },
@@ -61,7 +61,7 @@ export async function loadReminderData(): Promise<ReminderData> {
       date: kstDateKey(c.starts_at),
       eventType: c.event_type,
       mode: c.mode,
-      to: c.event_slug ? `/e/${c.event_slug}` : undefined,
+      to: `/host/calendar/${c.id}`,
     })),
   ];
   const overrides: Record<string, ReminderOverride> = {};

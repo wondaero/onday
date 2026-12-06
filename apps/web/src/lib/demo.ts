@@ -98,8 +98,8 @@ const C = (id: string, title: string, name: string, type: CalendarItem['event_ty
 
 /** 예시: 지난 지인 경조사 중 마음 기록이 없는 일정 (id는 알림 예시 lib/reminders의 일정과 같게) */
 export const DEMO_FOLLOWUPS: CalendarItem[] = [
-  C('d6', '최수진님 결혼식', '최수진', 'wedding', 'celebration', 1),
-  C('d2', '이영희님 부친상', '이영희', 'funeral', 'condolence', 3),
+  C('f6', '최수진님 결혼식', '최수진', 'wedding', 'celebration', 1),
+  C('f2', '이영희님 부친상', '이영희', 'funeral', 'condolence', 3),
 ];
 
 /** 예시: 내가 낸 결혼식(박지훈)에 주최 측이 올린 대표 사진 */

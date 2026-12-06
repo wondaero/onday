@@ -12,7 +12,7 @@ import { KakaoShareButton } from '../../components/KakaoShareButton';
 import { DEMO_EVENTS, DEMO_LEDGER } from '../../lib/demo';
 import { LedgerSheetTools } from '../../components/LedgerSheetTools';
 import type { RecordEvent } from '../../components/EntryForm';
-import { ReminderCard } from '../../components/ReminderCard';
+import { ReminderButton } from '../../components/ReminderCard';
 import { PHOTO_BUCKET, photoUrl, shrinkImage } from '../../lib/photo';
 
 interface Detail {
@@ -58,16 +58,21 @@ export function EventDetailPage() {
   const isOwner = !supabase || ev.owner_id === session?.user.id;
   const started = Date.parse(ev.starts_at) <= Date.now();
   const photo = ev.mode === 'celebration' && <CoverPhotoCard ev={ev} started={started} />;
+  const reminderTarget = { kind: 'event' as const, id: ev.id, title: ev.title, date: kstDateKey(ev.starts_at) };
   const recordEvent: RecordEvent = { id: ev.id, type: ev.type, date: kstDateKey(ev.starts_at), title: ev.title };
   // 계좌가 하나도 없으면 기록용(지난 행사): 하객 링크·QR 없이 받은 기록만
   if (ev.sides.length === 0)
     return (
       <main className="page">
-        <span className="badge">{eventTypeLabel(ev.type, ev.custom_type)}</span> <span className="badge badge-muted">기록용</span>
+        <div className="detail-head">
+          <span>
+            <span className="badge">{eventTypeLabel(ev.type, ev.custom_type)}</span> <span className="badge badge-muted">기록용</span>
+          </span>
+          <ReminderButton target={reminderTarget} />
+        </div>
         <h1>{ev.title}</h1>
         <p className="muted">{formatEventDate(ev.starts_at)}</p>
-        <ReminderCard target={{ kind: 'event', id: ev.id, title: ev.title, date: kstDateKey(ev.starts_at) }} />
-      <ReceivedSection event={recordEvent} />
+        <ReceivedSection event={recordEvent} />
         <Link className="btn btn-ghost btn-block" to={`/host/events/${ev.id}/edit`} style={{ marginTop: 'var(--space-5)' }}>
           행사 정보 수정
         </Link>
@@ -76,7 +81,10 @@ export function EventDetailPage() {
 
   return (
     <main className="page">
-      <span className="badge">{eventTypeLabel(ev.type, ev.custom_type)}</span>
+      <div className="detail-head">
+        <span className="badge">{eventTypeLabel(ev.type, ev.custom_type)}</span>
+        <ReminderButton target={reminderTarget} />
+      </div>
       <h1>{ev.title}</h1>
       <p className="muted">{formatEventDate(ev.starts_at)}</p>
       {!supabase && <p className="notice small">미리보기: 예시 행사입니다. 실제 등록하면 이렇게 QR이 만들어집니다.</p>}
@@ -134,7 +142,6 @@ export function EventDetailPage() {
           알릴 사람 고르기
         </Link>
       </div>
-      <ReminderCard target={{ kind: 'event', id: ev.id, title: ev.title, date: kstDateKey(ev.starts_at) }} />
       <ReceivedSection event={recordEvent} />
       {!started && photo}
     </main>

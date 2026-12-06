@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState, type TouchEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Sheet } from '../../components/Sheet';
-import { ReminderCard } from '../../components/ReminderCard';
 import {
   EVENT_TYPE_META,
   eventTypeLabel,
@@ -12,7 +11,6 @@ import {
   type EventMode,
   type LedgerEntry,
   type OndayEvent,
-  type ReminderTarget,
 } from '@onday/shared';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
@@ -33,9 +31,8 @@ export interface CalEntry {
   sub: string;
   mode: EventMode;
   to?: string; // 누르면 이동할 앱 내부 경로
+  guestTo?: string; // 예시: 온데이 초대장 주소 (실제는 calendar_items.event_slug)
   deletable?: boolean;
-  /** 지인 경조사: 이 일정만 알림 따로 정하기 */
-  reminder?: Pick<ReminderTarget, 'kind' | 'id' | 'title' | 'date'>;
 }
 
 const KIND_LABEL: Record<Kind, string> = { mine: '내 경조사', going: '지인 경조사', ledger: '기록' };
@@ -87,9 +84,8 @@ export function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: L
         .filter(Boolean)
         .join(' · '),
       mode: c.mode,
-      to: c.event_slug ? `/e/${c.event_slug}` : undefined,
+      to: `/host/calendar/${c.id}`, // 지인 경조사 상세 (온데이 초대장은 그 안에서)
       deletable: true,
-      reminder: { kind: 'item', id: c.id, title: c.title, date: kstDateKey(c.starts_at) },
     })),
     ...ledger
       .filter((l) => l.event_date && !linked.has(l.id))
@@ -105,6 +101,17 @@ export function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: L
   ];
 }
 
+/** 예시: 달력 예시 일정을 지인 경조사 상세·마음 적기에서 쓰는 모양으로 */
+export function demoCalendarItem(id: string): CalendarItem | null {
+  const e = demoEntries().find((x) => x.id === id && x.kind === 'going');
+  if (!e) return null;
+  return {
+    id, owner_id: 'demo-owner', title: e.title, event_type: null, mode: e.mode, starts_at: `${e.date}T03:00:00Z`, all_day: true,
+    venue_name: null, counterpart_name: null, memo: e.sub || null, notification_id: null, event_slug: e.guestTo?.replace('/e/', '') ?? null,
+    ledger_entry_id: null, followup_dismissed: false, contact_id: null, created_at: '',
+  };
+}
+
 /** Supabase 미연결(미리보기)용 예시 일정: 이번 달 기준 */
 export function demoEntries(): CalEntry[] {
   const now = new Date();
@@ -116,7 +123,7 @@ export function demoEntries(): CalEntry[] {
     const last = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, 0)).getUTCDate();
     return `${base.toISOString().slice(0, 8)}${String(Math.min(n, last)).padStart(2, '0')}`;
   };
-  const G = (id: string, date: string, title: string, sub: string, mode: EventMode = 'celebration', to?: string): CalEntry => ({ id, date, kind: 'going', title, sub, mode, to, deletable: true, reminder: { kind: 'item', id, title, date } });
+  const G = (id: string, date: string, title: string, sub: string, mode: EventMode = 'celebration', to?: string): CalEntry => ({ id, date, kind: 'going', title, sub, mode, to: `/host/calendar/${id}`, guestTo: to, deletable: true });
   return [
     // 이번 달
     G('d1', d(6), '박지훈님 결혼식', '오후 12:30 · 예시웨딩홀', 'celebration', '/e/demo'),
@@ -538,7 +545,6 @@ export function EntryRow({ e, showDate, onDelete, label }: { e: CalEntry; showDa
       </div>
     </>
   );
-  const [remindOpen, setRemindOpen] = useState(false);
   return (
     <li>
       {e.to ? (
@@ -548,20 +554,10 @@ export function EntryRow({ e, showDate, onDelete, label }: { e: CalEntry; showDa
       ) : (
         body
       )}
-      {e.reminder && (
-        <button type="button" className="btn btn-ghost small" onClick={() => setRemindOpen(true)} aria-label={`${e.title} 알림 설정`}>
-          알림
-        </button>
-      )}
       {onDelete && (
         <button className="btn btn-ghost small" onClick={onDelete}>
           삭제
         </button>
-      )}
-      {remindOpen && e.reminder && (
-        <Sheet title={`${e.title} 알림`} onClose={() => setRemindOpen(false)}>
-          <ReminderCard target={e.reminder} bare />
-        </Sheet>
       )}
     </li>
   );

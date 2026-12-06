@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { REMINDER_OFFSETS, effectiveOffsets, kstDateKey, offsetLabel, type ReminderOverride, type ReminderTarget } from '@onday/shared';
 import { useQuery } from '../lib/useQuery';
 import { loadTargetReminder, saveOverride } from '../lib/reminders';
+import { Sheet } from './Sheet';
 
 export const offsetSummary = (list: number[]) =>
   list.length ? [...REMINDER_OFFSETS].filter((o) => list.includes(o)).map(offsetLabel).join(' · ') : '끔';
@@ -22,13 +23,32 @@ export function OffsetChips({ value, onChange, label }: { value: number[]; onCha
 
 /**
  * 이 행사 알림: 기본값을 따르거나, 이 행사만 따로 정한다.
- *  - 내 경조사 상세, 지인 경조사 알림 창에서 쓴다 (알림 설정 화면에는 기본값만 둔다).
+ *  - 내 경조사·지인 경조사 상세의 '알림 설정' 바텀시트에서 쓴다 (알림 설정 화면에는 기본값만 둔다).
  *  - 불러오기: 기본값 1행 + 이 행사 따로 설정 1행.
  *  - bare: 카드 테두리 없이 (떠오르는 창 안에서)
  */
-export function ReminderCard({ target, bare }: { target: Pick<ReminderTarget, 'kind' | 'id' | 'title' | 'date'>; bare?: boolean }) {
-  const { data, setData } = useQuery(() => loadTargetReminder(target), [target.kind, target.id]);
+type Target = Pick<ReminderTarget, 'kind' | 'id' | 'title' | 'date'>;
+
+/** 상세 화면 오른쪽 위 '알림 설정' → 이 행사 알림을 바텀시트에서 고른다 (내 경조사·지인 경조사 공용) */
+export function ReminderButton({ target }: { target: Target }) {
   const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="btn btn-ghost" onClick={() => setOpen(true)}>
+        알림 설정
+      </button>
+      {open && (
+        <Sheet title="이 행사 알림" onClose={() => setOpen(false)}>
+          <ReminderCard target={target} bare />
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+export function ReminderCard({ target, bare }: { target: Target; bare?: boolean }) {
+  const { data, setData } = useQuery(() => loadTargetReminder(target), [target.kind, target.id]);
+  const [open, setOpen] = useState(!!bare); // 바텀시트에서는 바로 고르게
   const [msg, setMsg] = useState<string | null>(null);
 
   if (!data) return <p className="small muted">알림 설정 불러오는 중…</p>;
@@ -70,9 +90,11 @@ export function ReminderCard({ target, bare }: { target: Pick<ReminderTarget, 'k
                 기본값으로 되돌리기
               </button>
             )}
-            <button type="button" className="btn" onClick={() => setOpen(false)}>
-              접기
-            </button>
+            {!bare && (
+              <button type="button" className="btn" onClick={() => setOpen(false)}>
+                접기
+              </button>
+            )}
           </div>
         </div>
       ) : (

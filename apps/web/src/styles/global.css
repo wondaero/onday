@@ -831,6 +831,16 @@ textarea.input {
   gap: var(--space-3);
   margin-bottom: var(--space-4);
 }
+/* 상세 화면 맨 위: 종류 배지 + 오른쪽 '알림 설정' */
+.detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+}
+.detail-head .btn {
+  flex: none;
+}
 .page-head h1 {
   margin: 0;
 }

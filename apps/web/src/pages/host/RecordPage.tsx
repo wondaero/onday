@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { kstDateKey, type CalendarItem, type Contact, type EventType, type LedgerEntry } from '@onday/shared';
 import { EntryForm, type RecordEvent, type RecordItem } from '../../components/EntryForm';
 import { groupCounterparts } from '../../lib/counterparts';
+import { demoCalendarItem } from './CalendarPage';
 import { DEMO_EVENTS, DEMO_FOLLOWUPS, DEMO_LEDGER_NOTES, DEMO_LEDGER_PHOTOS } from '../../lib/demo';
 import { demoStore } from './PeoplePage';
 import { photoUrl } from '../../lib/photo';
@@ -32,7 +33,7 @@ export function RecordPage() {
       const event: RecordEvent | null = eventId ? { id: 'demo', type: d.type as EventType, date: kstDateKey(d.starts_at), title: d.title } : null;
       // 예시: 지인 탭과 같은 예시 지인을 쓰고, 일정은 같은 이름의 지인에 연결된 것으로 (실제로는 적을 때 연결된다)
       const store = demoStore();
-      const c = itemId ? DEMO_FOLLOWUPS.find((x) => x.id === itemId) : undefined;
+      const c = itemId ? (DEMO_FOLLOWUPS.find((x) => x.id === itemId) ?? demoCalendarItem(itemId) ?? undefined) : undefined;
       const item = c ? toItem({ ...c, contact_id: store.contacts.find((k) => k.name === c.counterpart_name)?.id ?? null }) : null;
       return { entries: store.entries, contacts: store.contacts, event, item };
     }
