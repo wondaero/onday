@@ -205,6 +205,25 @@ a {
   font-weight: var(--weight-strong);
   margin-bottom: var(--space-2);
 }
+/* 체크박스 + 문구 한 줄: 줄 전체를 눌러도 켜지고 꺼진다 */
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  margin-bottom: var(--space-4);
+  cursor: pointer;
+}
+.check-row input[type='checkbox'] {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+}
+/* 체크박스는 브랜드 주색으로 (기본 파랑 대신). 조의 모드에서는 주색이 회색이라 같이 바뀐다 */
+input[type='checkbox'] {
+  accent-color: var(--color-primary);
+}
 .field .req {
   color: var(--danger);
   margin-left: var(--space-1);

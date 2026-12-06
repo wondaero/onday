@@ -325,8 +325,8 @@ export function EntryForm({
           </label>
         </>
       )}
-      <label className="row field" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
-        <input type="checkbox" checked={needsCheck} onChange={(e) => setNeedsCheck(e.target.checked)} style={{ width: 24, height: 24, flex: 'none' }} />
+      <label className="check-row">
+        <input type="checkbox" checked={needsCheck} onChange={(e) => setNeedsCheck(e.target.checked)} />
         <span>기억이 흐려요 · 나중에 확인할래요</span>
       </label>
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
