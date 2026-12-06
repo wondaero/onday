@@ -492,3 +492,10 @@ select contact_id as gc_other from calendar_items where id = :'gc_item4' \gset
 select merge_contacts(:'gc_contact', array[:'gc_other'::uuid]);
 select contact_id = :'gc_contact'::uuid as merged_calendar_moved from calendar_items where id = :'gc_item4';
 reset role;
+
+-- 관계 목록: 내 지인의 관계만, 중복 없이
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select count(*) filter (where g = '교회 청년부') as my_group_once, count(*) = count(distinct g) as no_dupes from my_contact_groups() g;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select count(*) filter (where g = '교회 청년부') as others_group_hidden_0 from my_contact_groups() g;
+reset role;

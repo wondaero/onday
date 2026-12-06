@@ -1,14 +1,11 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { EVENT_TYPES, EVENT_TYPE_META, TERMS, eventTypeLabel, kstDateKey, readWonKorean, type EventType } from '@onday/shared';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { useQuery } from '../../lib/useQuery';
-import { groupCounterparts, type Counterpart } from '../../lib/counterparts';
 import { GroupSelect } from '../../components/GroupSelect';
-import { NamePicker, sameNameCount } from '../../components/NamePicker';
-import { demoStore } from './PeoplePage';
-import type { Contact, LedgerEntry } from '@onday/shared';
+import { ContactPickerSheet, fetchMyGroups, findSameName, type ContactLite } from '../../components/ContactPicker';
 
 /** 어떻게 냈는지. 앞으로 있을 일정은 미리 보내는 것이므로 계좌 이체뿐 */
 export type GiveMethod = 'transfer' | 'in_person' | 'other';
@@ -30,7 +27,9 @@ const withCommas = (d: string) => (d ? Number(d).toLocaleString('ko-KR') : '');
  *    그다음 금액: 이체·직접 전달은 필수, 기타는 선택(비우면 적은 글을 선물로 남김)
  *  - 적었으면 금액(또는 선물) 필수 → 일정 + 장부 '냄'을 add_calendar_item 하나로 저장
  *  - 미정이면 일정만. 행사 뒤 알림의 '얼마 하셨어요?'가 다시 묻는다
- *  - 지인을 등록하는 곳: 이름을 적으면 지인 목록에서 찾아 고를 수 있다(한 분이 결혼식·돌잔치를 따로 치를 수 있으니 같은 지인으로).
+ *  - 지인을 등록하는 곳: [지인 찾기] 팝업에서 고를 수 있다(한 분이 결혼식·돌잔치를 따로 치를 수 있으니 같은 지인으로).
+ *    팝업을 열 때만 30명씩 불러온다. 화면을 열 때는 관계 이름 목록만 (my_contact_groups).
+ *    고르지 않고 적은 이름은 저장할 때 같은 이름이 있는지 한 번 확인한다.
  *    관계는 고르거나 직접 적는다(안 해도 됨). 마음 전달 없이 일정만 적어도 지인 목록에 들어간다 (add_calendar_item이 처리)
  *  - 날짜 몰라요: 이미 다녀온 일로 보고 달력에 넣지 않는다. 마음 전달은 필수, 장부 '냄'만 '확인 필요'로 남긴다
  */
@@ -44,17 +43,11 @@ export function GoingFormPage() {
     return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : today;
   });
   const [who, setWho] = useState('');
-  const [picked, setPicked] = useState<Counterpart | null>(null);
+  const [picked, setPicked] = useState<ContactLite | null>(null);
   const [group, setGroup] = useState('');
-  // 지인 찾기용: 장부·지인 (지인 탭과 같은 불러오기)
-  const { data: store } = useQuery(async (): Promise<{ entries: LedgerEntry[]; contacts: Contact[] }> => {
-    if (!supabase) return demoStore();
-    const [entries, contacts] = await Promise.all([supabase.from('ledger_entries').select('*'), supabase.from('contacts').select('*')]);
-    return { entries: (entries.data ?? []) as LedgerEntry[], contacts: (contacts.data ?? []) as Contact[] };
-  }, []);
-  const people = useMemo(() => (store ? groupCounterparts(store.entries, { contacts: store.contacts }).filter((p) => p.contactId) : []), [store]);
-  const groups = useMemo(() => [...new Set(people.map((p) => p.group).filter((g): g is string => !!g))].sort((a, b) => a.localeCompare(b, 'ko')), [people]);
-  const dupes = picked ? 0 : sameNameCount(who, people);
+  const [finding, setFinding] = useState(false); // 지인 찾기 팝업
+  const [sameName, setSameName] = useState(false); // 저장하려다 같은 이름을 찾음 → 관계 필요
+  const { data: groups } = useQuery(fetchMyGroups, []);
   const [type, setType] = useState<EventType>('wedding');
   const [customType, setCustomType] = useState('');
   const [dateUnknown, setDateUnknown] = useState(false);
@@ -91,8 +84,10 @@ export function GoingFormPage() {
   async function save(ev: FormEvent) {
     ev.preventDefault();
     if (!who.trim()) return setError('누구의 경조사인지 적어 주세요.');
-    if (dupes > 0 && !group.trim())
-      return setError(`지인 중에 같은 이름(${who.trim()})이 있어요. 같은 분이면 이름 아래 목록에서 고르고, 다른 분이면 관계를 정해 주세요.`);
+    if (!picked && !group.trim() && (await findSameName(who)).length > 0) {
+      setSameName(true);
+      return setError(`지인 중에 같은 이름(${who.trim()})이 있어요. 같은 분이면 [지인 찾기]에서 고르고, 다른 분이면 관계를 정해 주세요.`);
+    }
     if (type === 'other' && !customType.trim()) return setError('어떤 경조사인지 적어 주세요. 예: 승진, 집들이');
     if (!dateUnknown && !date) return setError('날짜를 골라 주세요.');
     if (dateUnknown && !giving) return setError('날짜를 모르면 달력에 넣지 않고 장부에만 남겨요. [+ 마음 전달]로 무엇을 냈는지 적어 주세요.');
@@ -129,7 +124,7 @@ export function GoingFormPage() {
           gift_note: isGift ? otherNote.trim() : null,
           event_type: type,
           event_date: null,
-          contact_id: picked?.contactId ?? null,
+          contact_id: picked?.id ?? null,
           group_label: group.trim() || null,
           method: effMethod && effMethod !== 'other' ? effMethod : null,
           method_note: effMethod === 'other' && !isGift ? otherNote.trim() : null,
@@ -155,7 +150,7 @@ export function GoingFormPage() {
       p_method_note: paid && effMethod === 'other' && !isGift ? otherNote.trim() : null,
       p_amount: paid && !isGift ? amount : null,
       p_gift_note: paid && isGift ? otherNote.trim() : null,
-      p_contact_id: picked?.contactId ?? null,
+      p_contact_id: picked?.id ?? null,
       p_group_label: group.trim() || null,
     });
     setSaving(false);
@@ -168,19 +163,59 @@ export function GoingFormPage() {
       <h1>지인 경조사 적기</h1>
 
       <form onSubmit={save} noValidate>
-        <NamePicker
-          label="누구의 경조사"
-          name={who}
-          picked={picked}
-          counterparts={people}
-          onName={setWho}
-          onPick={(c) => {
-            setPicked(c);
-            setWho(c ? c.name : '');
-            setGroup(c?.group ?? '');
-          }}
+        <div className="field">
+          <label htmlFor="going-who" style={{ display: 'block', fontWeight: 700, marginBottom: 'var(--space-2)' }}>
+            누구의 경조사
+          </label>
+          {picked ? (
+            <div className="card picked-contact">
+              <div style={{ flex: 1 }}>
+                <b>{picked.name}</b> {picked.group_label && <span className="badge">{picked.group_label}</span>}
+                <div className="small muted">지인 목록에서 고른 분</div>
+              </div>
+              <button type="button" className="btn btn-ghost small" onClick={() => (setPicked(null), setWho(''), setGroup(''))}>
+                다른 사람
+              </button>
+            </div>
+          ) : (
+            <div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
+              <input
+                id="going-who"
+                className="input"
+                style={{ flex: 1 }}
+                value={who}
+                onChange={(e) => (setWho(e.target.value), setSameName(false))}
+                placeholder="예: 박지훈"
+                maxLength={40}
+                autoComplete="off"
+              />
+              <button type="button" className="btn" style={{ flex: 'none' }} onClick={() => setFinding(true)}>
+                지인 찾기
+              </button>
+            </div>
+          )}
+        </div>
+        <GroupSelect
+          key={picked?.id ?? 'new'}
+          value={group}
+          onChange={(v) => (setGroup(v), setError(null))}
+          groups={groups ?? []}
+          label={sameName ? '관계 (같은 이름이 있어 꼭 정해 주세요)' : '관계 (선택)'}
         />
-        <GroupSelect key={picked?.key ?? 'new'} value={group} onChange={setGroup} groups={groups} label={dupes > 0 ? '관계 (같은 이름이 있어 꼭 정해 주세요)' : '관계 (선택)'} />
+        {finding && (
+          <ContactPickerSheet
+            initialQuery={who}
+            onClose={() => setFinding(false)}
+            onPick={(c) => {
+              setPicked(c);
+              setWho(c.name);
+              setGroup(c.group_label ?? '');
+              setSameName(false);
+              setError(null);
+              setFinding(false);
+            }}
+          />
+        )}
 
         {!dateUnknown && (
           <div className="row">
