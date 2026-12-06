@@ -116,7 +116,7 @@ function ReminderRow({ r, onOpen }: { r: Reminder; onOpen?: () => void }) {
         <span className="row-title">
           <b>{r.target.title}</b>
           {r.type === 'annual' && <span className="badge">매년</span>}
-          {onOpen && <span className="badge badge-muted">마음 적기</span>}
+          {onOpen && <span className="badge badge-todo">마음 적기</span>}
         </span>
         <span className="small muted">
           {r.type === 'annual' ? `${md(r.onDate)} ${r.target.eventType === 'funeral' ? '기일' : '기념일'}` : `${md(r.onDate)} 행사`} ·{' '}

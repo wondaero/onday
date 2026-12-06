@@ -53,6 +53,7 @@
   --space-6: 2rem;
   --radius: 12px;
   --radius-lg: 18px;
+  --radius-pill: 999px; /* 알약 모양 배지 */
   --touch-min: 48px;
   --content-max: 560px;
   --tabbar-h: 64px;

@@ -890,7 +890,8 @@ textarea.input {
   flex-direction: column;
   gap: 2px;
 }
-.reminder-list.is-past {
+/* 지난 알림은 흐리게. 할 일(마음 적기)이 남은 줄은 또렷하게 */
+.reminder-list.is-past li:not(:has(.badge-todo)) {
   opacity: 0.75;
 }
 .toast {
@@ -1531,4 +1532,12 @@ a.row-main {
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+/* 할 일 배지 (예: 알림의 '마음 적기'): 배경색 있는 알약. 조의 모드에서는 accent 토큰이 회색이 된다 */
+.badge-todo {
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
 }
