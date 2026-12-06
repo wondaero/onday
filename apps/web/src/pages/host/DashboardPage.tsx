@@ -68,13 +68,14 @@ export function DashboardPage() {
           + 등록
         </button>
       </div>
-      <div className="seg events-filter" role="group" aria-label="경조사 거르기">
+      <select className="input events-filter" value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="경조사 거르기">
         {FILTERS.map(([f, label]) => (
-          <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} aria-label={entries ? `${label} ${counts[f]}건` : label}>
+          <option key={f} value={f}>
             {label}
-          </button>
+            {entries ? ` (${counts[f]})` : ''}
+          </option>
         ))}
-      </div>
+      </select>
 
       {loading && <p className="muted">불러오는 중…</p>}
       {entries && empty && (

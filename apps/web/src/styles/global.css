@@ -1472,13 +1472,7 @@ p.small.muted.give-sub {
 }
 /* 경조사 탭 */
 .events-filter {
-  display: flex;
   margin: 0 0 var(--space-3);
-}
-.events-filter button {
-  flex: 1;
-  padding: 0 var(--space-2);
-  white-space: nowrap;
 }
 .events-sub {
   margin: var(--space-4) 0 var(--space-1);
