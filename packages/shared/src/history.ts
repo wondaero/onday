@@ -18,11 +18,11 @@ export function describeHistoryForRecipient(line: HistoryLine, senderName: strin
   return `${year}${ev} 때 ${senderName}님께 ${what} 받으셨어요`;
 }
 
-/** 주최자(장부 주인) 시점: "2023년 결혼식 · 10만 원 받음", 기억이 흐리면 "2019년쯤 결혼식 · 금액 모름 · 줌" */
+/** 주최자(장부 주인) 시점: "2023년 결혼식 · 10만 원 받음", 기억이 흐리면 "2019년쯤 결혼식 · 금액 모름 · 냄" */
 export function describeHistoryForOwner(line: HistoryLine): string {
   const when = describeWhen(line);
   const ev = line.event_type ? EVENT_TYPE_META[line.event_type].label : '경조사';
-  const dir = line.direction === 'given' ? '줌' : '받음';
+  const dir = line.direction === 'given' ? '냄' : '받음';
   const head = `${when ? `${when} ` : ''}${ev}`;
   if (line.amount == null && !line.gift_note) return `${head} · ${dir} (금액 모름)`;
   const what = line.amount != null ? formatWonShort(line.amount) : line.gift_note;

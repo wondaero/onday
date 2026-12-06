@@ -1306,3 +1306,7 @@ textarea.input {
   text-underline-offset: 3px;
   cursor: pointer;
 }
+.person-history li[data-mode='condolence'] .badge-brand {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}

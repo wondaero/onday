@@ -1,11 +1,12 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { CloseButton, useBackToClose } from '../../components/Sheet';
+import { CloseButton, Sheet, useBackToClose } from '../../components/Sheet';
 import {
   EVENT_TYPES,
   EVENT_TYPE_META,
   describeHistoryForOwner,
   formatWon,
+  formatWonShort,
   kstDateKey,
   formatPhone,
   normalizePhone,
@@ -48,6 +49,12 @@ export function LedgerPage() {
   const [editing, setEditing] = useState<LedgerEntry | 'new' | 'fuzzy' | null>(params.get('new') ? 'new' : null);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
+  const [view, setViewState] = useState<View>(() => (localStorage.getItem(VIEW_KEY) === 'people' ? 'people' : 'entries'));
+  const setView = (v: View) => {
+    localStorage.setItem(VIEW_KEY, v);
+    setViewState(v);
+  };
+  const [person, setPerson] = useState<string | null>(null);
   const counterparts = useMemo(() => groupCounterparts(entries ?? []), [entries]);
   // 번호도 없고 가입자 연결도 없는 분: 나중에 가입해도 자동으로 이어지지 않는다
   const unlinked = counterparts.filter((c) => !c.phone && !c.profileId);
@@ -57,6 +64,15 @@ export function LedgerPage() {
     (e) => matchesFilter(e, filter, unlinkedIds) && (!q || searchText(e).includes(q.trim())),
   );
   const needCheckCount = (entries ?? []).filter((e) => e.needs_check).length;
+  // 사람별: 거르기·검색을 통과한 기록만 사람 단위로 묶는다 (같은 사람 판정은 counterparts.ts)
+  const people = useMemo(() => {
+    const ids = new Set(list.map((e) => e.id));
+    return counterparts
+      .map((c) => ({ ...c, entries: c.entries.filter((e) => ids.has(e.id)) }))
+      .filter((c) => c.entries.length > 0)
+      .sort((a, b) => (b.lastDate ?? '').localeCompare(a.lastDate ?? ''));
+  }, [counterparts, list]);
+  const openPerson = people.find((c) => c.key === person) ?? counterparts.find((c) => c.key === person) ?? null;
   const sum = (d: LedgerDirection) => list.filter((e) => e.direction === d).reduce((s, e) => s + (e.amount ?? 0), 0);
 
   async function remove(e: LedgerEntry) {
@@ -75,7 +91,17 @@ export function LedgerPage() {
 
   return (
     <main className="page">
-      <h1>장부</h1>
+      <div className="page-head">
+        <h1>장부</h1>
+        <div className="seg ledger-seg" role="group" aria-label="장부 보기 방식">
+          <button type="button" aria-pressed={view === 'entries'} onClick={() => setView('entries')}>
+            기록별
+          </button>
+          <button type="button" aria-pressed={view === 'people'} onClick={() => setView('people')}>
+            사람별
+          </button>
+        </div>
+      </div>
       <button className="btn btn-primary btn-block" onClick={() => setEditing('new')} style={{ marginBottom: 'var(--space-2)' }}>
         다른 행사에 낸 돈 기록하기
       </button>
@@ -95,7 +121,7 @@ export function LedgerPage() {
       )}
       <div className="card stat-pair">
         <div>
-          <span className="small muted">준 금액</span>
+          <span className="small muted">낸 금액</span>
           <strong>{formatWon(sum('given'))}</strong>
         </div>
         <div>
@@ -132,6 +158,24 @@ export function LedgerPage() {
           </button>
         </p>
       )}
+      {view === 'people' ? (
+        <ul className="list">
+          {people.map((c) => (
+            <li key={c.key}>
+              <button type="button" className="row-main" onClick={() => setPerson(c.key)} aria-label={`${c.name} 주고받은 기록 보기`}>
+                <span className="row-title">
+                  <b>{c.name}</b>
+                  {c.group && <span className="badge">{c.group}</span>}
+                  {c.profileId && <span className="badge badge-brand">가입</span>}
+                </span>
+                <span className="small">{personSummary(c.entries)}</span>
+                {c.entries[0] && <span className="small muted">최근 · {describeHistoryForOwner(latest(c.entries))}</span>}
+              </button>
+              <span className="row-chevron" aria-hidden="true">›</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
       <ul className="list">
         {list.map((e) => (
           <li key={e.id}>
@@ -163,6 +207,22 @@ export function LedgerPage() {
           </li>
         ))}
       </ul>
+      )}
+      {(view === 'people' ? people.length : list.length) === 0 && entries && (
+        <p className="muted">{entries.length ? '조건에 맞는 기록이 없어요.' : '아직 기록이 없어요.'}</p>
+      )}
+      {openPerson && (
+        <PersonSheet
+          person={openPerson}
+          notes={notes ?? {}}
+          onClose={() => setPerson(null)}
+          onEdit={(e) => {
+            setPerson(null);
+            setEditing(e);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        />
+      )}
       {viewing && <PhotoViewer src={viewing.src} title={viewing.title} onClose={() => setViewing(null)} />}
     </main>
   );
@@ -496,6 +556,73 @@ function WhenField({ when, setWhen, date, setDate }: { when: When; setWhen: (w: 
 }
 
 type Filter = 'all' | 'given' | 'received' | 'check' | 'nophone';
+type View = 'entries' | 'people';
+const VIEW_KEY = 'onday.ledgerView';
+
+const dateOf = (e: LedgerEntry) => e.event_date ?? e.created_at;
+const latest = (list: LedgerEntry[]) => list.reduce((a, b) => (dateOf(b) > dateOf(a) ? b : a));
+
+/** '냄 2번 · 15만 원 / 받음 1번 · 5만 원' (금액을 모르는 기록은 횟수에만 센다) */
+function personSummary(list: LedgerEntry[]): string {
+  const part = (d: LedgerDirection, label: string) => {
+    const xs = list.filter((e) => e.direction === d);
+    if (!xs.length) return null;
+    const won = xs.reduce((s, e) => s + (e.amount ?? 0), 0);
+    return `${label} ${xs.length}번${won ? ` · ${formatWonShort(won)}` : ''}`;
+  };
+  return [part('given', '냄'), part('received', '받음')].filter(Boolean).join(' / ');
+}
+
+/** 한 사람과 주고받은 기록: 최근 것부터. 누르면 그 기록 고치기 */
+function PersonSheet({
+  person,
+  notes,
+  onClose,
+  onEdit,
+}: {
+  person: Counterpart;
+  notes: Record<string, string>;
+  onClose: () => void;
+  onEdit: (e: LedgerEntry) => void;
+}) {
+  const sorted = [...person.entries].sort((a, b) => dateOf(b).localeCompare(dateOf(a)));
+  return (
+    <Sheet
+      title={
+        <>
+          {person.name}
+          {person.group && <span className="badge" style={{ marginLeft: 'var(--space-2)', verticalAlign: 'middle' }}>{person.group}</span>}
+        </>
+      }
+      onClose={onClose}
+    >
+      <p className="small" style={{ margin: '0 0 var(--space-3)' }}>
+        {personSummary(person.entries)}
+        {person.phone && <span className="muted"> · {formatPhone(person.phone)}</span>}
+      </p>
+      <ul className="list person-history">
+        {sorted.map((e) => (
+          <li key={e.id} data-mode={e.event_type === 'funeral' ? 'condolence' : undefined}>
+            <button type="button" className="row-main" onClick={() => onEdit(e)} aria-label={`${describeHistoryForOwner(e)} 기록 고치기`}>
+              <span className="row-title">
+                <span className={`badge ${e.direction === 'given' ? 'badge-brand' : ''}`}>{e.direction === 'given' ? '냄' : '받음'}</span>
+                <b>{describeHistoryForOwner(e).replace(/ · .*$/, '')}</b>
+                {e.needs_check && <span className="badge badge-warn">확인 필요</span>}
+              </span>
+              <span className="small">
+                {e.amount != null ? formatWon(e.amount) : (e.gift_note ?? '금액 모름')}
+                {e.method && ` · ${e.method === 'transfer' ? '계좌 이체' : '직접 냄'}`}
+              </span>
+              {e.memo && <span className="small muted">{e.memo}</span>}
+              {notes[e.id] && <span className="small private-note">나만 보는 메모 · {notes[e.id]}</span>}
+            </button>
+            <span className="row-chevron" aria-hidden="true">›</span>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  );
+}
 
 function matchesFilter(e: LedgerEntry, f: Filter, unlinkedIds: Set<string>): boolean {
   if (f === 'given' || f === 'received') return e.direction === f;

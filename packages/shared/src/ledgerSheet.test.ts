@@ -134,5 +134,5 @@ test('기억이 흐린 날짜·금액', () => {
   const rows = ledgerToSheetRows([{ ...entry(), amount: null, event_date: '2019-01-01', date_precision: 'year', needs_check: true }]);
   assert.equal(rows[0]![2], '모름');
   assert.equal(rows[0]![4], '2019');
-  assert.equal(describeHistoryForOwner({ direction: 'given', amount: null, gift_note: null, event_type: 'wedding', event_date: '2019-01-01', date_precision: 'year' }), '2019년쯤 결혼식 · 줌 (금액 모름)');
+  assert.equal(describeHistoryForOwner({ direction: 'given', amount: null, gift_note: null, event_type: 'wedding', event_date: '2019-01-01', date_precision: 'year' }), '2019년쯤 결혼식 · 냄 (금액 모름)');
 });

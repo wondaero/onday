@@ -82,6 +82,11 @@ export const DEMO_LEDGER: LedgerEntry[] = [
   L('l2', '김민수', '대학 동기', 'received', 50000, 'first_birthday', 4),
   L('l3', '박지훈', '회사', 'given', 50000, 'wedding', 1),
   L('l4', '최수진', '친척', 'received', 100000, 'wedding', 6),
+  // 주고받은 흐름 (사람별 보기 예시)
+  L('l6', '김민수', '회사', 'received', 50000, 'first_birthday', 5),
+  L('l7', '박지훈', '회사', 'received', 100000, 'wedding', 3),
+  { ...L('l8', '박지훈', '회사', 'given', 100000, 'funeral', 0.5), memo: '부친상, 회사 조의금과 별도' },
+  L('l9', '최수진', '친척', 'given', 100000, 'first_birthday', 2),
   // 기억이 흐린 기록: 결혼식 다녀온 것만 기억남
   { ...L('l5', '정우성', '고등학교 동창', 'given', 0, 'wedding', 7), amount: null, event_date: `${new Date().getFullYear() - 7}-01-01`, date_precision: 'year', needs_check: true },
 ];
