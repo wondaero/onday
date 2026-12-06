@@ -28,6 +28,7 @@ import { MenuPage } from './pages/host/MenuPage';
 import { ReminderSettingsPage } from './pages/host/ReminderSettingsPage';
 import { GoingFormPage } from './pages/host/GoingFormPage';
 import { LedgerPage } from './pages/host/LedgerPage';
+import { PeoplePage } from './pages/host/PeoplePage';
 import { NotifyPage } from './pages/host/NotifyPage';
 import { InstallGuidePage } from './pages/host/InstallGuidePage';
 import { CalendarPage } from './pages/host/CalendarPage';
@@ -64,6 +65,7 @@ const router = createBrowserRouter([
       { path: 'join/:token', element: <JoinEventPage /> },
       { path: 'events/:id/notify', element: <NotifyPage /> },
       { path: 'ledger', element: <LedgerPage /> },
+      { path: 'people', element: <PeoplePage /> },
       { path: 'calendar', element: <Navigate to="/host" replace /> },
       { path: 'calendar/new', element: <GoingFormPage /> },
       { path: 'install', element: <InstallGuidePage /> },

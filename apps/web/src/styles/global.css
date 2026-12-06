@@ -1417,3 +1417,49 @@ p.small.muted.give-sub {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
+
+/* 지인 탭 */
+.badge-muted {
+  background: none;
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+.people-filters {
+  margin: var(--space-3) 0;
+}
+.people-settings {
+  margin: var(--space-4) 0 0;
+}
+.people-sub {
+  margin: var(--space-5) 0 var(--space-1);
+  font-size: var(--text-base);
+}
+.people-actions {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+.people-actions .people-delete {
+  color: var(--danger);
+}
+.merge-list {
+  margin: var(--space-3) 0;
+}
+.merge-list .row-main:disabled {
+  opacity: 0.5;
+}
+.notify-first p {
+  margin: 0 0 var(--space-3);
+}
+.notify-first .btn {
+  background: var(--color-surface);
+}
+/* 목록 아래 고정 버튼: 비활성(반투명)일 때 뒤 목록이 비치지 않게 바탕을 깐다 */
+.sticky-cta {
+  position: sticky;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  margin-top: var(--space-4);
+  padding: var(--space-2) 0;
+  background: var(--color-bg);
+}

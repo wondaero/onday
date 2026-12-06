@@ -97,7 +97,21 @@ export interface LedgerEntry {
   method: ContributionMethod | null;
   /** 전한 방법 '기타'일 때 적은 말 (예: 동생 편에 전달) */
   method_note: string | null;
+  /** 지인 목록의 사람 (contacts). 새 기록은 DB가 자동으로 연결한다. null = 지인을 지우고 기록만 남김 */
+  contact_id: string | null;
   created_at: string;
+}
+
+/** 지인 목록: 장부 기록을 사람 단위로 묶은 것. 본인만 본다 */
+export interface Contact {
+  id: string;
+  owner_id: string;
+  name: string;
+  group_label: string | null;
+  /** 알림 보낼 사람 고르기에서 빼기 */
+  notify_excluded: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
 /** 하객 공개 페이지용: get_public_event(slug) RPC 응답. 계좌 외 개인정보는 없다. */

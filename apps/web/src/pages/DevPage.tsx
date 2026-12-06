@@ -19,6 +19,7 @@ const DEMOS: Array<{ title: string; items: Array<[to: string, label: string, sub
     items: [
       ['/host', '달력 (첫 화면)', '다녀온 곳 금액 묻기'],
       ['/host/ledger?new=1', '다른 행사에 낸 돈 기록', '장부 이름 고르기'],
+      ['/host/people', '지인 목록', '이름·관계 고치기 · 알림 제외 · 합치기 · 지우기'],
       ['/me/links', '나를 장부에 적어 둔 분 확인', '가입했을 때'],
     ],
   },
@@ -26,7 +27,8 @@ const DEMOS: Array<{ title: string; items: Array<[to: string, label: string, sub
     title: '행사 주최',
     items: [
       ['/host/events', '내 행사 목록'],
-      ['/host/events/new', '행사 등록'],
+      ['/host/events/new', '행사 등록', '저장하면 알릴 분 고르기로'],
+      ['/host/events/demo/notify?first=1', '알릴 분 고르기', '행사 등록 직후'],
       ['/host/events/demo', '측별 QR · 공동 관리 초대', '신랑'],
       ['/host/events/demo/edit', '행사 수정 · 계좌 관리자 넘기기', '신랑'],
       ['/host/join/demo', '초대 링크를 받은 화면', '신부'],

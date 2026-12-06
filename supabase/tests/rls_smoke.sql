@@ -391,3 +391,41 @@ select l.gift_note, l.method is null as gift_method_null from calendar_items c j
 set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select count(*) as others_see_going_0 from calendar_items where id = :'going_paid';
 reset role;
+
+-- 지인 목록: 기록이 들어오면 지인이 자동으로 생기고 연결된다
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select count(*) as entries_without_contact_0 from ledger_entries where contact_id is null;
+insert into ledger_entries (owner_id, counterpart_name, direction, amount, group_label) values (auth.uid(), '한동이', 'given', 50000, '회사');
+insert into ledger_entries (owner_id, counterpart_name, direction, amount, group_label) values (auth.uid(), '한동이', 'received', 70000, '회사');
+insert into ledger_entries (owner_id, counterpart_name, direction, amount, group_label) values (auth.uid(), '한동이', 'given', 30000, '친척');
+select count(distinct contact_id) as same_name_diff_group_2 from ledger_entries where counterpart_name = '한동이';
+insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount) values (auth.uid(), '전화친구', '01033332222', 'given', 50000);
+insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount) values (auth.uid(), '전화친구(새이름)', '01033332222', 'given', 50000);
+select count(distinct contact_id) as same_phone_one_contact_1 from ledger_entries where counterpart_phone = '01033332222';
+-- 이름 고치기·알림 제외
+update contacts set name = '한동이 과장', notify_excluded = true where name = '한동이' and group_label = '회사' returning id as c_company \gset
+select id as c_family from contacts where name = '한동이' and group_label = '친척' \gset
+-- 합치기: 기록이 옮겨지고, 알림 제외는 유지
+select merge_contacts(:'c_family', array[:'c_company']::uuid[]);
+select count(*) as merged_entries_3, bool_and(contact_id = :'c_family') as all_moved from ledger_entries where counterpart_name = '한동이';
+select notify_excluded as merged_excluded_kept, count(*) over () as one_left from contacts where id = :'c_family';
+select count(*) as merged_gone_0 from contacts where id = :'c_company';
+-- 삭제: 기록 남기기 → 연결만 끊김
+select id as c_phone from contacts where name = '전화친구' \gset
+select delete_contact(:'c_phone', false);
+select count(*) as kept_entries_2, bool_and(contact_id is null) as unlinked from ledger_entries where counterpart_phone = '01033332222';
+-- 삭제: 기록까지
+select delete_contact(:'c_family', true);
+select count(*) as deleted_entries_0 from ledger_entries where counterpart_name = '한동이';
+-- 남의 지인: 안 보이고, 합치기·삭제·연결 모두 막힌다
+insert into ledger_entries (owner_id, counterpart_name, direction, amount) values (auth.uid(), '비밀친구', 'given', 10000) returning contact_id as c_secret \gset
+select set_config('test.c_secret', :'c_secret', false);
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select count(*) as others_see_contacts_0 from contacts where owner_id = '22222222-2222-2222-2222-222222222222';
+do $$ begin perform public.delete_contact(current_setting('test.c_secret')::uuid, true); raise exception 'should fail'; exception when no_data_found then raise notice 'others delete contact blocked ok'; end $$;
+insert into ledger_entries (owner_id, counterpart_name, direction, amount) values (auth.uid(), '내기록', 'given', 1000) returning id as e_mine \gset
+do $$ begin update public.ledger_entries set contact_id = current_setting('test.c_secret')::uuid where counterpart_name = '내기록'; raise exception 'should fail'; exception when foreign_key_violation then raise notice 'attach to others contact blocked ok'; end $$;
+do $$ begin perform public.merge_contacts((select contact_id from public.ledger_entries where counterpart_name = '내기록'), array[current_setting('test.c_secret')::uuid]); raise exception 'should fail'; exception when no_data_found then raise notice 'others merge blocked ok'; end $$;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select count(*) as secret_still_there_1 from contacts where id = :'c_secret';
+reset role;
