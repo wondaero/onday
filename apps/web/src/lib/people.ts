@@ -1,4 +1,4 @@
-import { formatWonShort, type Contact, type ContactMerge, type LedgerEntry } from '@onday/shared';
+import { formatWonShort, type Contact, type ContactMerge, type HistoryLine, type LedgerEntry } from '@onday/shared';
 import { DEMO_LEDGER } from './demo';
 import { requireSupabase, supabase } from './supabase';
 
@@ -243,5 +243,78 @@ export async function removePerson(id: string, withEntries: boolean) {
     return;
   }
   const { error } = await requireSupabase().rpc('delete_contact', { p_id: id, p_with_entries: withEntries });
+  if (error) throw error;
+}
+
+/* ── 기록 적기: 장부 전체를 받지 않고 서버에 묻는다 ── */
+
+/** 기록 적기에서 고른(또는 번호가 같은) 지인 */
+export interface PickedPerson {
+  id: string;
+  name: string;
+  group: string | null;
+  phone: string | null;
+  profileId: string | null;
+  /** 주고받은 기록 수 */
+  count: number;
+  last: HistoryLine | null;
+}
+export function toPicked(p: PersonRow): PickedPerson {
+  return {
+    id: p.id, name: p.name, group: p.group_label, phone: p.phone, profileId: p.profile_id,
+    count: p.given_count + p.received_count,
+    last: p.last_direction ? { direction: p.last_direction, amount: p.last_amount, gift_note: p.last_gift_note, event_type: null, event_date: p.last_event_date } : null,
+  };
+}
+
+/** 이름 찾기 (고르기 목록·같은 이름 확인) */
+export async function searchPeople(q: string, limit = 30): Promise<PickedPerson[]> {
+  return (await fetchPeople({ q }, 0, limit)).map(toPicked);
+}
+
+/** 지인 한 분 (일정에서 연 마음 적기: 일정에 이어진 지인을 미리 고른다) */
+export async function fetchPickedPerson(id: string): Promise<PickedPerson | null> {
+  if (!supabase) {
+    const r = demoRows().find((p) => p.id === id);
+    return r ? toPicked(r) : null;
+  }
+  const sb = requireSupabase();
+  const [c, last, n] = await Promise.all([
+    sb.from('contacts').select('id, name, group_label').eq('id', id).maybeSingle(),
+    sb.from('ledger_entries').select('counterpart_phone, counterpart_profile_id').eq('contact_id', id).order('created_at', { ascending: false }).limit(20),
+    sb.from('ledger_entries').select('id', { count: 'exact', head: true }).eq('contact_id', id),
+  ]);
+  if (c.error) throw c.error;
+  if (!c.data) return null;
+  const xs = (last.data ?? []) as Array<{ counterpart_phone: string | null; counterpart_profile_id: string | null }>;
+  const k = c.data as { id: string; name: string; group_label: string | null };
+  return {
+    id: k.id, name: k.name, group: k.group_label,
+    phone: xs.find((x) => x.counterpart_phone)?.counterpart_phone ?? null,
+    profileId: xs.find((x) => x.counterpart_profile_id)?.counterpart_profile_id ?? null,
+    count: n.count ?? 0, last: null,
+  };
+}
+
+/** 이 번호로 적힌 지인 (같은 번호 확인). excludeId: 고치는 기록의 지인은 빼고 */
+export async function findPersonByPhone(phone: string, excludeId: string | null): Promise<PickedPerson | null> {
+  if (!supabase) {
+    const e = demoStore().entries.find((x) => x.counterpart_phone === phone && x.contact_id && x.contact_id !== excludeId);
+    const r = e && demoRows().find((p) => p.id === e.contact_id);
+    return r ? toPicked(r) : null;
+  }
+  let q = requireSupabase().from('ledger_entries').select('contact_id').eq('counterpart_phone', phone).not('contact_id', 'is', null);
+  if (excludeId) q = q.neq('contact_id', excludeId);
+  // 가장 먼저 이 번호로 적힌 분 (같은 번호 표시가 가리키는 쪽과 같게)
+  const { data, error } = await q.order('created_at', { ascending: true }).limit(1).maybeSingle();
+  if (error) throw error;
+  const cid = (data as { contact_id: string } | null)?.contact_id;
+  return cid ? fetchPickedPerson(cid) : null;
+}
+
+/** 새로 적은 번호를 같은 분의 번호 없는 기록에도 채운다 */
+export async function fillPhone(contactId: string, phone: string) {
+  if (!supabase) return;
+  const { error } = await requireSupabase().from('ledger_entries').update({ counterpart_phone: phone }).eq('contact_id', contactId).is('counterpart_phone', null);
   if (error) throw error;
 }

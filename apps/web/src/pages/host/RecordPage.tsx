@@ -1,11 +1,9 @@
-import { useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { kstDateKey, type CalendarItem, type Contact, type EventType, type LedgerEntry } from '@onday/shared';
+import { kstDateKey, type CalendarItem, type EventType, type LedgerEntry } from '@onday/shared';
 import { EntryForm, type RecordEvent, type RecordItem } from '../../components/EntryForm';
-import { groupCounterparts } from '../../lib/counterparts';
 import { demoCalendarItem } from './CalendarPage';
 import { DEMO_EVENTS, DEMO_FOLLOWUPS, DEMO_LEDGER_NOTES, DEMO_LEDGER_PHOTOS } from '../../lib/demo';
-import { demoStore } from '../../lib/people';
+import { demoStore, fetchPickedPerson } from '../../lib/people';
 import { photoUrl } from '../../lib/photo';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
@@ -17,7 +15,7 @@ import { useQuery } from '../../lib/useQuery';
  *  /host/records/new?event=ID   그 내 경조사에서 받은 기록 (내가 주최 → 경조사가 단위)
  *  /host/records/new?item=ID    알림의 '마음 적기': 그 지인 경조사 일정에서 미리 채우고, 저장하면 일정과 연결 ('안 했어요'도 여기서)
  *  /host/records/:id            고치기·지우기
- * 이름 고르기(같은 사람 찾기)에 장부·지인 목록이 필요해 같이 불러온다.
+ * 장부·지인 전체를 받지 않는다: 고치는 기록 한 건만 받고, 이름 고르기·같은 번호 확인은 적는 동안 서버에 묻는다.
  */
 export function RecordPage() {
   const { id } = useParams();
@@ -35,22 +33,24 @@ export function RecordPage() {
       const store = demoStore();
       const c = itemId ? (DEMO_FOLLOWUPS.find((x) => x.id === itemId) ?? demoCalendarItem(itemId) ?? undefined) : undefined;
       const item = c ? toItem({ ...c, contact_id: store.contacts.find((k) => k.name === c.counterpart_name)?.id ?? null }) : null;
-      return { entries: store.entries, contacts: store.contacts, event, item };
+      const entry = id ? (store.entries.find((e) => e.id === id) ?? null) : null;
+      return { entry, event, item, picked: item?.contactId ? await fetchPickedPerson(item.contactId) : null };
     }
-    const [ledger, contacts, ev, it] = await Promise.all([
-      supabase.from('ledger_entries').select('*'),
-      supabase.from('contacts').select('*'),
+    const [en, ev, it] = await Promise.all([
+      id ? supabase.from('ledger_entries').select('*').eq('id', id).maybeSingle() : Promise.resolve({ data: null }),
       eventId ? supabase.from('events').select('id, type, starts_at, title').eq('id', eventId).maybeSingle() : Promise.resolve({ data: null }),
       itemId ? supabase.from('calendar_items').select('*').eq('id', itemId).maybeSingle() : Promise.resolve({ data: null }),
     ]);
     const e = ev.data as { id: string; type: EventType; starts_at: string; title: string } | null;
+    const item = it.data ? toItem(it.data as CalendarItem) : null;
     return {
-      entries: (ledger.data ?? []) as LedgerEntry[],
-      contacts: (contacts.data ?? []) as Contact[],
+      entry: (en.data ?? null) as LedgerEntry | null,
       event: e ? { id: e.id, type: e.type, date: kstDateKey(e.starts_at), title: e.title } : null,
-      item: it.data ? toItem(it.data as CalendarItem) : null,
+      item,
+      // 일정에 이어진 지인을 미리 고른다
+      picked: item?.contactId ? await fetchPickedPerson(item.contactId) : null,
     };
-  }, [eventId, itemId]);
+  }, [id, eventId, itemId]);
   // 고치는 기록에 딸린 것: 내가 낸 행사의 대표 사진(주최 측이 올림) · 그 행사 화면에서 남긴 '나만 보는 메모'
   const { data: extra } = useQuery(async (): Promise<{ photo?: string; note?: string }> => {
     if (!id) return {};
@@ -61,7 +61,6 @@ export function RecordPage() {
       note: ((n.data ?? []) as Array<{ entry_id: string; note: string }>).find((r) => r.entry_id === id)?.note,
     };
   }, [id]);
-  const counterparts = useMemo(() => (data ? groupCounterparts(data.entries, { contacts: data.contacts }) : []), [data]);
 
   // 열어 준 화면으로 돌아가기 (주소로 바로 들어왔으면 경조사 탭)
   const leave = () => {
@@ -71,7 +70,7 @@ export function RecordPage() {
   };
 
   if (!data) return <p className="page muted">불러오는 중…</p>;
-  const entry = id ? (data.entries.find((e) => e.id === id) ?? null) : null;
+  const entry = data.entry;
   if (id && !entry) return <p className="page muted">기록을 찾지 못했어요.</p>;
 
   // 일정에서 연 마음 적기의 '안 했어요': 알림의 '마음 적기'를 끈다
@@ -101,7 +100,7 @@ export function RecordPage() {
       {item && <p className="small muted">{data.item ? `${item.date.slice(5).replace('-', '/')} 일정에서 이어서 적어요.` : ''}</p>}
       <EntryForm
         entry={entry}
-        counterparts={counterparts}
+        initialPicked={entry ? null : data.picked}
         fuzzy={fuzzy}
         event={entry ? undefined : (data.event ?? undefined)}
         item={item}
