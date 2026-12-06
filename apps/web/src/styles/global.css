@@ -201,14 +201,15 @@ textarea.input {
   width: 100%;
   min-height: var(--touch-min);
   padding: var(--space-3) var(--space-4);
-  border: var(--line) solid var(--color-border-strong);
+  border: var(--line) solid var(--color-input-line);
   border-radius: var(--radius);
   font: inherit;
   color: var(--color-text);
-  background: var(--color-surface);
+  background: var(--color-input-bg);
 }
 .input:focus {
-  /* 테두리가 연한 대신 지금 쓰는 칸은 확실히: 주색 2px로 보이게 (선 두께는 그대로라 칸이 흔들리지 않는다) */
+  /* 지금 쓰는 칸은 확실히: 흰 바탕 + 주색 2px로 보이게 (선 두께는 그대로라 칸이 흔들리지 않는다) */
+  background: var(--color-surface);
   border-color: var(--color-primary);
   outline: none;
   box-shadow: 0 0 0 1px var(--color-primary);
