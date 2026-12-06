@@ -114,9 +114,9 @@ a {
   min-height: var(--touch-min);
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius);
-  /* 보조 버튼: 옅은 바탕 (주 버튼만 꽉 찬 색) */
-  border: 2px solid transparent;
-  background: var(--color-primary-soft);
+  /* 보조 버튼: 흰 바탕 + 주색 테두리·글자 (주 버튼만 꽉 찬 색). 조의 모드는 주색이 회색이라 자동으로 회색 */
+  border: 2px solid var(--color-primary);
+  background: var(--color-surface);
   color: var(--color-primary);
   font: inherit;
   font-weight: 700;
@@ -129,18 +129,13 @@ a {
 /* 손가락으로 누른 뒤 hover가 남아 테두리가 생기는 걸 막는다: 마우스가 있는 기기에서만 */
 @media (hover: hover) {
   .btn:hover {
-    border-color: var(--color-border-strong);
+    background: var(--color-primary-soft);
   }
 }
 .btn-primary {
   background: var(--color-primary);
   border-color: var(--color-primary);
   color: var(--color-on-primary);
-}
-/* 테두리 버튼: 주 버튼 옆의 '아니요' 같은 선택지 */
-.btn-outline {
-  background: var(--color-surface);
-  border-color: var(--color-border-strong);
 }
 /* 손가락으로 누른 뒤 hover가 남아 테두리가 생기는 걸 막는다: 마우스가 있는 기기에서만 */
 @media (hover: hover) {
@@ -169,6 +164,9 @@ a {
 }
 .btn-danger {
   color: var(--danger);
+}
+.btn-danger:not(.btn-ghost) {
+  border-color: var(--danger);
 }
 
 /* 소셜 로그인 버튼은 각 서비스 가이드 색을 쓰고, 브랜드 버튼과 섞이지 않게 별도 클래스로 둔다 */
