@@ -77,9 +77,9 @@
   --color-border: #e2d8c6; /* 카드 등 장식선 */
   --color-border-strong: #9a8b72; /* 입력칸 경계: 차분하게 하되 WCAG 1.4.11 3:1은 지킨다 (따뜻한 흰색 3.3:1, 한지 3.1:1). 이보다 연하면 입력칸이 안 보인다 */
   --color-border-chip: #c4b59b;
-  /* 입력칸: 옅은 한지색 면으로 채우고 선은 장식선만 (차분하게). 칸은 면 색과 위의 라벨로 알아본다 */
-  --color-input-bg: #f3eee3;
-  --color-input-line: #e4dccd; /* 칩: 글자로 구분되므로 한 단계 옅게 (진하면 화면이 무거워진다) */
+  /* 입력칸: 따뜻한 흰 바탕 + 3:1 회갈색 선. 면을 채우면 비활성처럼 보이고, 더 진하면 무거워진다 */
+  --color-input-bg: var(--color-surface);
+  --color-input-line: var(--color-border-strong);
   --color-primary-soft: var(--brand-hanji-200);
   --color-primary: var(--brand-forest-700);
   --color-primary-hover: var(--brand-forest-900);
@@ -103,8 +103,8 @@
   --color-border: var(--gray-200);
   --color-border-strong: #8e8e8e; /* 흰 바탕 3.3:1, 회색 바탕 3.1:1 (gray-400은 2.8:1이라 기준 미달) */
   --color-border-chip: #c4c4c4;
-  --color-input-bg: var(--gray-100);
-  --color-input-line: var(--gray-200);
+  --color-input-bg: var(--color-surface);
+  --color-input-line: var(--color-border-strong);
   --color-primary-soft: var(--gray-100);
   --color-primary: var(--gray-700);
   --color-primary-hover: var(--gray-900);
@@ -126,8 +126,6 @@
 
 /* 글자 크게 (메뉴 > 설정). 노안·부모 세대용: 예전 기본값 */
 html[data-text='large'] {
-  /* 글자 크게(노안·부모 세대): 입력칸 경계를 기준 대비(3:1)로 다시 또렷하게 */
-  --color-input-line: var(--color-border-strong);
   --text-sm: 1rem; /* 16px */
   --text-base: 1.125rem; /* 18px */
   --text-lg: 1.25rem; /* 20px */

@@ -221,7 +221,7 @@ textarea.input {
   background: var(--color-input-bg);
 }
 .input:focus {
-  /* 지금 쓰는 칸은 확실히: 흰 바탕 + 주색 2px로 보이게 (선 두께는 그대로라 칸이 흔들리지 않는다) */
+  /* 지금 쓰는 칸은 확실히: 주색 2px로 보이게 (선 두께는 그대로라 칸이 흔들리지 않는다) */
   background: var(--color-surface);
   border-color: var(--color-primary);
   outline: none;
@@ -262,6 +262,12 @@ textarea.input {
   background: var(--color-primary-soft);
   color: var(--color-primary);
   font-weight: var(--weight-strong);
+}
+/* 고른 칩은 색만이 아니라 ✓로도 구분 (WCAG 1.4.1). 화면 읽기는 aria-pressed로 알리므로 ✓는 읽지 않는다 */
+.chip[aria-pressed='true']::before {
+  content: '✓';
+  content: '✓' / '';
+  margin-right: var(--space-1);
 }
 
 /* 목록 */
