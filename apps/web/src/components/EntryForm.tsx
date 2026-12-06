@@ -83,6 +83,8 @@ export function EntryForm({
   const [phoneChecked, setPhoneChecked] = useState(false);
   // 같은 번호·다른 이름 확인 창 (저장할 때 서버에서 찾은 그 번호의 지인)
   const [askOwner, setAskOwner] = useState<PickedPerson | null>(null);
+  // 받은 마음(내 경조사 하객 명단)은 지인 목록에서 고르지 않고 타이핑으로만: 같은 이름이 있으면 저장할 때 한 번 묻는다
+  const [askSameName, setAskSameName] = useState<PickedPerson[] | null>(null);
   const [mergeNote, setMergeNote] = useState(MERGE_NOTE_SAME_PHONE);
 
   // 전화번호: 새로 적거나 바꾼 번호는 "확인했어요"를 받아야 저장 (틀린 번호는 엉뚱한 가입자와 이어진다)
@@ -99,7 +101,8 @@ export function EntryForm({
 
   // 고르지 않고 입력한 이름이 장부의 다른 사람과 같으면 저장할 때 한 번 묻는다 (수정 중인 본인 기록은 제외).
   // 번호 없이는 프로그램이 같은 사람이라고 정하지 않는다: 같은 분이면 목록에서 고르고, 아니면 새 지인으로
-  const dName = useDebounced(picked ? '' : name.trim());
+  const typeOnly = direction === 'received';
+  const dName = useDebounced(picked || typeOnly ? '' : name.trim());
   const searchQ = useQuery(() => (dName ? searchPeople(dName) : Promise.resolve([])), [dName]);
   const matches = (searchQ.data ?? []).filter((c) => c.id !== selfId);
   const dupes = picked || !name.trim() ? 0 : matches.filter((c) => c.name.trim() === name.trim()).length;
@@ -119,7 +122,7 @@ export function EntryForm({
     void commit(null);
   }
 
-  async function commit(choice: SamePhoneChoice | null) {
+  async function commit(choice: SamePhoneChoice | null, nameChoice: PickedPerson | 'new' | null = null) {
     setError(null);
     if (!name.trim()) return setError('이름을 입력해 주세요.');
     if (amount == null && !gift.trim() && !amountUnknown) return setError("금액을 적거나 '금액 몰라요'를 눌러 주세요.");
@@ -139,6 +142,16 @@ export function EntryForm({
       }
     }
     setAskOwner(null);
+    // 타이핑만 하는 받은 마음: 번호 없이 적었고 같은 이름의 지인이 있으면 누구인지 묻는다 (번호 없는 동명이인은 프로그램이 묶지 않는다)
+    if (typeOnly && !nameChoice && !entry && !picked && !phoneDigits && !(choice?.same)) {
+      try {
+        const same = (await searchPeople(name.trim(), 10)).filter((c) => c.id !== selfId && c.name.trim() === name.trim());
+        if (same.length) return setAskSameName(same);
+      } catch {
+        return setError('잠시 뒤 다시 저장해 주세요.');
+      }
+    }
+    setAskSameName(null);
     // 번호를 적었으면 번호로 정해지므로 이름이 같아도 묻지 않는다 (번호가 다르면 다른 사람)
     if (dupes > 0 && !entry && !phoneDigits && !window.confirm(`지인 중에 같은 이름(${name.trim()})이 있어요.\n같은 분이면 [취소]를 누르고 이름 아래 목록에서 골라 주세요.\n다른 분이면 [확인]을 누르면 새 지인으로 저장해요.`)) return;
     const row = {
@@ -153,7 +166,9 @@ export function EntryForm({
           ? { contact_id: item.contactId }
           : choice?.same && owner
             ? { contact_id: owner.id }
-            : {}),
+            : nameChoice && nameChoice !== 'new'
+              ? { contact_id: nameChoice.id }
+              : {}),
       amount: amountUnknown ? null : amount,
       gift_note: gift.trim() || null,
       event_type: eventType || null,
@@ -207,7 +222,7 @@ export function EntryForm({
   return (
     <form className="card" onSubmit={save} style={{ marginBottom: 'var(--space-4)' }}>
       {event && <p className="small muted" style={{ marginTop: 0 }}>{event.title}에서 받은 마음</p>}
-      <NamePicker label={direction === 'received' ? '누구에게서' : '누구에게'} name={name} picked={picked} matches={matches} onName={setName} onPick={pick} />
+      <NamePicker label={direction === 'received' ? '누구에게서' : '누구에게'} name={name} picked={picked} matches={typeOnly ? [] : matches} onName={setName} onPick={pick} />
 
       {(dupes > 0 || (!picked && group)) && !more && (
         <label className="field">
@@ -366,6 +381,28 @@ export function EntryForm({
             </button>
             <button type="button" className="btn btn-block" onClick={() => void commit({ same: false })}>
               다른 분이에요 · 따로 저장
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {askSameName && (
+        <Sheet title="같은 이름의 지인이 있어요" onClose={() => setAskSameName(null)}>
+          <p style={{ marginTop: 0 }}>
+            지인 목록에 <b>{name.trim()}</b>님이 {askSameName.length > 1 ? `${askSameName.length}분 ` : ''}있어요. 같은 분인가요?
+          </p>
+          <p className="small muted">번호가 없으면 이름만으로는 같은 분인지 알 수 없어서 여쭤봐요.</p>
+          <div className="stack">
+            {askSameName.map((c) => (
+              <button key={c.id} type="button" className="btn btn-block" style={{ justifyContent: 'flex-start', textAlign: 'left' }} onClick={() => void commit(null, c)}>
+                <span>
+                  같은 분이에요 · <b>{c.name}</b>
+                  {c.group ? ` (${c.group})` : ''}
+                  {c.phone ? ` · 끝번호 ${c.phone.slice(-4)}` : ''} · 기록 {c.count}건
+                </span>
+              </button>
+            ))}
+            <button type="button" className="btn btn-primary btn-block" onClick={() => void commit(null, 'new')}>
+              다른 분이에요 · 새로 저장
             </button>
           </div>
         </Sheet>
