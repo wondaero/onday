@@ -60,7 +60,8 @@ function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: LedgerEn
       id: `c:${c.id}`,
       date: kstDateKey(c.starts_at),
       kind: 'going',
-      title: c.counterpart_name ? `${c.counterpart_name}님 ${c.event_type ? EVENT_TYPE_META[c.event_type].label : '경조사'}` : c.title,
+      // '기타'는 직접 입력한 이름(예: 승진)이 title에 들어 있다
+      title: c.counterpart_name && c.event_type !== 'other' ? `${c.counterpart_name}님 ${c.event_type ? EVENT_TYPE_META[c.event_type].label : '경조사'}` : c.title,
       sub: [c.all_day ? null : timeFmt.format(new Date(c.starts_at)), c.venue_name, c.memo].filter(Boolean).join(' · '),
       mode: c.mode,
       to: c.event_slug ? `/e/${c.event_slug}` : undefined,
