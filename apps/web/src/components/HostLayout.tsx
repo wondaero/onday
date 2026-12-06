@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet } from 'react-router';
 import { BRAND } from '@onday/shared';
 import { supabase } from '../lib/supabase';
-import { HAS_API } from '../lib/url';
+import { DEMO_HOME } from '../lib/mode';
 
 export function HostLayout() {
   return (
@@ -16,7 +16,7 @@ export function HostLayout() {
       </div>
       {!supabase && (
         <p className="demo-banner" role="status">
-          {HAS_API ? 'Supabase 미연결: apps/web/.env.local 설정 필요 (README)' : '미리보기 · 예시 데이터라 저장되지 않아요'}
+          예시 화면 · 저장되지 않아요 · <a href={DEMO_HOME}>예시 목록</a>
         </p>
       )}
       <Outlet />

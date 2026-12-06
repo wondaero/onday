@@ -1,5 +1,5 @@
-import { Link, Navigate } from 'react-router';
-import { supabase } from '../lib/supabase';
+import { Link } from 'react-router';
+import { REAL_HOME } from '../lib/mode';
 import { BRAND } from '@onday/shared';
 
 const DEMOS: Array<{ title: string; items: Array<[to: string, label: string, sub?: string]> }> = [
@@ -34,17 +34,13 @@ const DEMOS: Array<{ title: string; items: Array<[to: string, label: string, sub
   },
 ];
 
-/** 미리보기에서만 열린다. 실제 서비스(Supabase 연결)에서는 VITE_SHOW_DEV=true일 때만 */
-export const SHOW_DEV = !supabase || import.meta.env.VITE_SHOW_DEV === 'true';
-
-/** 개발용: 화면별 예시 바로가기 (/dev) */
+/** 예시 모드(/dev) 첫 화면: 화면별 예시 바로가기. 여기서 여는 화면은 모두 예시 데이터이고 저장되지 않는다 */
 export function DevPage() {
-  if (!SHOW_DEV) return <Navigate to="/" replace />;
   return (
     <main className="page">
-      <h1>{BRAND.name} 화면 둘러보기 (개발용)</h1>
+      <h1>{BRAND.name} 예시 화면</h1>
       <p className="small muted">
-        <Link to="/">메인 화면으로</Link>
+        여기서 여는 화면은 모두 예시 데이터이고 저장되지 않아요. <a href={REAL_HOME}>실제 서비스 처음으로</a>
       </p>
       <p className="small muted">저장되지 않는 예시입니다.</p>
       {DEMOS.map((g) => (

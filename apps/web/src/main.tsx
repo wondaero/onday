@@ -2,7 +2,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import './styles/global.css';
-import { AuthProvider, RequireHost } from './lib/auth';
+import { AuthProvider, RequireHost, ServerGate } from './lib/auth';
+import { DEMO, REAL_HOME, SHOW_DEV } from './lib/mode';
 import { setupPwa } from './lib/pwa';
 import { ROUTER_BASENAME } from './lib/url';
 import { HomePage } from './pages/HomePage';
@@ -27,17 +28,16 @@ import { EventEditPage } from './pages/host/EventEditPage';
 import { JoinEventPage } from './pages/host/JoinEventPage';
 
 const router = createBrowserRouter([
-  { path: '/', element: <HomePage /> },
-  // 개발용 화면 바로가기 (미리보기에서만)
-  { path: '/dev', element: <DevPage /> },
+  // 예시 모드(/dev)의 첫 화면은 화면별 예시 목록, 실제 주소는 서비스 소개
+  { path: '/', element: DEMO ? <DevPage /> : <HomePage /> },
   // 하객·받는 사람: 로그인 없이
   { path: '/e/:slug', element: <GuestEventPage /> },
   { path: '/i/:token', element: <InvitationPage /> },
   { path: '/login', element: <LoginPage /> },
   { path: '/privacy', element: <PrivacyPage /> },
-  { path: '/phone', element: <PhoneVerifyPage /> },
-  { path: '/me/claim', element: <ClaimPage /> },
-  { path: '/me/links', element: <LinkRequestsPage /> },
+  { path: '/phone', element: <ServerGate><PhoneVerifyPage /></ServerGate> },
+  { path: '/me/claim', element: <ServerGate><ClaimPage /></ServerGate> },
+  { path: '/me/links', element: <ServerGate><LinkRequestsPage /></ServerGate> },
   // 주최자
   {
     path: '/host',
@@ -61,6 +61,9 @@ const router = createBrowserRouter([
   },
   { path: '*', element: <main className="page"><h1>페이지를 찾을 수 없습니다</h1></main> },
 ], { basename: ROUTER_BASENAME });
+
+// 실제 서비스에서 예시(/dev)를 닫아 둔 경우 처음 화면으로
+if (DEMO && !SHOW_DEV) window.location.replace(REAL_HOME);
 
 setupPwa();
 

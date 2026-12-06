@@ -4,6 +4,7 @@ import type { Session } from '@supabase/supabase-js';
 import type { Profile } from '@onday/shared';
 import { supabase } from './supabase';
 import { appUrl } from './url';
+import { DEMO, DEMO_HOME, REAL_HOME, SHOW_DEV } from './mode';
 
 interface AuthState {
   loading: boolean;
@@ -83,9 +84,34 @@ const REQUIRE_PHONE = import.meta.env.VITE_REQUIRE_PHONE === 'true';
 export function RequireHost({ children }: { children: ReactNode }) {
   const { loading, session, profile } = useAuth();
   const location = useLocation();
-  if (!supabase) return <>{children}</>; // 미연결 상태에서는 화면 뼈대를 그대로 보여준다 (개발용)
+  if (DEMO) return <>{children}</>; // 예시 모드(/dev): 로그인 없이 예시 데이터
+  if (!supabase) return <ServerNotReady />;
   if (loading) return <p className="page muted">불러오는 중…</p>;
   if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   if (REQUIRE_PHONE && profile && !profile.phone_verified) return <Navigate to="/phone" replace />;
+  return <>{children}</>;
+}
+
+/** 실제 주소인데 서버가 아직 연결되지 않은 배포 (미리보기 사이트 등) */
+export function ServerNotReady() {
+  return (
+    <main className="page">
+      <h1>준비 중이에요</h1>
+      <p>아직 서버가 연결되지 않아 로그인하고 저장할 수 없어요.</p>
+      {SHOW_DEV && (
+        <a className="btn btn-primary btn-block" href={DEMO_HOME}>
+          예시 화면으로 둘러보기
+        </a>
+      )}
+      <a className="btn btn-block" href={REAL_HOME} style={{ marginTop: 'var(--space-3)' }}>
+        처음으로
+      </a>
+    </main>
+  );
+}
+
+/** 로그인이 필요한 화면 묶음 앞: 실제 주소인데 서버가 없으면 막는다 */
+export function ServerGate({ children }: { children: ReactNode }) {
+  if (!DEMO && !supabase) return <ServerNotReady />;
   return <>{children}</>;
 }

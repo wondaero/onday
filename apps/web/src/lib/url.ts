@@ -2,7 +2,10 @@
  * 배포 위치(base)에 맞춘 경로 도우미.
  * Cloudflare Workers는 '/', GitHub Pages 미리보기는 '/onday/'에 올라간다 (VITE_BASE).
  */
-const BASE = import.meta.env.BASE_URL; // 항상 '/'로 끝난다
+import { DEMO } from './mode';
+
+// 예시 모드면 모든 앱 경로가 {base}dev/ 아래에 있다 (QR·공유 링크도 예시 화면으로)
+const BASE = import.meta.env.BASE_URL + (DEMO ? 'dev/' : ''); // 항상 '/'로 끝난다
 
 /** 앱 내부 경로 → base가 붙은 경로. appPath('/e/abc') → '/onday/e/abc' */
 export function appPath(path: string): string {

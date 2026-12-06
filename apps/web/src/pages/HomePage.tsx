@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { BRAND } from '@onday/shared';
-import { SHOW_DEV } from './DevPage';
+import { DEMO_HOME, SHOW_DEV } from '../lib/mode';
 
 const FEATURES: Array<{ title: string; body: string }> = [
   {
@@ -98,7 +98,7 @@ export function HomePage() {
           {SHOW_DEV && (
             <>
               {' · '}
-              <Link to="/dev">화면 둘러보기(개발용)</Link>
+              <a href={DEMO_HOME}>예시 화면 둘러보기</a>
             </>
           )}
         </p>
