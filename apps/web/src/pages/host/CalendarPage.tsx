@@ -86,12 +86,38 @@ function demoEntries(): CalEntry[] {
   const now = new Date();
   const ym = kstDateKey(now).slice(0, 8);
   const d = (n: number) => `${ym}${String(n).padStart(2, '0')}`;
+  // 이번 달 기준 m달 뒤(음수면 앞) n일. 그달에 없는 날은 말일로
+  const m = (months: number, n: number) => {
+    const base = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + months, 1));
+    const last = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, 0)).getUTCDate();
+    return `${base.toISOString().slice(0, 8)}${String(Math.min(n, last)).padStart(2, '0')}`;
+  };
+  const G = (id: string, date: string, title: string, sub: string, mode: EventMode = 'celebration', to?: string): CalEntry => ({ id, date, kind: 'going', title, sub, mode, to, deletable: true });
   return [
-    { id: 'd1', date: d(6), kind: 'going', title: '박지훈님 결혼식', sub: '오후 12:30 · 예시웨딩홀', mode: 'celebration', to: '/e/demo' },
-    { id: 'd2', date: d(13), kind: 'going', title: '이영희님 장례식', sub: '예시병원 장례식장', mode: 'condolence', to: '/e/demo-funeral' },
-    { id: 'd3', date: d(20), kind: 'mine', title: '김민수 ♥ 이지은 결혼식', sub: '결혼식 · 오후 12:30', mode: 'celebration' },
+    // 이번 달
+    G('d1', d(6), '박지훈님 결혼식', '오후 12:30 · 예시웨딩홀', 'celebration', '/e/demo'),
+    G('d2', d(13), '이영희님 장례식', '예시병원 장례식장', 'condolence', '/e/demo-funeral'),
+    { id: 'd3', date: d(20), kind: 'mine', title: '김민수 ♥ 이지은 결혼식', sub: '결혼식 · 오후 12:30', mode: 'celebration', to: '/host/events/demo' },
+    G('d5', d(20), '회사 동기 개업', '오후 6:00 · 강남역 3번 출구'),
+    G('d6', d(20), '사촌 돌잔치', '오후 1:00 · 예시뷔페'),
+    G('d7', d(27), '대학 동기 결혼식', '오전 11:00 · 예시컨벤션'),
     { id: 'd4', date: d(3), kind: 'ledger', title: '최수진 돌잔치', sub: '5만 원 줌', mode: 'celebration' },
-    { id: 'd5', date: d(20), kind: 'going', title: '회사 동기 개업', sub: '오후 6:00', mode: 'celebration' },
+    // 다음 달 이후
+    G('n1', m(1, 3), '팀장님 자녀 결혼식', '오후 2:00 · 예시호텔'),
+    G('n2', m(1, 10), '고모부 칠순', '오후 6:00 · 예시한정식'),
+    G('n3', m(1, 24), '친구 집들이', '저녁 7:00'),
+    G('n4', m(2, 7), '박서연님 결혼식', '오후 12:00 · 예시웨딩홀'),
+    G('n5', m(2, 7), '거래처 대표 부친상', '예시대학병원 장례식장', 'condolence'),
+    G('n6', m(3, 15), '조카 돌잔치', '오전 11:30'),
+    G('n7', m(4, 2), '고등학교 친구 결혼식', '오후 3:30 · 예시성당'),
+    // 지난 일정
+    G('p1', d(1) < kstDateKey(now) ? d(1) : m(-1, 28), '김태호님 결혼식', '오후 1:00 · 예시웨딩홀'),
+    G('p2', m(-1, 15), '최민준님 모친상', '예시병원 장례식장', 'condolence'),
+    G('p3', m(-1, 9), '회사 선배 결혼식', '오전 11:00 · 예시컨벤션'),
+    G('p4', m(-2, 22), '옆집 개업', '오후 5:00'),
+    G('p5', m(-3, 5), '외할머니 팔순', '오후 12:00 · 예시한정식'),
+    { id: 'p6', date: m(-2, 12), kind: 'mine', title: '아버지 환갑 잔치', sub: '칠순·팔순 · 오후 12:00', mode: 'celebration' },
+    { id: 'l2', date: m(-1, 20), kind: 'ledger', title: '이정민 결혼식', sub: '10만 원 줌', mode: 'celebration' },
   ];
 }
 
