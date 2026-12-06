@@ -75,7 +75,7 @@
   --color-text: var(--brand-ink-900);
   --color-text-muted: var(--brand-ink-600);
   --color-border: #e2d8c6; /* 카드 등 장식선 */
-  --color-border-strong: #8c7c63; /* 입력칸 경계: 흰 바탕 4:1, 한지 바탕 3.8:1 (WCAG 1.4.11 3:1 이상) */
+  --color-border-strong: #9a8b72; /* 입력칸 경계: 차분하게 하되 WCAG 1.4.11 3:1은 지킨다 (따뜻한 흰색 3.3:1, 한지 3.1:1). 이보다 연하면 입력칸이 안 보인다 */
   --color-border-chip: #c4b59b; /* 칩: 글자로 구분되므로 한 단계 옅게 (진하면 화면이 무거워진다) */
   --color-primary-soft: var(--brand-hanji-200);
   --color-primary: var(--brand-forest-700);
@@ -98,7 +98,7 @@
   --color-text: var(--gray-900);
   --color-text-muted: var(--gray-600);
   --color-border: var(--gray-200);
-  --color-border-strong: var(--gray-400);
+  --color-border-strong: #8e8e8e; /* 흰 바탕 3.3:1, 회색 바탕 3.1:1 (gray-400은 2.8:1이라 기준 미달) */
   --color-border-chip: #c4c4c4;
   --color-primary-soft: var(--gray-100);
   --color-primary: var(--gray-700);
