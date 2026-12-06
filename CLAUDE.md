@@ -27,7 +27,7 @@ pnpm 모노레포 (`apps/web` React + Vite PWA · Cloudflare Worker `apps/web/wo
 - 단위 테스트: `pnpm -r test`
 - DB/RLS: 일반 Postgres 16에서 `PGHOST=/tmp PGPORT=5499 PGUSER=postgres ./supabase/tests/run.sh`
   (auth·storage는 `supabase/tests/supabase_stub.sql`이 흉내 냄). 마이그레이션을 바꾸면 `rls_smoke.sql`에 테스트를 추가한다.
-- 화면: `vite build` → `vite preview --port 4317` → Playwright로 390px 폭 스크린샷 확인.
+- 화면: `vite build` → `vite preview --port 4317` → Playwright로 390px 폭 스크린샷 확인 (글자 크게 모드도 필요하면 확인).
 
 ## 지켜야 할 원칙
 
@@ -37,7 +37,7 @@ pnpm 모노레포 (`apps/web` React + Vite PWA · Cloudflare Worker `apps/web/wo
 - **장부**: 주최 측 '받음'은 대조 확인 후 반영. 하객 '냄'은 확인을 기다리지 않고 바로 남긴다.
 - **디자인**: 색·글자·간격은 `apps/web/src/styles/tokens.css`의 토큰만 쓴다. 브랜드: 딥 포레스트 `#183E32` + 한지 바탕 `#FAF7F0` + 먹색 글자 (`design-proposals/forest-hanji.html` 기준, 한지는 한 단계 연하게).
   제목·로고("마음을 기억하다", "온데이")만 고운바탕 Bold 부분 폰트(`--font-title`). 문구를 바꾸면 폰트를 다시 만든다 (`docs/fonts.md`).
-  주 사용자 20~50대(신랑·신부 본인 + 혼주·상주 세대) → 노안·부모 세대를 고려해 기본 글자 18px, 터치 영역 52px 이상 유지.
+  주 사용자 20~50대(신랑·신부 본인 + 혼주·상주 세대) → 기본 글자 16px, 터치 영역 48px 이상(일반 앱 수준). 노안·부모 세대는 메뉴의 '글자 크게'(18px·52px, `html[data-text='large']`). 크기는 토큰으로만 정해 두 모드가 같이 바뀌게 한다.
   용어: 내가 치르는 일 = '내 경조사', 내가 챙길 남의 일 = '지인 경조사'(달력 표시는 '갈 곳'). 주 버튼만 꽉 찬 색, 보조는 옅은 바탕.
   떠오르는 창·사진 보기는 `components/Sheet.tsx`(Sheet · CloseButton · useBackToClose)로: ✕ · 바깥 누르기 · 휴대폰 뒤로 가기 · Esc로 닫힌다.
   조의 모드는 회색 톤만(브랜드·포인트 색·이모지 금지). 카카오 노랑·네이버 초록·당근 주황은 브랜드 색으로 쓰지 않는다.

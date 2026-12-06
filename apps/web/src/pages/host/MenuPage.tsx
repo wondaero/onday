@@ -1,14 +1,22 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { BRAND } from '@onday/shared';
 import { useAuth } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
 import { isStandalone } from '../../lib/platform';
 import { CONTACT_EMAIL } from '../PrivacyPage';
+import { getTextSize, setTextSize, type TextSize } from '../../lib/textSize';
 
 /** 메뉴 (헤더 오른쪽 ≡): 자주 쓰지 않는 설정·안내 */
 export function MenuPage() {
   const { session, profile, signOut } = useAuth();
   const navigate = useNavigate();
+  const [size, setSize] = useState<TextSize>(getTextSize);
+  const toggleSize = () => {
+    const next: TextSize = size === 'large' ? 'normal' : 'large';
+    setTextSize(next);
+    setSize(next);
+  };
 
   return (
     <main className="page">
@@ -21,6 +29,15 @@ export function MenuPage() {
 
       <h2>설정</h2>
       <ul className="link-list">
+        <li>
+          <button type="button" className="switch-row" role="switch" aria-checked={size === 'large'} onClick={toggleSize}>
+            <span>
+              글자 크게
+              <small>글자와 버튼을 한 단계 크게 보여 줘요</small>
+            </span>
+            <span className="switch" aria-hidden="true" />
+          </button>
+        </li>
         <li>
           <Link to="/host/notifications/settings">알림 설정</Link>
         </li>

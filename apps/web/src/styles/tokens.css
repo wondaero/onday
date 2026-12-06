@@ -33,15 +33,15 @@
   --status-unknown: #4a5a8a;
   --danger: #b3261e;
 
-  /* 타이포 (큰 글씨 기본) */
+  /* 타이포: 기본은 일반 앱 수준(본문 16px). 메뉴의 '글자 크게'를 켜면 아래 html[data-text='large']로 한 단계 크게 */
   /* 제목·로고 전용. 고운바탕 Bold를 '마음을 기억하다·온데이' 글자만 담아 직접 제공 (global.css @font-face) */
   --font-title: 'Onday Title', 'Gowun Batang', 'AppleMyungjo', 'Batang', serif;
   --font-sans: 'Pretendard Variable', 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
-  --text-sm: 1rem; /* 16px */
-  --text-base: 1.125rem; /* 18px */
-  --text-lg: 1.375rem; /* 22px */
-  --text-xl: 1.75rem; /* 28px */
-  --text-2xl: 2.125rem; /* 34px */
+  --text-sm: 0.875rem; /* 14px */
+  --text-base: 1rem; /* 16px */
+  --text-lg: 1.25rem; /* 20px */
+  --text-xl: 1.5rem; /* 24px */
+  --text-2xl: 1.875rem; /* 30px */
   --leading: 1.6;
 
   /* 간격·모양 */
@@ -53,7 +53,7 @@
   --space-6: 2rem;
   --radius: 12px;
   --radius-lg: 18px;
-  --touch-min: 52px;
+  --touch-min: 48px;
   --content-max: 560px;
   --tabbar-h: 64px;
   --shadow-card: 0 1px 2px rgba(20, 40, 32, 0.04), 0 4px 16px rgba(20, 40, 32, 0.05);
@@ -102,4 +102,14 @@
   :root {
     --motion: 0ms;
   }
+}
+
+/* 글자 크게 (메뉴 > 설정). 노안·부모 세대용: 예전 기본값 */
+html[data-text='large'] {
+  --text-sm: 1rem; /* 16px */
+  --text-base: 1.125rem; /* 18px */
+  --text-lg: 1.375rem; /* 22px */
+  --text-xl: 1.75rem; /* 28px */
+  --text-2xl: 2.125rem; /* 34px */
+  --touch-min: 52px;
 }

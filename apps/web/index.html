@@ -25,6 +25,10 @@
     </style>
     <script>
       (function () {
+        // 글자 크게: 첫 화면부터 적용해 깜빡임이 없게 (lib/textSize.ts와 같은 키)
+        try {
+          if (localStorage.getItem('onday.textSize') === 'large') document.documentElement.setAttribute('data-text', 'large');
+        } catch (e) {}
         if (/\/(e|i)\//.test(location.pathname)) {
           document.documentElement.classList.add('splash-neutral');
           var m = document.querySelector('meta[name="theme-color"]');
