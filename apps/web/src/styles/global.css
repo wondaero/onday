@@ -1521,7 +1521,7 @@ a.row-main {
   gap: var(--space-2);
 }
 
-/* 알림 목록: 미기록 줄은 줄 전체가 버튼 (누르면 기록 창) */
+/* 알림 목록: 마음 기록이 없는 줄은 줄 전체가 버튼 (누르면 기록 창) */
 .reminder-row-btn {
   width: 100%;
   min-height: var(--touch-min);
