@@ -433,7 +433,9 @@ function FeedSection({
         </button>
         {open && list.length > 1 && (
           <button type="button" className="sort-btn" onClick={toggleSort} aria-label={`${title} 날짜 ${asc ? '오름차순. 누르면 내림차순' : '내림차순. 누르면 오름차순'}`}>
-            날짜순 <span aria-hidden="true">{asc ? '↑' : '↓'}</span>
+            <span className="sort-pill">
+              날짜순 <span aria-hidden="true">{asc ? '↑' : '↓'}</span>
+            </span>
           </button>
         )}
       </div>

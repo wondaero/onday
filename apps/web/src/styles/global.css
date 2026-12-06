@@ -1160,9 +1160,45 @@ textarea.input {
 .accordion[data-open] .accordion-chevron {
   transform: none; /* 펼침: ⌄ */
 }
+/* 누르는 영역은 머리줄 높이(52px) 그대로, 보이는 모양만 작은 알약 */
+.sort-btn {
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--touch-min);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+.sort-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 32px;
+  padding: 0 var(--space-3);
+  /* 입력칸과 같은 경계선(대비 3:1 이상)으로 '누를 수 있는 것'이 분명하게 */
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface);
+}
+.sort-btn:active .sort-pill {
+  background: var(--color-primary-soft);
+}
+.sort-btn:focus-visible {
+  outline: none;
+}
 .accordion-head .sort-btn {
   justify-self: end;
-  margin-right: var(--space-3);
+  margin-right: var(--space-1);
+}
+.sort-btn:focus-visible .sort-pill {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 .accordion-body {
   padding-top: var(--space-3);
@@ -1219,20 +1255,4 @@ textarea.input {
   position: absolute;
   top: calc(var(--space-3) + env(safe-area-inset-top));
   right: var(--space-3);
-}
-.sort-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: 44px;
-  padding: 0 var(--space-3);
-  /* 입력칸과 같은 경계선(대비 3:1 이상)으로 '누를 수 있는 것'이 분명하게 */
-  border: 1.5px solid var(--color-border-strong);
-  border-radius: 999px;
-  background: var(--color-surface);
-  color: var(--color-primary);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 700;
-  cursor: pointer;
 }
