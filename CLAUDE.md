@@ -22,6 +22,7 @@ pnpm 모노레포 (`apps/web` React + Vite PWA · Cloudflare Worker `apps/web/wo
 - 작업 브랜치에 커밋 → 같은 커밋을 `main`에도 push (main 병합 승인됨).
 - push 후 GitHub Pages 워크플로가 끝날 때까지 기다린다: `gh api repos/wondaero/onday/actions/runs?per_page=1`.
 - 미리보기: https://wondaero.github.io/onday/ 는 실제 서비스 주소(서버 연결 전이라 로그인 화면은 '준비 중'). 예시는 **/dev 아래**(https://wondaero.github.io/onday/dev)에서만 돈다 (`src/lib/mode.ts`).
+- **작업을 마치면 답 맨 끝에 바뀐 화면으로 바로 가는 미리보기 링크를 준다** (예: https://wondaero.github.io/onday/dev/host/events). 여러 화면이면 화면마다 하나씩.
 
 ## 검증
 
