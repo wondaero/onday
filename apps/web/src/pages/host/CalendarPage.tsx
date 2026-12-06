@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { HostNotices } from '../../components/HostNotices';
 import {
   EVENT_TYPES,
@@ -37,7 +37,7 @@ interface CalEntry {
   deletable?: boolean;
 }
 
-const KIND_LABEL: Record<Kind, string> = { mine: '내 행사', going: '갈 곳', ledger: '장부' };
+const KIND_LABEL: Record<Kind, string> = { mine: '우리 집', going: '갈 곳', ledger: '장부' };
 const KIND_COLOR: Record<Kind, string> = {
   mine: 'var(--brand-forest-700)',
   going: 'var(--brand-terracotta-600)',
@@ -100,6 +100,8 @@ export function CalendarPage() {
   const [month, setMonth] = useState(() => todayKey.slice(0, 7)); // "YYYY-MM"
   const [selected, setSelected] = useState(todayKey);
   const [adding, setAdding] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const navigate = useNavigate();
   const followups = useFollowups();
 
   const { data: entries, reload } = useQuery(async () => {
@@ -148,9 +150,9 @@ export function CalendarPage() {
     <main className="page">
       <div className="page-head">
         <h1>달력</h1>
-        <Link className="btn" to={`/host/events/new?date=${selected}`}>
-          + 내 행사 등록
-        </Link>
+        <button type="button" className="btn" onClick={() => setChoosing(true)}>
+          + 일정 추가
+        </button>
       </div>
       <HostNotices followups={followups} />
       <section className="card" style={{ padding: 'var(--space-3)' }}>
@@ -202,7 +204,7 @@ export function CalendarPage() {
         </div>
       </section>
 
-      <section>
+      <section id="day-section">
         <h2>
           {Number(selected.slice(5, 7))}월 {Number(selected.slice(8))}일
         </h2>
@@ -224,8 +226,8 @@ export function CalendarPage() {
             }}
           />
         ) : (
-          <button className="btn btn-block" style={{ marginTop: 'var(--space-4)' }} onClick={() => setAdding(true)} disabled={!supabase}>
-            이 날 갈 곳 적어 두기
+          <button className="btn btn-block" style={{ marginTop: 'var(--space-4)' }} onClick={() => setChoosing(true)}>
+            + 이 날 일정 추가
           </button>
         )}
       </section>
@@ -241,7 +243,43 @@ export function CalendarPage() {
       )}
 
       <GiftFollowups state={followups} />
+      {choosing && (
+        <AddChooser
+          date={selected}
+          onClose={() => setChoosing(false)}
+          onOthers={() => {
+            setChoosing(false);
+            setAdding(true);
+            window.setTimeout(() => document.getElementById('add-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+          }}
+          onMine={() => navigate(`/host/events/new?date=${selected}`)}
+        />
+      )}
     </main>
+  );
+}
+
+/** 일정 추가: 다른 분 경조사(달력에 적기) / 우리 집 경조사(하객용 QR 만들기) */
+function AddChooser({ date, onClose, onOthers, onMine }: { date: string; onClose: () => void; onOthers: () => void; onMine: () => void }) {
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="add-chooser-title" onClick={(e) => e.stopPropagation()}>
+        <h2 id="add-chooser-title">
+          {Number(date.slice(5, 7))}월 {Number(date.slice(8))}일에 무엇을 적을까요?
+        </h2>
+        <button type="button" className="choice" onClick={onOthers} autoFocus>
+          <b>다른 분 경조사</b>
+          <span className="small muted">갈 곳·부고 받은 곳을 달력에 적어 둬요</span>
+        </button>
+        <button type="button" className="choice" onClick={onMine}>
+          <b>우리 집 경조사</b>
+          <span className="small muted">결혼식·장례 등. 하객용 QR과 계좌 안내를 만들어요</span>
+        </button>
+        <button type="button" className="btn btn-ghost btn-block" onClick={onClose}>
+          닫기
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -291,6 +329,10 @@ function AddForm({ date, onDone }: { date: string; onDone: () => void }) {
   async function save(ev: FormEvent) {
     ev.preventDefault();
     if (!who.trim()) return setError('누구의 경조사인지 적어 주세요.');
+    if (!supabase) {
+      alert(`예시 화면이라 저장되지 않아요.\n실제로는 달력에 "${who.trim()}님 ${EVENT_TYPE_META[type].label}"으로 남습니다.`);
+      return onDone();
+    }
     const { error } = await requireSupabase()
       .from('calendar_items')
       .insert({
@@ -309,7 +351,7 @@ function AddForm({ date, onDone }: { date: string; onDone: () => void }) {
   }
 
   return (
-    <form className="card" onSubmit={save} style={{ marginTop: 'var(--space-4)' }}>
+    <form className="card" id="add-form" onSubmit={save} style={{ marginTop: 'var(--space-4)' }}>
       <label className="field">
         <span>누구의 경조사</span>
         <input className="input" value={who} onChange={(e) => setWho(e.target.value)} placeholder="예: 박지훈" />

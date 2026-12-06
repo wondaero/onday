@@ -820,7 +820,8 @@ textarea.input {
 }
 /* 상단 고정 바에 가리지 않게 */
 .followups,
-.followup-card {
+.followup-card,
+#add-form {
   scroll-margin-top: calc(var(--touch-min) + var(--space-5));
 }
 
@@ -910,4 +911,51 @@ textarea.input {
   font-weight: 800;
   line-height: 18px;
   text-align: center;
+}
+
+/* 아래에서 올라오는 선택 창 */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(20, 20, 20, 0.4);
+}
+.sheet {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom));
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--color-surface);
+}
+.sheet h2 {
+  margin: 0 0 var(--space-1);
+}
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-height: 72px;
+  padding: var(--space-4);
+  border: 2px solid var(--color-border-chip);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.choice b {
+  font-size: var(--text-lg);
+  color: var(--color-primary);
+}
+.choice:hover,
+.choice:focus-visible {
+  border-color: var(--color-primary);
 }
