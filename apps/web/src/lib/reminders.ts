@@ -1,0 +1,115 @@
+import {
+  DEFAULT_REMINDER_PREFS,
+  addDays,
+  kstDateKey,
+  targetKey,
+  type CalendarItem,
+  type EventMode,
+  type EventType,
+  type ReminderOverride,
+  type ReminderPrefs,
+  type ReminderTarget,
+} from '@onday/shared';
+import { requireSupabase, supabase } from './supabase';
+
+export interface ReminderData {
+  targets: ReminderTarget[];
+  prefs: ReminderPrefs;
+  overrides: Record<string, ReminderOverride>;
+}
+
+/* ── 미리보기: 화면 안에서만 바뀌는 설정 (새로 고치면 처음으로) ── */
+let demoPrefs: ReminderPrefs = { ...DEFAULT_REMINDER_PREFS };
+const demoOverrides: Record<string, ReminderOverride> = {};
+
+function demoTargets(): ReminderTarget[] {
+  const today = kstDateKey(new Date());
+  const yearsAgo = (d: string, n: number) => `${+d.slice(0, 4) - n}${d.slice(4)}`;
+  return [
+    { kind: 'item', id: 'd1', title: '박지훈님 결혼식', date: addDays(today, 7), eventType: 'wedding', mode: 'celebration', to: '/e/demo' },
+    { kind: 'item', id: 'd4', title: '회사 동기 개업', date: addDays(today, 14), eventType: 'opening', mode: 'celebration' },
+    { kind: 'item', id: 'd2', title: '이영희님 부친상', date: addDays(today, -3), eventType: 'funeral', mode: 'condolence', to: '/e/demo-funeral' },
+    { kind: 'item', id: 'd5', title: '할아버지 (故 김영수님)', date: yearsAgo(addDays(today, 7), 3), eventType: 'funeral', mode: 'condolence' },
+    { kind: 'event', id: 'demo', title: '김민수 ♥ 이지은 결혼식', date: '2027-05-01', eventType: 'wedding', mode: 'celebration', to: '/host/events/demo' },
+    { kind: 'event', id: 'demo-old', title: '부모님 결혼식', date: yearsAgo(addDays(today, 30), 35), eventType: 'wedding', mode: 'celebration' },
+  ];
+}
+
+export async function loadReminderData(): Promise<ReminderData> {
+  if (!supabase) return { targets: demoTargets(), prefs: demoPrefs, overrides: { ...demoOverrides } };
+  const [ev, items, prefs, ov] = await Promise.all([
+    supabase.from('events').select('id, title, type, mode, starts_at'),
+    supabase.from('calendar_items').select('*'),
+    supabase.from('reminder_prefs').select('dday_offsets, annual_offsets').maybeSingle(),
+    supabase.from('reminder_overrides').select('target_kind, target_id, dday_offsets, annual_offsets'),
+  ]);
+  const targets: ReminderTarget[] = [
+    ...((ev.data ?? []) as Array<{ id: string; title: string; type: EventType; mode: EventMode; starts_at: string }>).map((e) => ({
+      kind: 'event' as const,
+      id: e.id,
+      title: e.title,
+      date: kstDateKey(e.starts_at),
+      eventType: e.type,
+      mode: e.mode,
+      to: `/host/events/${e.id}`,
+    })),
+    ...((items.data ?? []) as CalendarItem[]).map((c) => ({
+      kind: 'item' as const,
+      id: c.id,
+      title: c.title,
+      date: kstDateKey(c.starts_at),
+      eventType: c.event_type,
+      mode: c.mode,
+      to: c.event_slug ? `/e/${c.event_slug}` : undefined,
+    })),
+  ];
+  const overrides: Record<string, ReminderOverride> = {};
+  for (const o of (ov.data ?? []) as Array<{ target_kind: 'event' | 'item'; target_id: string; dday_offsets: number[] | null; annual_offsets: number[] | null }>) {
+    overrides[`${o.target_kind}:${o.target_id}`] = { dday: o.dday_offsets, annual: o.annual_offsets };
+  }
+  return {
+    targets,
+    prefs: prefs.data ? { dday: prefs.data.dday_offsets as number[], annual: prefs.data.annual_offsets as number[] } : { ...DEFAULT_REMINDER_PREFS },
+    overrides,
+  };
+}
+
+export async function savePrefs(p: ReminderPrefs): Promise<boolean> {
+  if (!supabase) {
+    demoPrefs = p;
+    return true;
+  }
+  const sb = requireSupabase();
+  const uid = (await sb.auth.getUser()).data.user?.id;
+  if (!uid) return false;
+  const { error } = await sb
+    .from('reminder_prefs')
+    .upsert({ user_id: uid, dday_offsets: p.dday, annual_offsets: p.annual, updated_at: new Date().toISOString() });
+  return !error;
+}
+
+/** o가 null이면 따로 설정을 지워 기본값을 따르게 한다 */
+export async function saveOverride(t: Pick<ReminderTarget, 'kind' | 'id'>, o: ReminderOverride | null): Promise<boolean> {
+  const key = targetKey(t);
+  if (!supabase) {
+    if (o) demoOverrides[key] = o;
+    else delete demoOverrides[key];
+    return true;
+  }
+  const sb = requireSupabase();
+  const uid = (await sb.auth.getUser()).data.user?.id;
+  if (!uid) return false;
+  if (!o) {
+    const { error } = await sb.from('reminder_overrides').delete().match({ owner_id: uid, target_kind: t.kind, target_id: t.id });
+    return !error;
+  }
+  const { error } = await sb.from('reminder_overrides').upsert({
+    owner_id: uid,
+    target_kind: t.kind,
+    target_id: t.id,
+    dday_offsets: o.dday,
+    annual_offsets: o.annual,
+    updated_at: new Date().toISOString(),
+  });
+  return !error;
+}

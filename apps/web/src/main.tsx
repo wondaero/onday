@@ -23,6 +23,8 @@ import { DashboardPage } from './pages/host/DashboardPage';
 import { EventFormPage } from './pages/host/EventFormPage';
 import { EventDetailPage } from './pages/host/EventDetailPage';
 import { ReconcilePage } from './pages/host/ReconcilePage';
+import { NotificationsPage } from './pages/host/NotificationsPage';
+import { ReminderSettingsPage } from './pages/host/ReminderSettingsPage';
 import { LedgerPage } from './pages/host/LedgerPage';
 import { NotifyPage } from './pages/host/NotifyPage';
 import { InstallGuidePage } from './pages/host/InstallGuidePage';
@@ -62,6 +64,8 @@ const router = createBrowserRouter([
       { path: 'ledger', element: <LedgerPage /> },
       { path: 'calendar', element: <Navigate to="/host" replace /> },
       { path: 'install', element: <InstallGuidePage /> },
+      { path: 'notifications', element: <NotificationsPage /> },
+      { path: 'notifications/settings', element: <ReminderSettingsPage /> },
     ],
   },
   { path: '*', element: <main className="page"><h1>페이지를 찾을 수 없습니다</h1></main> },

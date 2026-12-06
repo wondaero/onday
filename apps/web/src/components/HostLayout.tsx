@@ -10,9 +10,14 @@ export function HostLayout() {
         <Link to="/host" className="brand">
           {BRAND.name}
         </Link>
-        <Link to="/host/install" className="small">
-          앱처럼 쓰기
-        </Link>
+        <div className="topbar-links">
+          <Link to="/host/install" className="small">
+            앱처럼 쓰기
+          </Link>
+          <NavLink to="/host/notifications" className="topbar-bell">
+            알림
+          </NavLink>
+        </div>
       </div>
       {!supabase && (
         <p className="demo-banner" role="status">

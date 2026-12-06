@@ -334,3 +334,24 @@ select restore_contribution(:'cid'::uuid);
 select count(*) as host_received_after_restore_1 from ledger_entries where contribution_id = :'cid' and direction = 'received';
 select removed_at is null as restored, note as note_kept from contribution_reviews where contribution_id = :'cid';
 reset role;
+
+-- 알림 설정: 본인만, 허용된 값만
+set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+insert into reminder_prefs (user_id, dday_offsets, annual_offsets) values (auth.uid(), '{30,1}', '{0}') returning dday_offsets, annual_offsets;
+insert into calendar_items (owner_id, title, starts_at) values (auth.uid(), '할머니 기일', '2025-03-01') returning id as rem_item \gset
+insert into reminder_overrides (owner_id, target_kind, target_id, annual_offsets) values (auth.uid(), 'item', :'rem_item', '{}');
+do $$ begin
+  insert into public.reminder_prefs (user_id, dday_offsets) values ('11111111-1111-1111-1111-111111111111', '{7}');
+  raise exception 'should fail';
+exception when insufficient_privilege then raise notice 'other user prefs blocked ok'; end $$;
+do $$ begin
+  update public.reminder_prefs set dday_offsets = '{5}' where user_id = auth.uid();
+  raise exception 'should fail';
+exception when check_violation then raise notice 'bad offset rejected ok'; end $$;
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select count(*) as others_see_prefs_0 from reminder_prefs;
+select count(*) as others_see_overrides_0 from reminder_overrides;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+delete from calendar_items where id = :'rem_item';
+select count(*) as override_cleaned_0 from reminder_overrides;
+reset role;

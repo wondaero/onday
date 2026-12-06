@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { computeReminders, kstDateKey } from '@onday/shared';
 import { useAuth } from '../lib/auth';
+import { loadReminderData } from '../lib/reminders';
 import { useQuery } from '../lib/useQuery';
 import { fetchLinkRequests } from '../pages/LinkRequestsPage';
 import { FOLLOWUPS_ID, type FollowupsState } from './GiftFollowups';
@@ -16,15 +18,19 @@ interface NoticeItem {
 /**
  * 첫 화면(달력) 위 알림을 한 상자로 합친다.
  * 1건이면 그대로, 여러 건이면 "가장 최근 것 외 N건". 누르면 펼쳐서 각 줄을 누르면 상세로.
- * 순서: 다녀온 곳(최근 행사부터) → 나를 장부에 적어 둔 분 → 전화번호 등록
+ * 순서: 오늘 알림 → 다녀온 곳(최근 행사부터) → 나를 장부에 적어 둔 분 → 전화번호 등록
  */
 export function HostNotices({ followups }: { followups: FollowupsState }) {
   const { profile } = useAuth();
   const { data: linkReqs } = useQuery(fetchLinkRequests, []);
+  const { data: rem } = useQuery(loadReminderData, []);
   const [open, setOpen] = useState(false);
+  const today = kstDateKey(new Date());
+  const todays = rem ? computeReminders(rem.targets, rem.prefs, rem.overrides, today, today) : [];
   const pendingLinks = (linkReqs ?? []).filter((r) => r.status === 'pending').length;
 
   const items: NoticeItem[] = [
+    ...todays.map((r) => ({ key: `r:${r.key}`, text: r.label, to: '/host/notifications' })),
     ...[...followups.items]
       .sort((a, b) => b.starts_at.localeCompare(a.starts_at))
       .map((c) => ({ key: `f:${c.id}`, text: `${c.title} · 얼마 하셨어요?`, scrollTo: `followup-${c.id}` })),
@@ -82,6 +88,12 @@ export function HostNotices({ followups }: { followups: FollowupsState }) {
               <Row it={it} />
             </li>
           ))}
+          <li>
+            <Link className="notice-row" to="/host/notifications">
+              <b>알림 전체 보기</b>
+              <span aria-hidden="true">›</span>
+            </Link>
+          </li>
         </ul>
       )}
     </div>

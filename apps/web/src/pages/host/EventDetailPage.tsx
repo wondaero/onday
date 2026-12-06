@@ -101,6 +101,9 @@ export function EventDetailPage() {
         <Link className="btn btn-primary btn-block" to={`/host/events/${ev.id}/reconcile`}>
           받은 내역 확인하기
         </Link>
+        <Link className="btn btn-block" to={`/host/notifications/settings?target=event:${ev.id}`}>
+          이 행사 알림 설정
+        </Link>
         <Link className="btn btn-block" to={`/host/events/${ev.id}/notify`}>
           알릴 사람 고르기
         </Link>

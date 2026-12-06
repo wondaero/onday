@@ -1,0 +1,89 @@
+import { Link } from 'react-router';
+import { addDays, computeReminders, kstDateKey, type Reminder } from '@onday/shared';
+import { useQuery } from '../../lib/useQuery';
+import { loadReminderData } from '../../lib/reminders';
+
+const PAST_DAYS = 14;
+const AHEAD_DAYS = 60;
+
+const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
+
+/** 알림 목록: 오늘 · 다가오는 알림(60일) · 지난 알림(14일) */
+export function NotificationsPage() {
+  const { data } = useQuery(loadReminderData, []);
+  const today = kstDateKey(new Date());
+
+  if (!data) return <p className="page muted">불러오는 중…</p>;
+  const all = computeReminders(data.targets, data.prefs, data.overrides, addDays(today, -PAST_DAYS), addDays(today, AHEAD_DAYS));
+  const todays = all.filter((r) => r.fireDate === today);
+  const upcoming = all.filter((r) => r.fireDate > today);
+  const past = all.filter((r) => r.fireDate < today).reverse();
+
+  return (
+    <main className="page">
+      <div className="page-head">
+        <h1>알림</h1>
+        <Link className="btn" to="/host/notifications/settings">
+          알림 설정
+        </Link>
+      </div>
+
+      <Group title="오늘" list={todays} empty="오늘 알림은 없어요." />
+      <Group title={`다가오는 알림 · ${AHEAD_DAYS}일`} list={upcoming} empty="다가오는 알림이 없어요." />
+      {past.length > 0 && <Group title="지난 알림 · 2주" list={past} muted />}
+
+      <p className="small muted" style={{ marginTop: 'var(--space-5)' }}>
+        내 행사와 달력에 적어 둔 일정을 기준으로 알려 드려요. 휴대폰 알림(푸시)은 서버 연결 뒤에 켜져요.
+      </p>
+    </main>
+  );
+}
+
+function Group({ title, list, empty, muted }: { title: string; list: Reminder[]; empty?: string; muted?: boolean }) {
+  return (
+    <section>
+      <h2>{title}</h2>
+      {list.length === 0 ? (
+        <p className="muted">{empty}</p>
+      ) : (
+        <ul className={`list reminder-list${muted ? ' is-past' : ''}`}>
+          {list.map((r) => (
+            <li key={r.key} data-mode={r.target.mode}>
+              <ReminderRow r={r} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function ReminderRow({ r }: { r: Reminder }) {
+  const body = (
+    <>
+      <span className="reminder-date">{md(r.fireDate)}</span>
+      <span className="reminder-body">
+        <span className="row-title">
+          <b>{r.target.title}</b>
+          {r.type === 'annual' && <span className="badge">매년</span>}
+        </span>
+        <span className="small muted">
+          {r.type === 'annual' ? `${md(r.onDate)} ${r.target.eventType === 'funeral' ? '기일' : '기념일'}` : `${md(r.onDate)} 행사`} ·{' '}
+          {r.label.split(' · ').slice(1).join(' · ')}
+        </span>
+      </span>
+      {r.target.to && (
+        <span className="row-chevron" aria-hidden="true">
+          ›
+        </span>
+      )}
+    </>
+  );
+  return r.target.to ? (
+    <Link className="reminder-row" to={r.target.to}>
+      {body}
+    </Link>
+  ) : (
+    <div className="reminder-row">{body}</div>
+  );
+}
