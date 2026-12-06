@@ -28,6 +28,7 @@ export interface PersonRow {
 export type PeopleFilter = 'all' | 'excluded' | 'notify' | 'recent5';
 export interface PeopleQuery {
   q?: string;
+  /** null = 전체, '' = 관계 없는 분만 */
   group?: string | null;
   filter?: PeopleFilter;
   order?: 'name' | 'given';
@@ -109,7 +110,7 @@ export async function fetchPeople(query: PeopleQuery, from: number, pageSize = P
     const old = fiveYearsAgo();
     const rows = demoRows()
       .filter((p) => !q || `${p.name} ${p.group_label ?? ''}`.includes(q))
-      .filter((p) => !query.group || p.group_label === query.group)
+      .filter((p) => (query.group == null ? true : query.group === '' ? !p.group_label : p.group_label === query.group)) // '' = 관계 없음
       .filter((p) => (filter === 'excluded' ? p.notify_excluded : filter === 'notify' ? !p.notify_excluded : filter === 'recent5' ? !p.notify_excluded && !!p.last_date && p.last_date >= old : true))
       .sort((a, b) =>
         order === 'given'

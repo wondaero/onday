@@ -1602,3 +1602,49 @@ a.row-main {
   background: var(--color-accent-soft);
   color: var(--color-accent);
 }
+
+/* 알릴 분 고르기: 관계별 묶음 */
+.notify-groups {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+}
+.notify-group {
+  border-bottom: 1px solid var(--color-border);
+}
+.notify-group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+}
+.notify-group-check {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-min);
+  cursor: pointer;
+}
+.notify-group-check input {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.notify-group-n {
+  color: var(--color-primary);
+}
+.notify-group-open {
+  flex: none;
+}
+.notify-people {
+  margin: 0 0 var(--space-2) var(--space-5);
+}
+.notify-final summary {
+  min-height: var(--touch-min);
+  cursor: pointer;
+  font-weight: 700;
+}
+.notify-groups input[type='checkbox'] {
+  accent-color: var(--color-primary);
+}

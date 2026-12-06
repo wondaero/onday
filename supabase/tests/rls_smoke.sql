@@ -582,3 +582,42 @@ select count(*) >= 15 as wrapped_policies_many from pg_policies where schemaname
 select coalesce(string_agg(p.proname, ','), '') as anon_exec_only_public
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
  where n.nspname = 'public' and p.prokind = 'f' and p.proname <> 'rls_auto_enable' and has_function_privilege('anon', p.oid, 'execute');
+
+-- 알릴 분 고르기: 관계별 + 최종 명단은 서버에서 (장부 전체를 받지 않는다)
+reset role;
+insert into auth.users (id, raw_user_meta_data) values ('55555555-5555-5555-5555-555555555555', '{"nickname":"알림"}');
+set role authenticated; set request.jwt.claim.sub = '55555555-5555-5555-5555-555555555555';
+insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount, group_label, event_date) values (auth.uid(), '회사갑', '01055550001', 'given', 50000, '회사', '2025-01-01');
+insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount, group_label, event_date) values (auth.uid(), '회사갑', '01055550001', 'received', 70000, '회사', '2026-01-01');
+insert into ledger_entries (owner_id, counterpart_name, direction, amount, group_label) values (auth.uid(), '회사을', 'given', 30000, '회사');
+insert into ledger_entries (owner_id, counterpart_name, direction, amount, group_label) values (auth.uid(), '회사병', 'given', 30000, '회사');
+insert into ledger_entries (owner_id, counterpart_name, direction, amount, group_label) values (auth.uid(), '회사제외', 'given', 30000, '회사');
+insert into ledger_entries (owner_id, counterpart_name, direction, amount) values (auth.uid(), '무관계갑', 'given', 10000);
+insert into ledger_entries (owner_id, counterpart_name, direction, amount) values (auth.uid(), '무관계을', 'given', 10000);
+update contacts set notify_excluded = true where name = '회사제외';
+-- 관계 없는 분만 ('')
+select count(*) as no_group_2 from my_people(p_group => '', p_filter => 'notify');
+-- 회사 전체(알림 제외 빠짐) - 회사병 + 무관계갑 = 3명
+select contact_id as n_byeong from ledger_entries where counterpart_name = '회사병' \gset
+select contact_id as n_mu from ledger_entries where counterpart_name = '무관계갑' \gset
+select string_agg(name, ',' order by name) as recipients, max(total) as total_3
+  from notify_recipients(array['회사'], array[:'n_mu'::uuid], array[:'n_byeong'::uuid]);
+-- 이력 최근 3건까지, 최신 것 먼저 · 번호
+select jsonb_array_length(history) as history_2, history->0->>'direction' = 'received' as newest_first, phone as phone_kept
+  from notify_recipients(array['회사']) where name = '회사갑';
+-- 관계 없음 전체 = 2명 · 1000명씩
+select count(*) as all_none_2 from notify_recipients(array['']);
+select count(*) as offset_page_1 from notify_recipients(array['회사', ''], p_offset => 4);
+-- 지난번 보낸 명단: 번호로 잇고, 번호 없이 보낸 이름은 그 이름이 한 분일 때만
+insert into events (owner_id, type, mode, title, starts_at) values (auth.uid(), 'funeral', 'condolence', '지난 부고', '2025-01-01 00:30+09') returning id as n_ev \gset
+insert into notifications_sent (event_id, recipient_name, recipient_phone) values (:'n_ev', '이름바뀜', '01055550001');
+insert into notifications_sent (event_id, recipient_name) values (:'n_ev', '무관계을');
+insert into notifications_sent (event_id, recipient_name) values (:'n_ev', '없는사람');
+select string_agg(k.name, ',' order by k.name) as prev_matched from prev_notify_contacts(:'n_ev') p join contacts k on k.id = p.id;
+insert into ledger_entries (owner_id, counterpart_name, direction, amount) values (auth.uid(), '무관계을', 'given', 5000);
+select count(*) as prev_same_name_skipped_1 from prev_notify_contacts(:'n_ev');
+-- 남의 것은 안 보인다
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select count(*) as others_recipients_0 from notify_recipients(array['회사', '']) where name like '회사%' or name like '무관계%';
+select count(*) as others_prev_0 from prev_notify_contacts(:'n_ev');
+reset role;

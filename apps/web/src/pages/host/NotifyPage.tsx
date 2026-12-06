@@ -1,27 +1,38 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import {
-  describeHistoryForRecipient,
-  formatPhone,
-  formatWonShort,
-  normalizePhone,
-  type Contact,
-  type LedgerEntry,
-  type OndayEvent,
-  type PublicEvent,
-} from '@onday/shared';
-import { groupCounterparts, historySnapshot, type Counterpart } from '../../lib/counterparts';
+import { describeHistoryForRecipient, formatPhone, formatWonShort, normalizePhone, type OndayEvent, type PublicEvent } from '@onday/shared';
 import { useAuth } from '../../lib/auth';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
 import { useEventMode } from '../../lib/theme';
+import { useDebounced } from '../../lib/useDebounced';
+import { usePaged } from '../../lib/usePaged';
+import { PagedStatus } from '../../components/PagedStatus';
 import { EventInfo } from '../../components/EventInfo';
 import { appUrl } from '../../lib/url';
 import { KakaoShareButton } from '../../components/KakaoShareButton';
 import { formatEventDate } from '../../components/EventInfo';
-import { DEMO_EVENTS, DEMO_LEDGER } from '../../lib/demo';
+import { DEMO_EVENTS } from '../../lib/demo';
+import {
+  NOTIFY_PAGE,
+  emptySelection,
+  fetchGroupPeople,
+  fetchNotifyGroups,
+  groupKey,
+  groupPicked,
+  isPicked,
+  pickedCount,
+  prevNotifySelection,
+  resolveRecipients,
+  searchNotifyPeople,
+  setGroup,
+  togglePerson,
+  type NotifyGroup,
+  type PersonRow,
+  type Recipient,
+  type Selection,
+} from '../../lib/notify';
 
-type Filter = { kind: 'all' } | { kind: 'recent5' } | { kind: 'group'; group: string };
 type Step = 'select' | 'confirm' | 'sent';
 interface Sent {
   name: string;
@@ -29,17 +40,20 @@ interface Sent {
   url: string;
 }
 
-/** 예시 화면: 예시 행사 + 예시 장부 */
-function demoData() {
+/** 예시 화면: 예시 행사 */
+function demoEvent() {
   const d = DEMO_EVENTS.demo!;
-  const event = { ...d, id: 'demo', owner_id: 'demo-owner', public_slug: d.slug, join_token: 'demo', cover_photo_path: null, thanks_message: null, created_at: '' } as unknown as OndayEvent;
-  return { event, people: groupCounterparts(DEMO_LEDGER), prevSent: [] as Array<{ event_id: string; recipient_name: string; recipient_phone: string | null }> };
+  return { ...d, id: 'demo', owner_id: 'demo-owner', public_slug: d.slug, join_token: 'demo', cover_photo_path: null, thanks_message: null, created_at: '' } as unknown as OndayEvent;
 }
 
+/** 한 번에 넣는 알림 수 (요청 하나를 너무 크게 만들지 않게) */
+const INSERT_CHUNK = 500;
+
 /**
- * 알림 보낼 명단 선택 → 미리보기·인원 재확인 → 공유 링크 발송
- * 기본은 전부 체크 해제. MVP 발송 수단은 공유 링크(카카오톡/문자 공유)뿐.
- * 지인 목록에서 '알림 제외'한 분은 명단에 나오지 않는다.
+ * 알릴 분 고르기 → 미리보기·인원 재확인 → 공유 링크 발송.
+ * 관계(그룹)별로 묶어 보여 준다: 그룹 이름·인원만 먼저 받고, 펼친 그룹만 100명씩 (장부 전체를 받지 않는다).
+ * 그룹 전체 선택 + 몇 분 빼기가 되고, 보내기 전에 서버가 최종 명단을 확정한다 (안 펼친 분까지 정확히).
+ * 기본은 아무도 안 고름. 지인에서 '알림 제외'한 분은 나오지 않는다. 관계 없는 분은 맨 아래.
  * ?first=1: 행사를 막 만든 뒤 이어서 온 경우. '나중에 보내기'로 행사 화면으로 간다.
  */
 export function NotifyPage() {
@@ -49,105 +63,116 @@ export function NotifyPage() {
   const navigate = useNavigate();
   const { profile } = useAuth();
   const { data } = useQuery(async () => {
-    if (!supabase) return demoData();
-    const [ev, ledger, contacts, prevSent] = await Promise.all([
-      supabase.from('events').select('*').eq('id', id).single(),
-      supabase.from('ledger_entries').select('*'),
-      supabase.from('contacts').select('*'),
-      // 조의 모드 빠른 선택용: 다른 행사에서 보낸 명단 중 가장 최근 행사
-      supabase.from('notifications_sent').select('event_id, recipient_name, recipient_phone, sent_at').neq('event_id', id).order('sent_at', { ascending: false }).limit(500),
-    ]);
-    return {
-      event: ev.data as OndayEvent,
-      people: groupCounterparts((ledger.data ?? []) as LedgerEntry[], { contacts: (contacts.data ?? []) as Contact[] }),
-      prevSent: (prevSent.data ?? []) as Array<{ event_id: string; recipient_name: string; recipient_phone: string | null }>,
-    };
+    if (!supabase) return { event: demoEvent() };
+    const ev = await supabase.from('events').select('*').eq('id', id).single();
+    if (ev.error) throw ev.error;
+    return { event: ev.data as OndayEvent };
   }, [id]);
+  const groupsQ = useQuery(fetchNotifyGroups, []);
   useEventMode(data?.event.mode);
 
-  const [checked, setChecked] = useState<Set<string>>(new Set());
-  const [filter, setFilter] = useState<Filter>({ kind: 'all' });
-  const [extra, setExtra] = useState<Counterpart[]>([]); // 장부에 없는 사람 직접 추가
+  const [sel, setSel] = useState<Selection>(emptySelection);
+  const [extra, setExtra] = useState<Recipient[]>([]); // 장부에 없는 분 직접 추가
+  const [opened, setOpened] = useState<Set<string>>(new Set());
+  const [q, setQ] = useState('');
+  const dq = useDebounced(q.trim());
   const [step, setStep] = useState<Step>('select');
+  const [list, setList] = useState<Recipient[]>([]); // 서버가 확정한 최종 명단
   const [sent, setSent] = useState<Sent[]>([]);
   const [busy, setBusy] = useState(false);
 
-  const people = useMemo(() => [...extra, ...(data?.people ?? []).filter((p) => !p.excluded)], [extra, data]);
-  const excludedCount = data?.people.filter((p) => p.excluded).length ?? 0;
-  const groups = useMemo(() => [...new Set(people.map((p) => p.group).filter(Boolean))] as string[], [people]);
-  const visible = people.filter((p) =>
-    filter.kind === 'all' ? true : filter.kind === 'recent5' ? !p.stale : p.group === filter.group,
-  );
-  const selected = people.filter((p) => checked.has(p.key));
+  const groups = groupsQ.data?.groups ?? [];
+  const count = pickedCount(sel, groups) + extra.length;
 
-  if (!data) return <p className="page muted">불러오는 중…</p>;
+  if (!data || !groupsQ.data) return <p className="page muted">불러오는 중…</p>;
   const condolence = data.event.mode === 'condolence';
 
-  const toggle = (k: string) =>
-    setChecked((prev) => {
-      const next = new Set(prev);
-      if (next.has(k)) next.delete(k);
-      else next.add(k);
-      return next;
-    });
-  const setMany = (keys: string[], on: boolean) =>
-    setChecked((prev) => {
-      const next = new Set(prev);
-      keys.forEach((k) => (on ? next.add(k) : next.delete(k)));
-      return next;
-    });
+  async function selectPreviousList() {
+    if (!supabase) return alert('예시 화면에서는 지난 명단이 없어요.');
+    try {
+      const prev = await prevNotifySelection(id);
+      if (!prev || prev.include.size === 0) return alert('이전에 알림을 보낸 기록이 없어요.');
+      setSel(prev);
+    } catch {
+      alert('지난 명단을 불러오지 못했어요.');
+    }
+  }
 
-  function selectPreviousList() {
-    const lastEventId = data!.prevSent[0]?.event_id;
-    if (!lastEventId) return alert('이전에 알림을 보낸 기록이 없습니다.');
-    const prev = data!.prevSent.filter((s) => s.event_id === lastEventId);
-    const phones = new Set(prev.map((s) => s.recipient_phone && normalizePhone(s.recipient_phone)).filter(Boolean));
-    const names = new Set(prev.map((s) => s.recipient_name));
-    setChecked(new Set(people.filter((p) => (p.phone && phones.has(normalizePhone(p.phone))) || names.has(p.name)).map((p) => p.key)));
+  async function preview() {
+    setBusy(true);
+    try {
+      const rs = await resolveRecipients(sel);
+      setList([...extra, ...rs]);
+      setStep('confirm');
+    } catch {
+      alert('명단을 확인하지 못했어요. 잠시 뒤 다시 해 주세요.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function send() {
     if (!supabase) {
       alert('예시 화면이라 실제로 보내지 않아요.');
-      setSent(selected.map((p) => ({ name: p.name, phone: p.phone, url: appUrl('/i/demo') })));
+      setSent(list.map((p) => ({ name: p.name, phone: p.phone, url: appUrl('/i/demo') })));
       return setStep('sent');
     }
     setBusy(true);
-    const rows = selected.map((p) => ({
-      event_id: id,
-      recipient_name: p.name,
-      recipient_phone: p.phone,
-      recipient_profile_id: p.profileId,
-      channel: 'share_link' as const,
-      history: historySnapshot(p),
-    }));
-    const { data: inserted, error } = await requireSupabase().from('notifications_sent').insert(rows).select('recipient_name, recipient_phone, token');
+    const out: Sent[] = [];
+    try {
+      for (let i = 0; i < list.length; i += INSERT_CHUNK) {
+        const rows = list.slice(i, i + INSERT_CHUNK).map((p) => ({
+          event_id: id,
+          recipient_name: p.name,
+          recipient_phone: p.phone,
+          recipient_profile_id: p.profile_id,
+          channel: 'share_link' as const,
+          history: p.history,
+        }));
+        const { data: inserted, error } = await requireSupabase().from('notifications_sent').insert(rows).select('recipient_name, recipient_phone, token');
+        if (error || !inserted) throw error;
+        out.push(...inserted.map((r) => ({ name: r.recipient_name as string, phone: r.recipient_phone as string | null, url: appUrl(`/i/${r.token}`) })));
+      }
+    } catch {
+      setBusy(false);
+      if (out.length) {
+        // 일부만 준비됐으면 그만큼은 보여 준다 (다시 누르면 같은 분께 링크가 또 생기므로)
+        alert(`${out.length}명까지만 준비했어요. 나머지는 잠시 뒤 '명단 고치기'에서 다시 골라 주세요.`);
+        setSent(out);
+        return setStep('sent');
+      }
+      return alert('발송 준비에 실패했습니다.');
+    }
     setBusy(false);
-    if (error || !inserted) return alert('발송 준비에 실패했습니다.');
-    setSent(inserted.map((r) => ({ name: r.recipient_name, phone: r.recipient_phone, url: appUrl(`/i/${r.token}`) })));
+    setSent(out);
     setStep('sent');
   }
 
   const senderName = profile?.name ?? '나';
   const previewEvent: PublicEvent = { ...data.event, slug: data.event.public_slug, sides: [] };
-  const sample = selected[0];
+  const sample = list.find((r) => r.history.length > 0) ?? list[0];
 
   if (step === 'confirm')
     return (
       <main className="page">
         <h1>보내기 전 확인</h1>
         <p>
-          <b>{selected.length}명</b>에게 보냅니다.
+          <b>{list.length}명</b>에게 보냅니다.
         </p>
+        {list.length !== count && <p className="small muted">고르는 사이 지인 목록이 바뀌어 {list.length}명으로 확정했어요.</p>}
+        <details className="card notify-final">
+          <summary>받는 분 {list.length}명 보기</summary>
+          <p className="small">{list.map((r) => r.name).join(', ')}</p>
+        </details>
         <h2>받는 분이 보게 될 화면</h2>
         <div style={{ border: '2px dashed var(--color-border)', borderRadius: 'var(--radius-lg)', padding: 'var(--space-3)' }}>
           <p className="muted">{senderName}님이 소식을 전합니다.</p>
           <EventInfo event={previewEvent} />
-          {sample && historySnapshot(sample).length > 0 && (
+          {sample && sample.history.length > 0 && (
             <div className="card">
               {condolence && <p className="small muted">(조의 모드: 받는 분이 눌러야 보입니다)</p>}
               <ul>
-                {historySnapshot(sample).map((h, i) => (
+                {sample.history.map((h, i) => (
                   <li key={i}>{describeHistoryForRecipient(h, senderName)}</li>
                 ))}
               </ul>
@@ -159,8 +184,8 @@ export function NotifyPage() {
           <button className="btn" onClick={() => setStep('select')}>
             명단 고치기
           </button>
-          <button className="btn btn-primary" style={{ flex: 1 }} onClick={send} disabled={busy || selected.length === 0}>
-            {selected.length}명에게 보내기
+          <button className="btn btn-primary" style={{ flex: 1 }} onClick={send} disabled={busy || list.length === 0}>
+            {busy ? '준비하는 중…' : `${list.length}명에게 보내기`}
           </button>
         </div>
       </main>
@@ -201,6 +226,9 @@ export function NotifyPage() {
       </main>
     );
 
+  const toggle = (p: PersonRow) => setSel((s) => togglePerson(s, p.id, groupKey(p.group_label)));
+  const picked = (p: PersonRow) => isPicked(sel, p.id, groupKey(p.group_label));
+
   return (
     <main className="page">
       {first && (
@@ -212,76 +240,155 @@ export function NotifyPage() {
         </div>
       )}
       <h1>알릴 분 고르기</h1>
-      <p className="muted small">내가 마음을 보냈던 분이 먼저 보입니다.</p>
-      {excludedCount > 0 && (
+      <p className="muted small">관계별로 한꺼번에 고르거나, 펼쳐서 한 분씩 고르세요. 내가 마음을 보냈던 분이 먼저 보여요.</p>
+      {groupsQ.data.excluded > 0 && (
         <p className="muted small">
-          알림 제외한 지인 {excludedCount}명은 빠져 있어요. <Link to="/host/people">지인에서 바꾸기</Link>
+          알림 제외한 지인 {groupsQ.data.excluded}명은 빠져 있어요. <Link to="/host/people">지인에서 바꾸기</Link>
         </p>
       )}
 
       {condolence && (
-        <button className="btn btn-block" onClick={selectPreviousList} style={{ marginBottom: 'var(--space-4)' }}>
+        <button className="btn btn-block" onClick={() => void selectPreviousList()} style={{ marginBottom: 'var(--space-4)' }}>
           지난번 보낸 명단 그대로 선택
         </button>
       )}
 
-      <div className="chips" style={{ marginBottom: 'var(--space-3)' }}>
-        <button className="chip" aria-pressed={filter.kind === 'all'} onClick={() => setFilter({ kind: 'all' })}>
-          전체
-        </button>
-        <button className="chip" aria-pressed={filter.kind === 'recent5'} onClick={() => setFilter({ kind: 'recent5' })}>
-          최근 5년
-        </button>
-        {groups.map((g) => (
-          <button key={g} className="chip" aria-pressed={filter.kind === 'group' && filter.group === g} onClick={() => setFilter({ kind: 'group', group: g })}>
-            {g}
-          </button>
-        ))}
-      </div>
-      <div className="row" style={{ marginBottom: 'var(--space-2)' }}>
-        <button className="btn btn-ghost" onClick={() => setMany(visible.map((p) => p.key), true)}>
-          {filter.kind === 'group' ? `${filter.group} 전체 선택` : '보이는 사람 전체 선택'}
-        </button>
-        <button className="btn btn-ghost" onClick={() => setMany(visible.map((p) => p.key), false)}>
-          선택 해제
-        </button>
-      </div>
+      <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름·관계 찾기" aria-label="알릴 분 찾기" />
 
-      <ul className="list">
-        {visible.map((p) => (
-          <li key={p.key}>
-            <input type="checkbox" id={`cp-${p.key}`} checked={checked.has(p.key)} onChange={() => toggle(p.key)} />
-            <label htmlFor={`cp-${p.key}`} style={{ flex: 1, cursor: 'pointer' }}>
-              <b>{p.name}</b> {p.group && <span className="badge">{p.group}</span>} {p.stale && <span className="status-warn small">⚠ 5년 넘음</span>}
-              <div className="small muted">{summaryLine(p)}</div>
-            </label>
-          </li>
-        ))}
-      </ul>
+      {dq ? (
+        <SearchResults q={dq} picked={picked} toggle={toggle} />
+      ) : groups.length === 0 ? (
+        <p className="muted">아직 지인이 없어요. 아래에서 직접 추가할 수 있어요.</p>
+      ) : (
+        <ul className="notify-groups">
+          {groups.map((g) => (
+            <GroupSection
+              key={g.key}
+              g={g}
+              sel={sel}
+              open={opened.has(g.key)}
+              onOpen={() =>
+                setOpened((o) => {
+                  const n = new Set(o);
+                  if (n.has(g.key)) n.delete(g.key);
+                  else n.add(g.key);
+                  return n;
+                })
+              }
+              onAll={(on) => setSel((s) => setGroup(s, g.key, on))}
+              picked={picked}
+              toggle={toggle}
+            />
+          ))}
+        </ul>
+      )}
 
-      <AddPerson onAdd={(cp) => {
-        setExtra((prev) => [cp, ...prev]);
-        setMany([cp.key], true);
-      }} />
+      {extra.length > 0 && (
+        <ul className="list">
+          {extra.map((p) => (
+            <li key={p.id}>
+              <span style={{ flex: 1 }}>
+                <b>{p.name}</b> <span className="badge">직접 추가</span>
+                {p.phone && <div className="small muted">{formatPhone(p.phone)}</div>}
+              </span>
+              <button type="button" className="btn btn-ghost" onClick={() => setExtra((xs) => xs.filter((x) => x.id !== p.id))}>
+                빼기
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <AddPerson onAdd={(r) => setExtra((prev) => [r, ...prev])} />
 
       <div className="sticky-cta">
-        <button className="btn btn-primary btn-block" disabled={selected.length === 0} onClick={() => setStep('confirm')}>
-          {selected.length}명 선택 · 미리보기
+        <button className="btn btn-primary btn-block" disabled={count === 0 || busy} onClick={() => void preview()}>
+          {busy ? '명단 확인하는 중…' : `${count}명 선택 · 미리보기`}
         </button>
       </div>
     </main>
   );
 }
 
-function summaryLine(p: Counterpart): string {
-  const e = p.lastGiven ?? p.lastReceived;
-  if (!e) return '직접 추가';
-  const what = e.amount != null ? formatWonShort(e.amount) : (e.gift_note ?? '');
-  const when = e.event_date ? e.event_date.slice(0, 7).replace('-', '.') : '';
-  return `${e.direction === 'given' ? '내가' : '나에게'} ${what} · ${when}`;
+/** 그룹 한 줄: 전체 선택 체크 + 펼치기. 펼치면 그 그룹만 100명씩 */
+function GroupSection({
+  g, sel, open, onOpen, onAll, picked, toggle,
+}: {
+  g: NotifyGroup; sel: Selection; open: boolean; onOpen: () => void; onAll: (on: boolean) => void;
+  picked: (p: PersonRow) => boolean; toggle: (p: PersonRow) => void;
+}) {
+  const n = groupPicked(sel, g);
+  const all = n === g.n;
+  return (
+    <li className="notify-group">
+      <div className="notify-group-head">
+        <label className="notify-group-check">
+          <input
+            type="checkbox"
+            checked={all}
+            ref={(el) => {
+              if (el) el.indeterminate = n > 0 && !all;
+            }}
+            onChange={() => onAll(!all)}
+          />
+          <span>
+            <b>{g.label}</b> <span className="muted small">{g.n}명</span>
+            {n > 0 && !all && <span className="small notify-group-n"> · {n}명 고름</span>}
+          </span>
+        </label>
+        <button type="button" className="btn btn-ghost notify-group-open" aria-expanded={open} onClick={onOpen}>
+          {open ? '접기' : '펼치기'}
+        </button>
+      </div>
+      {open && <PeopleList load={(from) => fetchGroupPeople(g.key, from)} deps={[g.key]} picked={picked} toggle={toggle} />}
+    </li>
+  );
 }
 
-function AddPerson({ onAdd }: { onAdd: (c: Counterpart) => void }) {
+function SearchResults({ q, picked, toggle }: { q: string; picked: (p: PersonRow) => boolean; toggle: (p: PersonRow) => void }) {
+  return <PeopleList load={(from) => searchNotifyPeople(q, from)} deps={[q]} picked={picked} toggle={toggle} showGroup empty="찾는 분이 없어요." />;
+}
+
+function PeopleList({
+  load, deps, picked, toggle, showGroup, empty,
+}: {
+  load: (from: number) => Promise<PersonRow[]>; deps: unknown[]; picked: (p: PersonRow) => boolean; toggle: (p: PersonRow) => void; showGroup?: boolean; empty?: string;
+}) {
+  const list = usePaged(load, deps, { pageSize: NOTIFY_PAGE });
+  return (
+    <>
+      <ul className="list notify-people">
+        {list.items.map((p) => (
+          <li key={p.id}>
+            <input type="checkbox" id={`np-${p.id}`} checked={picked(p)} onChange={() => toggle(p)} />
+            <label htmlFor={`np-${p.id}`} style={{ flex: 1, cursor: 'pointer' }}>
+              <b>{p.name}</b> {showGroup && p.group_label && <span className="badge">{p.group_label}</span>} {isStale(p) && <span className="status-warn small">⚠ 5년 넘음</span>}
+              <div className="small muted">{summaryLine(p)}</div>
+            </label>
+          </li>
+        ))}
+        <li ref={list.endRef} aria-hidden="true" className="list-end" />
+      </ul>
+      {empty && !list.busy && !list.failed && list.items.length === 0 && <p className="small muted">{empty}</p>}
+      <PagedStatus busy={list.busy} failed={list.failed} retry={list.retry} />
+    </>
+  );
+}
+
+const fiveYearsAgo = () => {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - 5);
+  return d.toISOString().slice(0, 10);
+};
+const isStale = (p: PersonRow) => !!p.last_date && p.last_date < fiveYearsAgo();
+
+function summaryLine(p: PersonRow): string {
+  if (!p.last_direction) return '기록 없음';
+  const what = p.last_amount != null ? formatWonShort(p.last_amount) : (p.last_gift_note ?? '');
+  const when = p.last_event_date ? p.last_event_date.slice(0, 7).replace('-', '.') : '';
+  return [`${p.last_direction === 'given' ? '내가' : '나에게'} ${what}`.trim(), when].filter(Boolean).join(' · ');
+}
+
+function AddPerson({ onAdd }: { onAdd: (r: Recipient) => void }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   return (
@@ -301,7 +408,7 @@ function AddPerson({ onAdd }: { onAdd: (c: Counterpart) => void }) {
         onClick={() => {
           if (!name.trim()) return;
           const ph = phone ? normalizePhone(phone) : null;
-          onAdd({ key: `x:${name}:${ph ?? Date.now()}`, contactId: null, name: name.trim(), phone: ph, profileId: null, group: null, lastGiven: null, lastReceived: null, lastDate: null, stale: false, excluded: false, entries: [] });
+          onAdd({ id: `x:${name.trim()}:${ph ?? Date.now()}`, name: name.trim(), phone: ph, profile_id: null, group_label: null, history: [] });
           setName('');
           setPhone('');
         }}
