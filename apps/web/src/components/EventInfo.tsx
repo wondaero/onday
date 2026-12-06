@@ -20,7 +20,7 @@ export function EventInfo({ event }: { event: PublicEvent }) {
     event.map_url ??
     (event.venue_address ? `https://map.naver.com/p/search/${encodeURIComponent(event.venue_address)}` : null);
   return (
-    <header className="card">
+    <header className="card event-info">
       <p className="muted small" style={{ marginBottom: 'var(--space-1)' }}>
         {eventTypeLabel(event.type, event.custom_type)}
       </p>
@@ -32,18 +32,20 @@ export function EventInfo({ event }: { event: PublicEvent }) {
           {event.venue_address && <span className="muted small"> · {event.venue_address}</span>}
         </p>
       )}
-      <div className="stack">
-        {event.detail_url && (
-          <a className="btn btn-block" href={event.detail_url} target="_blank" rel="noopener noreferrer">
-            {detailLinkLabel(event.type)}
-          </a>
-        )}
-        {mapHref && (
-          <a className="btn btn-block" href={mapHref} target="_blank" rel="noopener noreferrer">
-            지도 보기
-          </a>
-        )}
-      </div>
+      {(event.detail_url || mapHref) && (
+        <div className="event-info-actions">
+          {event.detail_url && (
+            <a className="btn" href={event.detail_url} target="_blank" rel="noopener noreferrer">
+              {detailLinkLabel(event.type)}
+            </a>
+          )}
+          {mapHref && (
+            <a className="btn" href={mapHref} target="_blank" rel="noopener noreferrer">
+              지도 보기
+            </a>
+          )}
+        </div>
+      )}
     </header>
   );
 }

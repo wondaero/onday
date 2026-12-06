@@ -45,11 +45,11 @@ export function HomePage() {
             기억하다
           </h1>
           <p className="landing-lead">축의금·조의금, 누가 얼마 했는지 저절로 남는 경조사 장부</p>
-          <div className="stack">
+          <div className="landing-actions">
             <Link className="btn btn-primary btn-block" to="/host">
               시작하기
             </Link>
-            <Link className="btn btn-block" to="/e/demo">
+            <Link className="btn btn-ghost btn-block" to="/e/demo">
               하객 화면 미리 보기
             </Link>
           </div>
@@ -59,11 +59,8 @@ export function HomePage() {
       <section className="landing-inner">
         <h2>이런 게 편해져요</h2>
         <div className="feature-grid">
-          {FEATURES.map((f, i) => (
-            <article key={f.title} className="card feature">
-              <span className="feature-num" aria-hidden="true">
-                {i + 1}
-              </span>
+          {FEATURES.map((f) => (
+            <article key={f.title} className="feature">
               <h3>{f.title}</h3>
               <p>{f.body}</p>
             </article>

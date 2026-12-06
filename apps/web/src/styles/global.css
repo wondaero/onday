@@ -94,6 +94,19 @@ a {
   margin-top: 0;
 }
 
+.event-info h1 {
+  margin-bottom: var(--space-3);
+}
+.event-info-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.event-info-actions .btn {
+  flex: 1 1 auto;
+}
+
 .muted {
   color: var(--color-text-muted);
 }
@@ -246,8 +259,8 @@ textarea.input {
 }
 .chip[aria-pressed='true'] {
   border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
   font-weight: var(--weight-strong);
 }
 
@@ -578,56 +591,60 @@ textarea.input {
   padding: 0 var(--space-4);
 }
 .landing-hero {
-  padding: var(--space-6) 0;
-  margin-bottom: var(--space-5);
+  padding: calc(var(--space-6) + var(--space-4)) 0 var(--space-5);
+  margin-bottom: var(--space-6);
   background: linear-gradient(180deg, var(--color-surface-muted), var(--color-bg));
 }
 .landing-hero h1 {
   font-family: var(--font-title);
   font-weight: var(--weight-strong);
-  font-size: 2.75rem;
+  font-size: clamp(2.5rem, 7vw, 3.25rem);
   line-height: 1.25;
-  letter-spacing: -0.01em;
-  margin: var(--space-2) 0 var(--space-4);
+  letter-spacing: -0.02em;
+  margin: var(--space-5) 0 var(--space-4);
 }
 .landing-lead {
   font-size: var(--text-lg);
   color: var(--gray-700);
-  margin-bottom: var(--space-6);
+  max-width: 28ch;
+  margin-bottom: var(--space-5);
+}
+.landing-actions {
+  display: grid;
+  gap: var(--space-2);
 }
 .landing section {
   margin-bottom: var(--space-6);
 }
 .feature-grid {
   display: grid;
-  gap: var(--space-3);
+  column-gap: var(--space-5);
+  padding: 0 var(--space-5);
+  background: var(--color-surface);
+  border: var(--line) solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.feature {
+  padding: var(--space-4) 0;
+}
+.feature:nth-child(n + 2) {
+  border-top: var(--line) solid var(--color-border);
 }
 @media (min-width: 540px) {
   .feature-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-.feature {
-  margin: 0;
+  .feature:nth-child(2) {
+    border-top: 0;
+  }
 }
 .feature h3 {
   font-size: var(--text-lg);
-  margin: var(--space-2) 0;
+  margin-bottom: var(--space-1);
 }
 .feature p {
   margin: 0;
   color: var(--gray-700);
-}
-.feature-num {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font-weight: var(--weight-title);
 }
 .steps {
   list-style: none;
