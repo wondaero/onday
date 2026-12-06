@@ -103,22 +103,6 @@ export function LedgerPage() {
         </div>
         <p className="small muted">금액이 숫자로 적힌 기록만 더했어요.</p>
       </div>
-      {needCheckCount > 0 && (
-        <div className="notice small" style={{ marginBottom: 'var(--space-3)' }}>
-          기억이 흐려 <b>확인할 기록 {needCheckCount}건</b>. 생각나면 눌러서 날짜·금액을 채워 주세요.{' '}
-          <button type="button" className="btn btn-ghost small" style={{ minHeight: 0, padding: 0 }} onClick={() => setFilter((f) => (f === 'check' ? 'all' : 'check'))}>
-            {filter === 'check' ? '전체 보기' : '확인할 기록만 보기'}
-          </button>
-        </div>
-      )}
-      {unlinked.length > 0 && (
-        <div className="notice small" style={{ marginBottom: 'var(--space-3)' }}>
-          전화번호가 없는 분 <b>{unlinked.length}명</b>. 번호를 채워 두면 그분이 온데이에 가입했을 때 이어질 수 있어요.{' '}
-          <button type="button" className="btn btn-ghost small" style={{ minHeight: 0, padding: 0 }} onClick={() => setFilter((f) => (f === 'nophone' ? 'all' : 'nophone'))}>
-            {filter === 'nophone' ? '전체 보기' : '번호 없는 분만 보기'}
-          </button>
-        </div>
-      )}
       <input className="input" type="search" placeholder="이름·관계·메모로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="chips filter-chips" role="group" aria-label="장부 거르기">
         {(
@@ -136,6 +120,9 @@ export function LedgerPage() {
           </button>
         ))}
       </div>
+      {/* 거르기별 한 줄 도움말 (예전 안내 상자 대신) */}
+      {filter === 'check' && <p className="small" style={{ margin: '0 0 var(--space-2)' }}>기억이 흐려 적어 둔 기록이에요. 생각나면 눌러서 날짜·금액을 채우고 '확인 필요'를 풀어 주세요.</p>}
+      {filter === 'nophone' && <p className="small" style={{ margin: '0 0 var(--space-2)' }}>번호를 채워 두면 그분이 온데이에 가입했을 때 서로 이어질 수 있어요.</p>}
       {(filter !== 'all' || q) && (
         <p className="small muted" style={{ margin: '0 0 var(--space-2)' }}>
           {list.length}건 · 위 합계도 거른 기록 기준이에요.{' '}
