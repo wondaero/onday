@@ -1126,6 +1126,26 @@ textarea.input {
   text-align: left;
   cursor: pointer;
 }
+/* 개수: 제목 오른쪽 위에 얹는 동그란 배지. 빨강은 '안 읽은 알림'(종 아이콘)에만 쓰므로 여기선 브랜드 색 */
+.accordion-title {
+  position: relative;
+  padding-right: 14px;
+}
+.count-badge {
+  position: absolute;
+  top: -8px;
+  left: calc(100% - 10px);
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  line-height: 22px;
+  text-align: center;
+}
 .accordion-chevron {
   margin-left: auto;
   flex: none;
