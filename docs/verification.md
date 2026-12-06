@@ -126,6 +126,11 @@
   `20261206130000_revoke_anon_exec.sql`로 공개 페이지용 4개(get_public_event, get_invitation, get_join_info, ping)만 남김.
   (`rls_auto_enable`은 프로젝트 만들 때 'RLS 자동 켜기'로 Supabase가 만든 이벤트 트리거 함수라 건드리지 않음)
 - 프로젝트 생성 시 'Grant API access to new tables automatically'를 켰다: 마이그레이션이 표 권한을 따로 주지 않기 때문. 실제 오픈 전에 표마다 필요한 권한만 주는 마이그레이션으로 바꾸는 것을 검토.
+- 앱 연결(2026-12-06): Pages 빌드에 스테이징 주소·anon 키를 기본값으로 넣었다(`.github/workflows/pages.yml`, 저장소 Variables가 있으면 우선). 이 작업 환경에서는 GitHub Actions 변수 API가 막혀 있어 파일에 넣음.
+  anon 키는 JWT role이 anon인 것을 확인하고 넣었다. 예시(/dev)는 `VITE_SHOW_DEV=true`로 계속 연다.
+  로그인 설정: Site URL `https://wondaero.github.io/onday/`, Redirect URL에 같은 주소와 로컬(5173·4317) 추가.
+  이 작업 환경의 브라우저는 *.supabase.co에 접속하지 못해(관리 API만 허용) 브라우저→서버 호출은 휴대폰에서 확인해야 한다.
+- 이메일 로그인이 Supabase 기본값으로 켜져 있다(앱에는 이메일 화면 없음). 실제 오픈 전에 끌지 결정할 것.
 - 아직 확인 못 함: 카카오 로그인(OAuth 설정 전), Storage 정책 실제 업로드, Worker(service_role) 경유 하객 쓰기, 브라우저에서 앱 연결.
 
 ## 출처

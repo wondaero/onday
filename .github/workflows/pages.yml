@@ -32,9 +32,12 @@ jobs:
         env:
           VITE_BASE: /onday/
           VITE_STATIC_PREVIEW: 'true'
-          # Supabase를 붙이려면 저장소 Settings → Secrets and variables → Actions → Variables에 추가
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          # Supabase: 스테이징(onday-staging, 서울). 주소와 anon 키는 브라우저에 공개되는 값이다 (권한은 RLS가 막는다).
+          # 저장소 Variables에 값을 넣으면 그쪽이 우선. 비밀 키(service_role)는 절대 여기 넣지 않는다.
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://apaxlwlqhlcziblnyvbs.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFwYXhsd2xxaGxjemlibG55dmJzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1NTAyNjIsImV4cCI6MjExMjEyNjI2Mn0.Av21fOOTRZgMV_fLN3UWDJb1e7VxJDFQWgBBjBu2QrU' }}
+          # 서버를 붙여도 예시 화면(/dev)은 계속 연다
+          VITE_SHOW_DEV: 'true'
           VITE_KAKAO_JS_KEY: ${{ vars.VITE_KAKAO_JS_KEY }}
           VITE_KAKAO_SDK_INTEGRITY: ${{ vars.VITE_KAKAO_SDK_INTEGRITY }}
           VITE_KAKAO_SDK_VERSION: ${{ vars.VITE_KAKAO_SDK_VERSION }}
