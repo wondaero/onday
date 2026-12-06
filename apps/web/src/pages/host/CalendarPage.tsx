@@ -23,7 +23,7 @@ import { useQuery } from '../../lib/useQuery';
  * 날짜는 모두 한국 시간 기준.
  */
 type Kind = 'mine' | 'going' | 'ledger';
-interface CalEntry {
+export interface CalEntry {
   id: string;
   date: string; // YYYY-MM-DD (KST)
   kind: Kind;
@@ -51,10 +51,10 @@ const giftLine = (l: LedgerLite) =>
   `${l.amount != null ? formatWonShort(l.amount) : (l.gift_note ?? '')} ${l.direction === 'given' ? '냄' : '받음'}${giveMethodLabel(l) ? ` · ${giveMethodLabel(l)}` : ''}`;
 
 /** 달력에 필요한 장부 열만 (장부는 한 행사에 수백 줄이 될 수 있다) */
-type LedgerLite = Pick<LedgerEntry, 'id' | 'counterpart_name' | 'direction' | 'amount' | 'gift_note' | 'event_type' | 'event_date' | 'method' | 'method_note'>;
-const LEDGER_COLS = 'id, counterpart_name, direction, amount, gift_note, event_type, event_date, method, method_note';
+export type LedgerLite = Pick<LedgerEntry, 'id' | 'counterpart_name' | 'direction' | 'amount' | 'gift_note' | 'event_type' | 'event_date' | 'method' | 'method_note'>;
+export const LEDGER_COLS = 'id, counterpart_name, direction, amount, gift_note, event_type, event_date, method, method_note';
 
-function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: LedgerLite[]): CalEntry[] {
+export function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: LedgerLite[]): CalEntry[] {
   // 일정과 이어진 장부 기록은 일정 한 줄에 합친다 (같은 날 두 줄로 나오지 않게)
   const byId = new Map(ledger.map((l) => [l.id, l]));
   const linked = new Set(items.map((c) => c.ledger_entry_id).filter((x): x is string => !!x));
@@ -100,7 +100,7 @@ function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: LedgerLi
 }
 
 /** Supabase 미연결(미리보기)용 예시 일정: 이번 달 기준 */
-function demoEntries(): CalEntry[] {
+export function demoEntries(): CalEntry[] {
   const now = new Date();
   const ym = kstDateKey(now).slice(0, 8);
   const d = (n: number) => `${ym}${String(n).padStart(2, '0')}`;
@@ -119,7 +119,7 @@ function demoEntries(): CalEntry[] {
     G('d5', d(20), '회사 동기 개업', '오후 6:00 · 강남역 3번 출구'),
     G('d6', d(20), '사촌 돌잔치', '오후 1:00 · 예시뷔페'),
     G('d7', d(27), '대학 동기 결혼식', '오전 11:00 · 예시컨벤션'),
-    { id: 'd4', date: d(3), kind: 'ledger', title: '최수진 돌잔치', sub: '5만 원 줌', mode: 'celebration' },
+    { id: 'd4', date: d(3), kind: 'ledger', title: '최수진 돌잔치', sub: '5만 원 냄', mode: 'celebration' },
     // 다음 달 이후
     G('n1', m(1, 3), '팀장님 자녀 결혼식', '오후 2:00 · 예시호텔'),
     G('n2', m(1, 10), '고모부 칠순', '오후 6:00 · 예시한정식'),
@@ -135,7 +135,7 @@ function demoEntries(): CalEntry[] {
     G('p4', m(-2, 22), '옆집 개업', '오후 5:00'),
     G('p5', m(-3, 5), '외할머니 팔순', '오후 12:00 · 예시한정식'),
     { id: 'p6', date: m(-2, 12), kind: 'mine', title: '아버지 환갑 잔치', sub: '칠순·팔순 · 오후 12:00', mode: 'celebration' },
-    { id: 'l2', date: m(-1, 20), kind: 'ledger', title: '이정민 결혼식', sub: '10만 원 줌', mode: 'celebration' },
+    { id: 'l2', date: m(-1, 20), kind: 'ledger', title: '이정민 결혼식', sub: '10만 원 냄', mode: 'celebration' },
   ];
 }
 
@@ -482,9 +482,9 @@ function FeedGroups({ list, today, onDelete, onPick }: { list: CalEntry[]; today
 }
 
 /** 일정 추가: 지인 경조사(달력에 적기) / 내 경조사(하객용 QR 만들기) */
-function AddChooser({ date, onClose, onOthers, onMine }: { date: string; onClose: () => void; onOthers: () => void; onMine: () => void }) {
+export function AddChooser({ date, title, onClose, onOthers, onMine }: { date: string; title?: string; onClose: () => void; onOthers: () => void; onMine: () => void }) {
   return (
-    <Sheet title={`${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일에 무엇을 적을까요?`} onClose={onClose}>
+    <Sheet title={title ?? `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일에 무엇을 적을까요?`} onClose={onClose}>
       <button type="button" className="choice" onClick={onOthers}>
         <b>지인 경조사</b>
         <span className="small muted">갈 곳·부고 받은 곳을 달력에 적어 둬요</span>
@@ -497,11 +497,11 @@ function AddChooser({ date, onClose, onOthers, onMine }: { date: string; onClose
   );
 }
 
-function EntryRow({ e, showDate, onDelete }: { e: CalEntry; showDate?: boolean; onDelete?: () => void }) {
+export function EntryRow({ e, showDate, onDelete, label }: { e: CalEntry; showDate?: boolean; onDelete?: () => void; label?: string }) {
   const body = (
     <>
       <span className="badge" style={{ color: e.mode === 'condolence' ? 'var(--gray-700)' : KIND_COLOR[e.kind], flex: 'none' }}>
-        {KIND_LABEL[e.kind]}
+        {label ?? KIND_LABEL[e.kind]}
       </span>
       <div style={{ flex: 1 }}>
         <div style={{ fontWeight: 700 }}>{e.title}</div>
