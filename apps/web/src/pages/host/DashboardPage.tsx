@@ -6,7 +6,7 @@ import { useQuery } from '../../lib/useQuery';
 import { AddChooser, demoEntries, EntryRow, LEDGER_COLS, toEntries, type CalEntry, type LedgerLite } from './CalendarPage';
 
 type Filter = 'all' | 'mine' | 'going';
-const FILTER_KEY = 'onday.eventsFilter';
+const FILTER_KEY = 'onday.eventsView'; // 기본을 '내 경조사'로 바꾸며 키를 새로 (예전 '전체' 저장값을 따르지 않게)
 const FILTERS: Array<[Filter, string]> = [
   ['all', '전체'],
   ['mine', '내 경조사'],
@@ -22,7 +22,7 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const [filter, setFilterState] = useState<Filter>(() => {
     const v = localStorage.getItem(FILTER_KEY);
-    return v === 'mine' || v === 'going' ? v : 'all';
+    return v === 'all' || v === 'going' ? v : 'mine'; // 기본: 내 경조사 (지인 경조사는 달력에서도 보인다)
   });
   const setFilter = (f: Filter) => {
     localStorage.setItem(FILTER_KEY, f);
