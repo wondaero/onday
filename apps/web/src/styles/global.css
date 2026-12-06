@@ -1327,3 +1327,24 @@ textarea.input {
   background: var(--color-surface-muted);
   color: var(--color-text);
 }
+.give-open {
+  margin-top: var(--space-2);
+}
+.give-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.give-title {
+  font-weight: 700;
+}
+.give-quick {
+  margin-top: var(--space-2);
+}
+.give-sub {
+  margin: var(--space-3) 0 var(--space-2);
+  font-weight: 700;
+}
+p.small.muted.give-sub {
+  font-weight: 400;
+}

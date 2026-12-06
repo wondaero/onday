@@ -1,13 +1,12 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { EVENT_TYPES, EVENT_TYPE_META, TERMS, eventTypeLabel, kstDateKey, parseAmount, type EventType } from '@onday/shared';
 import { requireSupabase, supabase } from '../../lib/supabase';
 
-/** 마음을 어떻게 전했는지. 앞으로 있을 일정은 미리 이체만 고를 수 있다 */
-export type GiveMethod = 'none' | 'transfer' | 'in_person';
+/** 어떻게 냈는지. 앞으로 있을 일정은 미리 보내는 것이므로 계좌 이체뿐 */
+export type GiveMethod = 'transfer' | 'in_person';
 const QUICK = [50000, 100000];
 const GIVE_METHODS: Array<{ value: GiveMethod; label: string }> = [
-  { value: 'none', label: '아직 안 함' },
   { value: 'transfer', label: '계좌 이체' },
   { value: 'in_person', label: '직접 냄' },
 ];
@@ -15,9 +14,10 @@ const GIVE_METHODS: Array<{ value: GiveMethod; label: string }> = [
 /**
  * 지인 경조사 적기 (별도 화면, /host/calendar/new?date=YYYY-MM-DD)
  *  - 종류 '기타'는 직접 입력
- *  - 마음 전한 방법: 아직 안 함(기본) / 계좌 이체 / 직접 냄(오늘·지난 날짜만)
- *  - 이체·직접 냄이면 금액(또는 선물) 필수 → 일정 + 장부 '냄'을 add_calendar_item 하나로 저장
- *  - 아직 안 함이면 일정만. 행사 뒤 알림의 '얼마 하셨어요?'가 다시 묻는다
+ *  - 기본은 미정(일정만). [+ 축의금 적기]를 누르면 그때 금액·방법을 묻는다
+ *    지난 행사: 계좌 이체 / 직접 냄 중 꼭 고름. 앞으로 있을 행사: 미리 계좌 이체로 기록
+ *  - 적었으면 금액(또는 선물) 필수 → 일정 + 장부 '냄'을 add_calendar_item 하나로 저장
+ *  - 미정이면 일정만. 행사 뒤 알림의 '얼마 하셨어요?'가 다시 묻는다
  */
 export function GoingFormPage() {
   const navigate = useNavigate();
@@ -33,7 +33,8 @@ export function GoingFormPage() {
   const [time, setTime] = useState('');
   const [venue, setVenue] = useState('');
   const [memo, setMemo] = useState('');
-  const [method, setMethod] = useState<GiveMethod>('none');
+  const [giving, setGiving] = useState(false); // false = 미정
+  const [method, setMethod] = useState<GiveMethod | null>(null);
   const [amountText, setAmountText] = useState('');
   const [isGift, setIsGift] = useState(false);
   const [gift, setGift] = useState('');
@@ -41,9 +42,8 @@ export function GoingFormPage() {
   const [saving, setSaving] = useState(false);
 
   const attended = date <= today;
-  const methods = GIVE_METHODS.filter((m) => attended || m.value !== 'in_person');
-  // 날짜를 앞으로로 바꾸면 '직접 냄'은 고를 수 없으므로 되돌린다
-  const effMethod: GiveMethod = !attended && method === 'in_person' ? 'none' : method;
+  // 앞으로 있을 행사는 미리 이체한 것으로. 지난 행사는 사용자가 고른 것
+  const effMethod: GiveMethod | null = !giving ? null : attended ? method : 'transfer';
   const mode = EVENT_TYPE_META[type].defaultMode;
   const money = TERMS[mode].money;
   const amount = parseAmount(amountText);
@@ -60,8 +60,9 @@ export function GoingFormPage() {
     if (!who.trim()) return setError('누구의 경조사인지 적어 주세요.');
     if (type === 'other' && !customType.trim()) return setError('어떤 경조사인지 적어 주세요. 예: 승진, 집들이');
     if (!date) return setError('날짜를 골라 주세요.');
-    const paid = effMethod !== 'none';
-    if (paid && !isGift && amount == null) return setError(`${money} 금액을 적어 주세요. 기억나지 않으면 '아직 안 함'으로 두세요.`);
+    const paid = giving;
+    if (paid && !isGift && amount == null) return setError(`${money} 금액을 적어 주세요. 기억나지 않으면 [빼기]를 눌러 두세요.`);
+    if (paid && !isGift && !effMethod) return setError('계좌 이체인지 직접 냈는지 골라 주세요.');
     if (paid && isGift && !gift.trim()) return setError('어떤 선물이었는지 적어 주세요.');
     setError(null);
     const label = eventTypeLabel(type, customType);
@@ -69,7 +70,7 @@ export function GoingFormPage() {
     const what = isGift ? gift.trim() : `${(amount ?? 0).toLocaleString('ko-KR')}원`;
 
     if (!supabase) {
-      const methodLabel = isGift ? '선물' : GIVE_METHODS.find((m) => m.value === effMethod)!.label;
+      const methodLabel = isGift ? '선물' : (GIVE_METHODS.find((m) => m.value === effMethod)?.label ?? '');
       alert(`예시 화면이라 저장되지 않아요.\n달력: ${title}${paid ? `\n장부: ${who.trim()} · ${what} 냄 (${methodLabel})` : ''}`);
       return leave();
     }
@@ -83,7 +84,8 @@ export function GoingFormPage() {
       p_all_day: !time,
       p_venue_name: venue.trim() || null,
       p_memo: memo.trim() || null,
-      p_method: paid ? effMethod : null,
+      // 선물이면 방법은 남지 않는다(서버가 비움). 장부 기록을 만들라는 표시로만 보낸다
+      p_method: paid ? (effMethod ?? 'transfer') : null,
       p_amount: paid && !isGift ? amount : null,
       p_gift_note: paid && isGift ? gift.trim() : null,
     });
@@ -94,11 +96,6 @@ export function GoingFormPage() {
 
   return (
     <main className="page" data-mode={mode}>
-      <p className="small">
-        <Link to="/host" onClick={(e) => (e.preventDefault(), leave())}>
-          ‹ 달력
-        </Link>
-      </p>
       <h1>지인 경조사 적기</h1>
 
       <form onSubmit={save} noValidate>
@@ -152,44 +149,81 @@ export function GoingFormPage() {
           <textarea className="input" rows={3} value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={300} placeholder="예: 회사 동기, 축가 부탁받음" />
         </label>
 
-        <fieldset className="field give-method">
-          <legend>{attended ? '마음은 어떻게 전했나요?' : '미리 보냈나요?'}</legend>
-          <div className="chips" role="group" aria-label="마음 전한 방법">
-            {methods.map((m) => (
-              <button key={m.value} type="button" className="chip" aria-pressed={effMethod === m.value} onClick={() => setMethod(m.value)}>
-                {m.label}
+        {!giving ? (
+          <button type="button" className="btn btn-block give-open" onClick={() => setGiving(true)}>
+            + {money} 적기
+          </button>
+        ) : (
+          <fieldset className="field give-method" aria-labelledby="give-title">
+            <div className="give-head">
+              <span className="give-title" id="give-title">{money}</span>
+              <button
+                type="button"
+                className="link-btn small"
+                onClick={() => {
+                  setGiving(false);
+                  setMethod(null);
+                  setAmountText('');
+                  setGift('');
+                  setIsGift(false);
+                  setError(null);
+                }}
+              >
+                빼기
               </button>
-            ))}
-          </div>
-          {effMethod !== 'none' && (
-            <div className="give-amount">
-              {isGift ? (
-                <label className="field">
-                  <span>어떤 선물</span>
-                  <input className="input" value={gift} onChange={(e) => setGift(e.target.value)} placeholder="예: 화환, 냉장고 — 약 30만 원 상당" maxLength={60} autoFocus />
-                </label>
-              ) : (
-                <label className="field">
-                  <span>{money}</span>
-                  <input className="input" inputMode="numeric" value={amountText} onChange={(e) => (setAmountText(e.target.value), setError(null))} placeholder="예: 10만" autoFocus />
-                </label>
-              )}
-              {!isGift && (
-                <div className="chips">
+            </div>
+            {isGift ? (
+              <label className="field">
+                <span className="sr-only">어떤 선물</span>
+                <input className="input" aria-label="어떤 선물" value={gift} onChange={(e) => setGift(e.target.value)} placeholder="예: 화환, 냉장고 — 약 30만 원 상당" maxLength={60} autoFocus />
+              </label>
+            ) : (
+              <>
+                <input
+                  className="input"
+                  inputMode="numeric"
+                  aria-label={`${money} 금액`}
+                  value={amountText}
+                  onChange={(e) => (setAmountText(e.target.value), setError(null))}
+                  placeholder="예: 10만"
+                  autoFocus
+                />
+                <div className="chips give-quick">
                   {QUICK.map((a) => (
                     <button key={a} type="button" className="chip" aria-pressed={amount === a} onClick={() => setAmountText(String(a))}>
                       {a / 10000}만 원
                     </button>
                   ))}
                 </div>
-              )}
-              {!isGift && amount != null && <p className="small muted give-amount-read">{amount.toLocaleString('ko-KR')}원</p>}
-              <button type="button" className="link-btn small" onClick={() => setIsGift(!isGift)}>
-                {isGift ? '돈으로 적기' : '돈이 아니라 선물이었어요'}
-              </button>
-            </div>
-          )}
-        </fieldset>
+                {amount != null && <p className="small muted give-amount-read">{amount.toLocaleString('ko-KR')}원</p>}
+              </>
+            )}
+            <button type="button" className="link-btn small" onClick={() => setIsGift(!isGift)}>
+              {isGift ? '돈으로 적기' : '돈이 아니라 선물이었어요'}
+            </button>
+            {!isGift &&
+              (attended ? (
+                <>
+                  <p className="give-sub">어떻게 냈나요?</p>
+                  <div className="chips" role="group" aria-label="낸 방법">
+                    {GIVE_METHODS.map((m) => (
+                      <button
+                        key={m.value}
+                        type="button"
+                        className="chip"
+                        aria-pressed={method === m.value}
+                        onClick={() => (setMethod(m.value), setError(null))}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p className="small muted give-sub">아직 행사 전이라, 미리 계좌 이체한 것으로 남아요.</p>
+              ))}
+          </fieldset>
+        )}
 
         {error && (
           <p role="alert" style={{ color: 'var(--danger)' }}>
