@@ -11,7 +11,7 @@ export function LoginPage() {
 
   return (
     <main className="page">
-      <h1 style={{ color: 'var(--color-primary)' }}>{BRAND.name}</h1>
+      <h1 className="wordmark">{BRAND.name}</h1>
       <p className="muted">마음을 기억하다</p>
       <div className="card stack">
         <p>경조사를 등록하고 장부를 관리하려면 로그인해 주세요.</p>
