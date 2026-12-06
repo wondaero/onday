@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent, type TouchEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { HostNotices } from '../../components/HostNotices';
 import {
@@ -16,7 +16,7 @@ import {
 import { useAuth } from '../../lib/auth';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
-import { GiftFollowups, useFollowups } from '../../components/GiftFollowups';
+import { useFollowups } from '../../components/GiftFollowups';
 
 /**
  * 달력: 한 화면에서 경조사 일정을 본다.
@@ -101,6 +101,7 @@ export function CalendarPage() {
   const [selected, setSelected] = useState(todayKey);
   const [adding, setAdding] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  const [slide, setSlide] = useState<'prev' | 'next' | null>(null);
   const navigate = useNavigate();
   const followups = useFollowups();
 
@@ -131,7 +132,24 @@ export function CalendarPage() {
   function shift(delta: number) {
     const d = new Date(Date.UTC(y, mo - 1 + delta, 1));
     setMonth(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`);
+    setSlide(delta > 0 ? 'next' : 'prev');
   }
+
+  // 좌우로 밀어 달 넘기기: 가로 이동이 50px 이상이고 세로보다 클 때만 (세로 스크롤과 헷갈리지 않게)
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const onTouchStart = (e: TouchEvent) => {
+    const t = e.touches[0];
+    touch.current = t ? { x: t.clientX, y: t.clientY } : null;
+  };
+  const onTouchEnd = (e: TouchEvent) => {
+    const start = touch.current;
+    const t = e.changedTouches[0];
+    touch.current = null;
+    if (!start || !t) return;
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.5) shift(dx < 0 ? 1 : -1);
+  };
 
   // 다가오는 일정 (오늘 이후, 장부 제외)
   const upcoming = (entries ?? [])
@@ -167,7 +185,13 @@ export function CalendarPage() {
             ›
           </button>
         </div>
-        <div className="cal-grid" role="grid">
+        <div
+          key={month}
+          className={`cal-grid${slide ? ` cal-slide-${slide}` : ''}`}
+          role="grid"
+          onTouchStart={onTouchStart}
+          onTouchEnd={onTouchEnd}
+        >
           {WEEK.map((w, i) => (
             <div key={w} className="cal-dow" style={{ color: i === 0 ? 'var(--danger)' : undefined }}>
               {w}
@@ -242,7 +266,6 @@ export function CalendarPage() {
         </section>
       )}
 
-      <GiftFollowups state={followups} />
       {choosing && (
         <AddChooser
           date={selected}

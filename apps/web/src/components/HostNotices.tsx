@@ -5,14 +5,13 @@ import { useAuth } from '../lib/auth';
 import { loadReminderData } from '../lib/reminders';
 import { useQuery } from '../lib/useQuery';
 import { fetchLinkRequests } from '../pages/LinkRequestsPage';
-import { FOLLOWUPS_ID, type FollowupsState } from './GiftFollowups';
+import type { FollowupsState } from './GiftFollowups';
 
 interface NoticeItem {
   key: string;
   text: string;
-  /** 앱 안 이동 경로. 없으면 아래 '다녀오신 곳' 카드로 내려간다 */
-  to?: string;
-  scrollTo?: string;
+  /** 앱 안 이동 경로 (다녀온 곳은 알림 화면의 그 카드로) */
+  to: string;
 }
 
 /**
@@ -33,28 +32,18 @@ export function HostNotices({ followups }: { followups: FollowupsState }) {
     ...todays.map((r) => ({ key: `r:${r.key}`, text: r.label, to: '/host/notifications' })),
     ...[...followups.items]
       .sort((a, b) => b.starts_at.localeCompare(a.starts_at))
-      .map((c) => ({ key: `f:${c.id}`, text: `${c.title} · 얼마 하셨어요?`, scrollTo: `followup-${c.id}` })),
+      .map((c) => ({ key: `f:${c.id}`, text: `${c.title} · 얼마 하셨어요?`, to: `/host/notifications#followup-${c.id}` })),
     ...(pendingLinks > 0 ? [{ key: 'links', text: `회원님을 장부에 적어 둔 분 ${pendingLinks}명 · 아는 분인지 확인`, to: '/me/links' }] : []),
     ...(profile && !profile.phone_verified ? [{ key: 'phone', text: '전화번호 등록하면 지인 기록이 이어져요', to: '/phone' }] : []),
   ];
   if (!items.length) return null;
 
-  const go = (it: NoticeItem) => {
-    const el = document.getElementById(it.scrollTo ?? FOLLOWUPS_ID);
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-  const Row = ({ it }: { it: NoticeItem }) =>
-    it.to ? (
-      <Link className="notice-row" to={it.to}>
-        <span>{it.text}</span>
-        <span aria-hidden="true">›</span>
-      </Link>
-    ) : (
-      <button type="button" className="notice-row" onClick={() => go(it)}>
-        <span>{it.text}</span>
-        <span aria-hidden="true">↓</span>
-      </button>
-    );
+  const Row = ({ it }: { it: NoticeItem }) => (
+    <Link className="notice-row" to={it.to}>
+      <span>{it.text}</span>
+      <span aria-hidden="true">›</span>
+    </Link>
+  );
 
   if (items.length === 1) {
     return (

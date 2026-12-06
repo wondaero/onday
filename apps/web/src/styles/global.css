@@ -959,3 +959,26 @@ textarea.input {
 .choice:focus-visible {
   border-color: var(--color-primary);
 }
+
+/* 달 넘길 때 살짝 밀려 들어오기 */
+.cal-grid {
+  touch-action: pan-y;
+}
+.cal-slide-next {
+  animation: cal-in-next 0.22s ease-out;
+}
+.cal-slide-prev {
+  animation: cal-in-prev 0.22s ease-out;
+}
+@keyframes cal-in-next {
+  from { opacity: 0.3; transform: translateX(24px); }
+}
+@keyframes cal-in-prev {
+  from { opacity: 0.3; transform: translateX(-24px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cal-slide-next,
+  .cal-slide-prev {
+    animation: none;
+  }
+}

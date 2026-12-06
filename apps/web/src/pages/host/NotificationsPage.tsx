@@ -1,4 +1,5 @@
-import { Link } from 'react-router';
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router';
 import { addDays, computeReminders, kstDateKey, type Reminder } from '@onday/shared';
 import { useQuery } from '../../lib/useQuery';
 import { loadReminderData } from '../../lib/reminders';
@@ -15,6 +16,11 @@ export function NotificationsPage() {
   const { data } = useQuery(loadReminderData, []);
   const { data: links } = useQuery(fetchLinkRequests, []);
   const followups = useFollowups();
+  const { hash } = useLocation();
+  // 첫 화면 알림 상자에서 '얼마 하셨어요?'를 누르고 오면 그 카드로
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [hash, followups.items.length, !!data]);
   const pendingLinks = (links ?? []).filter((r) => r.status === 'pending').length;
   const today = kstDateKey(new Date());
 
