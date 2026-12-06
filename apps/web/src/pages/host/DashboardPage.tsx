@@ -109,14 +109,9 @@ export function DashboardPage() {
     <main className="page">
       <div className="page-head">
         <h1>경조사</h1>
-        <div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
-          <Link to="/host/import" className="btn" aria-label="엑셀로 한꺼번에 올리기">
-            엑셀
-          </Link>
-          <button type="button" className="btn btn-primary" onClick={add}>
-            + 등록
-          </button>
-        </div>
+        <button type="button" className="btn btn-primary" onClick={add}>
+          + 등록
+        </button>
       </div>
       <select className="input events-filter" value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="경조사 거르기">
         {FILTERS.map(([f, label]) => (
@@ -202,6 +197,7 @@ export function DashboardPage() {
           onClose={() => setChoosing(false)}
           onOthers={() => navigate(`/host/calendar/new?date=${today}`, { replace: true })}
           onMine={() => navigate('/host/events/new', { replace: true })}
+          onImport={() => navigate('/host/import', { replace: true })}
         />
       )}
     </main>

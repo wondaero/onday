@@ -483,7 +483,22 @@ function FeedGroups({ list, today, onDelete, onPick }: { list: CalEntry[]; today
 }
 
 /** 일정 추가: 지인 경조사(달력에 적기) / 내 경조사(하객용 QR 만들기) */
-export function AddChooser({ date, title, onClose, onOthers, onMine }: { date: string; title?: string; onClose: () => void; onOthers: () => void; onMine: () => void }) {
+export function AddChooser({
+  date,
+  title,
+  onClose,
+  onOthers,
+  onMine,
+  onImport,
+}: {
+  date: string;
+  title?: string;
+  onClose: () => void;
+  onOthers: () => void;
+  onMine: () => void;
+  /** 있으면 '엑셀로 한꺼번에'도 보인다 (경조사 탭. 달력은 날짜별이라 없음) */
+  onImport?: () => void;
+}) {
   return (
     <Sheet title={title ?? `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일에 무엇을 적을까요?`} onClose={onClose}>
       <button type="button" className="choice" onClick={onOthers}>
@@ -494,6 +509,11 @@ export function AddChooser({ date, title, onClose, onOthers, onMine }: { date: s
         <b>내 경조사</b>
         <span className="small muted">내가(우리 집이) 치르는 행사. 하객용 QR·계좌 안내를 만들고, 지난 행사는 하객 명단으로 기록해요</span>
       </button>
+      {onImport && (
+        <button type="button" className="btn btn-block" onClick={onImport}>
+          엑셀로 한꺼번에 올리기
+        </button>
+      )}
     </Sheet>
   );
 }
