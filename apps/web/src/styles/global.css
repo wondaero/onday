@@ -1075,11 +1075,19 @@ textarea.input {
 .feed-month:first-child > h2 {
   margin-top: 0;
 }
+/* 하루 = 상자 하나. 같은 날 일정이 여러 개면 상자 안에서 가는 선으로 나눈다 */
 .feed-day {
   display: flex;
+  align-items: flex-start;
   gap: var(--space-3);
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border);
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.feed-day[data-today] {
+  border: 2px solid var(--color-primary);
 }
 .feed-date {
   flex: none;
@@ -1110,7 +1118,13 @@ textarea.input {
 }
 .feed-items .list > li {
   border-bottom: 0;
-  padding: var(--space-1) 0;
+  padding: var(--space-2) 0;
+}
+.feed-items .list > li + li {
+  border-top: 1px solid var(--color-border);
+}
+.feed-items .list > li:last-child {
+  padding-bottom: 0;
 }
 /* 접었다 펴기 (목록 보기의 지난 일정 / 다가오는 일정) */
 .accordion + .accordion {

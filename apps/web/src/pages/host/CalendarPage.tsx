@@ -460,7 +460,7 @@ function FeedGroups({ list, today, onDelete, onPick }: { list: CalEntry[]; today
             {Number(ym.slice(0, 4))}년 {Number(ym.slice(5))}월
           </h2>
           {[...days].map(([d, items]) => (
-            <div key={d} className="feed-day">
+            <div key={d} className="feed-day" data-today={d === today || undefined}>
               <button type="button" className="feed-date" onClick={() => onPick(d)} aria-label={`${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일 달력에서 보기`}>
                 <b>{Number(d.slice(8))}</b>
                 <span>{WEEK[new Date(`${d}T00:00:00Z`).getUTCDay()]}요일</span>
