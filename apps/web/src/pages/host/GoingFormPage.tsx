@@ -14,7 +14,7 @@ const GIVE_METHODS: Array<{ value: GiveMethod; label: string }> = [
 /**
  * 지인 경조사 적기 (별도 화면, /host/calendar/new?date=YYYY-MM-DD)
  *  - 종류 '기타'는 직접 입력
- *  - 기본은 미정(일정만). [+ 축의금 적기]를 누르면 그때 금액·방법을 묻는다
+ *  - 기본은 미정(일정만). [+ 마음 전달]을 누르면 그때 금액(축의금·부의금) 또는 선물과 방법을 묻는다
  *    지난 행사: 계좌 이체 / 직접 냄 중 꼭 고름. 앞으로 있을 행사: 미리 계좌 이체로 기록
  *  - 적었으면 금액(또는 선물) 필수 → 일정 + 장부 '냄'을 add_calendar_item 하나로 저장
  *  - 미정이면 일정만. 행사 뒤 알림의 '얼마 하셨어요?'가 다시 묻는다
@@ -151,12 +151,12 @@ export function GoingFormPage() {
 
         {!giving ? (
           <button type="button" className="btn btn-block give-open" onClick={() => setGiving(true)}>
-            + {money} 적기
+            + 마음 전달
           </button>
         ) : (
           <fieldset className="field give-method" aria-labelledby="give-title">
             <div className="give-head">
-              <span className="give-title" id="give-title">{money}</span>
+              <span className="give-title" id="give-title">마음 전달</span>
               <button
                 type="button"
                 className="link-btn small"
@@ -174,15 +174,18 @@ export function GoingFormPage() {
             </div>
             {isGift ? (
               <label className="field">
-                <span className="sr-only">어떤 선물</span>
-                <input className="input" aria-label="어떤 선물" value={gift} onChange={(e) => setGift(e.target.value)} placeholder="예: 화환, 냉장고 — 약 30만 원 상당" maxLength={60} autoFocus />
+                <span className="give-sub">어떤 선물</span>
+                <input className="input" value={gift} onChange={(e) => setGift(e.target.value)} placeholder="예: 화환, 냉장고 — 약 30만 원 상당" maxLength={60} autoFocus />
               </label>
             ) : (
               <>
+                <label className="give-sub" htmlFor="give-amount">
+                  {money}
+                </label>
                 <input
+                  id="give-amount"
                   className="input"
                   inputMode="numeric"
-                  aria-label={`${money} 금액`}
                   value={amountText}
                   onChange={(e) => (setAmountText(e.target.value), setError(null))}
                   placeholder="예: 10만"

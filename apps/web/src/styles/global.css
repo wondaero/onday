@@ -1342,6 +1342,7 @@ textarea.input {
   margin-top: var(--space-2);
 }
 .give-sub {
+  display: block;
   margin: var(--space-3) 0 var(--space-2);
   font-weight: 700;
 }
