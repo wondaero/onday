@@ -388,7 +388,7 @@ function FeedView({ entries, today, onDelete, onPick }: { entries: CalEntry[]; t
 }
 
 /**
- * 접었다 펴는 묶음. 머리줄: [제목 개수 ······ (날짜순 ↑) ⌄]
+ * 접었다 펴는 묶음. 머리줄: [› 제목⁽개수⁾ ······ (날짜순 ↑)]  (펼치면 ⌄)
  * 정렬은 묶음마다 따로(기본 오름차순, 선택 기억). 펼쳤을 때만 정렬 버튼이 보인다.
  */
 function FeedSection({
@@ -421,15 +421,15 @@ function FeedSection({
     <div className="accordion" data-open={open || undefined}>
       <div className="accordion-head">
         <button type="button" className="accordion-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+          <svg className="accordion-chevron" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
           <span className="accordion-title">
             {title}
             <span className="count-badge" aria-label={`${list.length}건`}>
               {list.length}
             </span>
           </span>
-          <svg className="accordion-chevron" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-            <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
         </button>
         {open && list.length > 1 && (
           <button type="button" className="sort-btn" onClick={toggleSort} aria-label={`${title} 날짜 ${asc ? '오름차순. 누르면 내림차순' : '내림차순. 누르면 오름차순'}`}>

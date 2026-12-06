@@ -1104,7 +1104,7 @@ textarea.input {
 .feed > .accordion:first-child {
   margin-top: var(--space-4);
 }
-/* 머리줄 전체가 접기 버튼, 정렬 버튼은 그 위 오른쪽(펼침 표시 왼쪽)에 얹는다 */
+/* 머리줄 전체가 접기 버튼(펼침 표시는 맨 왼쪽), 정렬 버튼은 그 위 오른쪽 끝에 얹는다 */
 .accordion-head {
   display: grid;
   align-items: center;
@@ -1137,7 +1137,7 @@ textarea.input {
 .count-badge {
   position: absolute;
   /* 머리줄 상자 윗선에 걸치게: 배지 가운데가 상자 윗선에 오게 */
-  top: -15px;
+  top: -10px;
   left: calc(100% - 8px);
   box-shadow: 0 0 0 2px var(--color-bg);
   min-width: 22px;
@@ -1152,16 +1152,17 @@ textarea.input {
   text-align: center;
 }
 .accordion-chevron {
-  margin-left: auto;
   flex: none;
+  margin-left: calc(-1 * var(--space-1));
+  transform: rotate(-90deg); /* 접힘: › */
   transition: transform 0.15s ease;
 }
 .accordion[data-open] .accordion-chevron {
-  transform: rotate(180deg);
+  transform: none; /* 펼침: ⌄ */
 }
 .accordion-head .sort-btn {
   justify-self: end;
-  margin-right: calc(var(--space-4) + 22px + var(--space-4));
+  margin-right: var(--space-3);
 }
 .accordion-body {
   padding-top: var(--space-3);
