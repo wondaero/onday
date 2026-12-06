@@ -105,21 +105,23 @@ export function PeoplePage() {
       </p>
 
       <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름·관계 찾기" aria-label="지인 찾기" />
-      <div className="chips people-filters">
-        <button type="button" className="chip" aria-pressed={filter.kind === 'all'} onClick={() => setFilter({ kind: 'all' })}>
-          전체
-        </button>
+      <select
+        className="input events-filter people-filter"
+        aria-label="지인 거르기"
+        value={filter.kind === 'group' ? `g:${filter.group}` : filter.kind}
+        onChange={(e) => {
+          const v = e.target.value;
+          setFilter(v === 'all' || v === 'excluded' ? { kind: v } : { kind: 'group', group: v.slice(2) });
+        }}
+      >
+        <option value="all">전체 ({people.length})</option>
         {groups.map((g) => (
-          <button key={g} type="button" className="chip" aria-pressed={filter.kind === 'group' && filter.group === g} onClick={() => setFilter({ kind: 'group', group: g })}>
-            {g}
-          </button>
+          <option key={g} value={`g:${g}`}>
+            {g} ({people.filter((p) => p.group === g).length})
+          </option>
         ))}
-        {excludedCount > 0 && (
-          <button type="button" className="chip" aria-pressed={filter.kind === 'excluded'} onClick={() => setFilter({ kind: 'excluded' })}>
-            알림 제외<span className="chip-count">{excludedCount}</span>
-          </button>
-        )}
-      </div>
+        {excludedCount > 0 && <option value="excluded">알림 제외 ({excludedCount})</option>}
+      </select>
 
       {!data ? (
         <p className="muted">불러오는 중…</p>
@@ -157,10 +159,14 @@ type Actions = {
 const dateOf = (e: LedgerEntry) => e.event_date ?? e.created_at;
 
 /** 한 지인 관리: 이름·관계 고치기, 알림 받기 켜고 끄기, 합치기, 삭제 */
+/** 관계 고르기의 '+ 직접 입력' (실제 관계 이름과 겹치지 않는 값) */
+const NEW_GROUP = '__new__';
+
 function ContactSheet({ person, people, groups, actions, onClose }: { person: Counterpart; people: Counterpart[]; groups: string[]; actions: Actions; onClose: () => void }) {
   const id = person.contactId!;
   const [name, setName] = useState(person.name);
   const [group, setGroup] = useState(person.group ?? '');
+  const [typing, setTyping] = useState(false); // 관계 '+ 직접 입력'을 골랐는지
   const [step, setStep] = useState<'edit' | 'merge' | 'delete'>('edit');
   const [mq, setMq] = useState('');
   const [busy, setBusy] = useState(false);
@@ -265,13 +271,30 @@ function ContactSheet({ person, people, groups, actions, onClose }: { person: Co
         </label>
         <label className="field">
           <span>관계 (선택)</span>
-          <input className="input" value={group} onChange={(e) => setGroup(e.target.value)} maxLength={20} list="people-groups" placeholder="예: 회사, 대학 동기, 친척" autoComplete="off" />
-          <datalist id="people-groups">
+          <select
+            className="input"
+            value={typing ? NEW_GROUP : group}
+            onChange={(e) => {
+              if (e.target.value === NEW_GROUP) return (setTyping(true), setGroup(''));
+              setTyping(false);
+              setGroup(e.target.value);
+            }}
+          >
+            <option value="">관계 없음</option>
             {groups.map((g) => (
-              <option key={g} value={g} />
+              <option key={g} value={g}>
+                {g}
+              </option>
             ))}
-          </datalist>
+            <option value={NEW_GROUP}>+ 직접 입력</option>
+          </select>
         </label>
+        {typing && (
+          <label className="field">
+            <span>새 관계 이름</span>
+            <input className="input" value={group} onChange={(e) => setGroup(e.target.value)} maxLength={20} placeholder="예: 회사, 대학 동기, 친척" autoComplete="off" autoFocus />
+          </label>
+        )}
         {changed && (
           <button className="btn btn-primary btn-block" disabled={busy}>
             {busy ? '저장하는 중…' : '저장'}

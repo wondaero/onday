@@ -1432,8 +1432,8 @@ p.small.muted.give-sub {
   color: var(--color-text-muted);
   font-weight: 400;
 }
-.people-filters {
-  margin: var(--space-3) 0;
+.events-filter.people-filter {
+  margin-top: var(--space-3);
 }
 .people-settings {
   margin: var(--space-4) 0 0;
