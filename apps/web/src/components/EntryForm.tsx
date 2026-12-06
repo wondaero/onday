@@ -82,10 +82,10 @@ export function EntryForm({
   const phoneIsNew = !!phoneDigits && phoneDigits !== origPhone;
   const phoneOwner = phoneValid ? counterparts.find((c) => c.phone === phoneDigits && c.key !== picked?.key && !c.entries.some((x) => x.id === entry?.id)) : undefined;
 
-  // 고르지 않고 입력한 이름이 장부의 다른 사람과 같으면 관계로 구분해야 한다 (수정 중인 본인 기록은 제외)
+  // 고르지 않고 입력한 이름이 장부의 다른 사람과 같으면 저장할 때 한 번 묻는다 (수정 중인 본인 기록은 제외).
+  // 번호 없이는 프로그램이 같은 사람이라고 정하지 않는다: 같은 분이면 목록에서 고르고, 아니면 새 지인으로
   const others = entry ? counterparts.filter((c) => !c.entries.some((x) => x.id === entry.id)) : counterparts;
   const dupes = picked ? 0 : sameNameCount(name, others);
-  const needGroup = dupes > 0 && !group.trim();
   const amount = parseAmount(amountText);
 
   function pick(c: Counterpart | null) {
@@ -105,13 +105,13 @@ export function EntryForm({
     if (when !== 'unknown' && !eventDate) return setError("날짜를 고르거나 '몰라요'를 눌러 주세요.");
     if (phoneDigits && !phoneValid) return setError('전화번호를 다시 확인해 주세요. 예: 010-1234-5678');
     if (phoneIsNew && !phoneChecked) return setError("전화번호가 맞는지 확인하고 '번호 확인했어요'에 표시해 주세요.");
-    if (needGroup) return setError(`장부에 같은 이름(${name.trim()})이 있어요. 같은 분이면 목록에서 고르고, 다른 분이면 관계를 적어 주세요.`);
+    if (dupes > 0 && !entry && !window.confirm(`지인 중에 같은 이름(${name.trim()})이 있어요.\n같은 분이면 [취소]를 누르고 이름 아래 목록에서 골라 주세요.\n다른 분이면 [확인]을 누르면 새 지인으로 저장해요.`)) return;
     const row = {
       direction,
       counterpart_name: name.trim(),
       counterpart_phone: phoneDigits || null,
       ...(picked ? { counterpart_profile_id: picked.profileId } : {}),
-      // 목록에서 고른 분이면 그 지인에 바로 연결 (안 고르면 DB가 이름·번호로 찾아 연결)
+      // 목록에서 고른 분이면 그 지인에 바로 연결 (안 고르면 DB가 번호로 찾고, 번호가 없으면 새 지인)
       ...(picked?.contactId ? { contact_id: picked.contactId } : item?.contactId && !picked ? { contact_id: item.contactId } : {}),
       amount: amountUnknown ? null : amount,
       gift_note: gift.trim() || null,
@@ -156,7 +156,7 @@ export function EntryForm({
 
       {(dupes > 0 || (!picked && group)) && !more && (
         <label className="field">
-          <span>관계 {dupes > 0 && <b style={{ color: 'var(--status-warn)' }}>(같은 이름이 있어 구분이 필요해요)</b>}</span>
+          <span>관계 {dupes > 0 && <b style={{ color: 'var(--status-warn)' }}>(같은 이름이 있어요. 같은 분이면 위 목록에서 골라 주세요)</b>}</span>
           <input className="input" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="예: 회사, 대학 동기, 친척" />
         </label>
       )}
@@ -260,7 +260,7 @@ export function EntryForm({
           />
           )}
           <label className="field">
-            <span>관계 {dupes > 0 && <b style={{ color: 'var(--status-warn)' }}>(같은 이름이 있어 구분이 필요해요)</b>}</span>
+            <span>관계 {dupes > 0 && <b style={{ color: 'var(--status-warn)' }}>(같은 이름이 있어요. 같은 분이면 위 목록에서 골라 주세요)</b>}</span>
             <input className="input" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="예: 회사, 대학 동기, 친척" />
           </label>
           <label className="field">

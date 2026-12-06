@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ledgerDupKey, ledgerToSheetRows, parseDirection, parseEventType, parseLedgerSheet, parseSheetDate, parseSheetDateFuzzy, LEDGER_SHEET_COLUMNS, LEDGER_SHEET_EXAMPLES, ledgerSheetTemplate } from './ledgerSheet.ts';
+import { ledgerDupKey, pickNewDrafts, ledgerToSheetRows, parseDirection, parseEventType, parseLedgerSheet, parseSheetDate, parseSheetDateFuzzy, LEDGER_SHEET_COLUMNS, LEDGER_SHEET_EXAMPLES, ledgerSheetTemplate } from './ledgerSheet.ts';
 import { describeHistoryForOwner } from './history.ts';
 import type { LedgerEntry } from './db.ts';
 
@@ -147,4 +147,25 @@ test('올리는 곳별 양식: 예시는 건너뛰고, 구분 열 없이 기본 
     assert.deepEqual(r.rows[0]!.errors, []);
     assert.equal(r.rows[0]!.draft!.direction, kind);
   }
+});
+
+test('엑셀 올리기: 파일 안 동명이인은 모두 넣고, 같은 파일을 다시 올리면 건너뛴다', () => {
+  const row = (name: string, group: string | null, amount: number, phone: string | null = null) => ({
+    direction: 'received' as const, counterpart_name: name, group_label: group, counterpart_phone: phone, amount, event_date: '2027-05-01',
+  });
+  const file = [row('김민준', '신랑 친구', 50000), row('김민준', '신랑 친구', 50000), row('김민준', '신랑 친구', 100000), row('이서연', null, 100000)];
+  // 처음: 파일 안 같은 줄(김민준 5만 ×2)도 모두 새 기록
+  const first = pickNewDrafts(file, []);
+  assert.equal(first.fresh.length, 4);
+  assert.equal(first.skipped, 0);
+  // 같은 파일을 또 올리면 0건
+  const again = pickNewDrafts(file, first.fresh);
+  assert.equal(again.fresh.length, 0);
+  assert.equal(again.skipped, 4);
+  // 한 줄 더 붙인 파일: 늘어난 줄만
+  const more = pickNewDrafts([...file, row('김민준', '신랑 친구', 50000)], first.fresh);
+  assert.equal(more.fresh.length, 1);
+  // 관계·번호가 다르면 다른 줄
+  assert.notEqual(ledgerDupKey(row('김민준', '신랑 친구', 50000)), ledgerDupKey(row('김민준', '신부 친구', 50000)));
+  assert.notEqual(ledgerDupKey(row('김민준', null, 50000, '01011112222')), ledgerDupKey(row('김민준', null, 50000, '01033334444')));
 });

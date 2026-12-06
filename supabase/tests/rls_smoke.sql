@@ -398,15 +398,27 @@ select count(*) as entries_without_contact_0 from ledger_entries where contact_i
 insert into ledger_entries (owner_id, counterpart_name, direction, amount, group_label) values (auth.uid(), '한동이', 'given', 50000, '회사');
 insert into ledger_entries (owner_id, counterpart_name, direction, amount, group_label) values (auth.uid(), '한동이', 'received', 70000, '회사');
 insert into ledger_entries (owner_id, counterpart_name, direction, amount, group_label) values (auth.uid(), '한동이', 'given', 30000, '친척');
-select count(distinct contact_id) as same_name_diff_group_2 from ledger_entries where counterpart_name = '한동이';
+-- 번호 없으면 이름·관계가 같아도 묶지 않는다 (합치기는 사용자가)
+select count(distinct contact_id) as same_name_no_phone_separate_3 from ledger_entries where counterpart_name = '한동이';
 insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount) values (auth.uid(), '전화친구', '01033332222', 'given', 50000);
 insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount) values (auth.uid(), '전화친구(새이름)', '01033332222', 'given', 50000);
+-- 번호가 같으면 이름이 달라도 같은 사람
 select count(distinct contact_id) as same_phone_one_contact_1 from ledger_entries where counterpart_phone = '01033332222';
+-- 이름이 같아도 번호가 다르면 다른 사람
+insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount) values (auth.uid(), '번호동명', '01044445555', 'given', 50000);
+insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount) values (auth.uid(), '번호동명', '01066667777', 'given', 50000);
+select count(distinct contact_id) as same_name_diff_phone_2 from ledger_entries where counterpart_name = '번호동명';
+-- 지인을 골라 적으면(contact_id) 그 지인으로
+insert into ledger_entries (owner_id, counterpart_name, direction, amount, contact_id)
+  select auth.uid(), '번호동명', 'received', 30000, contact_id from ledger_entries where counterpart_phone = '01044445555';
+select count(*) as picked_contact_kept_2 from ledger_entries where contact_id = (select contact_id from ledger_entries where counterpart_phone = '01044445555');
 -- 이름 고치기·알림 제외
-update contacts set name = '한동이 과장', notify_excluded = true where name = '한동이' and group_label = '회사' returning id as c_company \gset
-select id as c_family from contacts where name = '한동이' and group_label = '친척' \gset
--- 합치기: 기록이 옮겨지고, 알림 제외는 유지
-select merge_contacts(:'c_family', array[:'c_company']::uuid[]);
+update contacts set name = '한동이 과장', notify_excluded = true
+ where id = (select contact_id from ledger_entries where counterpart_name = '한동이' and direction = 'received') returning id as c_company \gset
+select contact_id as c_company2 from ledger_entries where counterpart_name = '한동이' and group_label = '회사' and direction = 'given' \gset
+select contact_id as c_family from ledger_entries where counterpart_name = '한동이' and group_label = '친척' \gset
+-- 합치기(사용자가 같은 분이라고 정함): 기록이 옮겨지고, 알림 제외는 유지
+select merge_contacts(:'c_family', array[:'c_company', :'c_company2']::uuid[]);
 select count(*) as merged_entries_3, bool_and(contact_id = :'c_family') as all_moved from ledger_entries where counterpart_name = '한동이';
 select notify_excluded as merged_excluded_kept, count(*) over () as one_left from contacts where id = :'c_family';
 select count(*) as merged_gone_0 from contacts where id = :'c_company';
@@ -465,12 +477,14 @@ reset role;
 set role authenticated; set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 select add_calendar_item('한지인님 결혼식', '한지인', 'wedding', 'celebration', now() + interval '20 days', true, p_group_label => '교회') as gc_item1 \gset
 select c.contact_id is not null as going_contact_made, k.group_label from calendar_items c join contacts k on k.id = c.contact_id where c.id = :'gc_item1';
--- 같은 이름·관계로 또 적으면(돌잔치) 같은 지인
-select add_calendar_item('한지인님 돌잔치', '한지인', 'first_birthday', 'celebration', now() + interval '200 days', true, p_group_label => '교회') as gc_item2 \gset
-select count(*) as same_contact_1 from contacts where name = '한지인';
+-- 고르지 않고 같은 이름·관계로 또 적으면 새 지인 (이름만으로 묶지 않는다)
+select add_calendar_item('한지인님 집들이', '한지인', 'other', 'celebration', now() + interval '100 days', true, p_group_label => '교회') as gc_item_sep \gset
+select count(*) as same_name_not_merged_2 from contacts where name = '한지인';
+-- 지인 목록에서 골라 적으면(돌잔치) 같은 지인
+select contact_id as gc_contact from calendar_items where id = :'gc_item1' \gset
+select add_calendar_item('한지인님 돌잔치', '한지인', 'first_birthday', 'celebration', now() + interval '200 days', true, p_contact_id => :'gc_contact', p_group_label => '교회') as gc_item2 \gset
 select (select contact_id from calendar_items where id = :'gc_item1') = (select contact_id from calendar_items where id = :'gc_item2') as two_events_one_contact;
 -- 목록에서 고르고 관계를 바꾸면 그 지인의 관계가 바뀌고, 마음 전달 장부도 그 지인으로
-select contact_id as gc_contact from calendar_items where id = :'gc_item1' \gset
 select add_calendar_item('한지인님 집들이', '한지인', 'other', 'celebration', now() - interval '1 day', true, null, null, true, 'transfer', null, 30000,
   p_contact_id => :'gc_contact', p_group_label => '교회 청년부') as gc_item3 \gset
 select group_label as picked_group_changed from contacts where id = :'gc_contact';

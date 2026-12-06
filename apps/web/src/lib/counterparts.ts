@@ -19,15 +19,15 @@ export interface Counterpart {
 }
 
 /**
- * 같은 사람 판정: 가입자 id > 전화번호 > 이름+관계.
- * 이름만 있는 기록은 관계(그룹)까지 같아야 같은 사람으로 본다. 동명이인은 관계를 달리 적어 구분한다.
- * 입력 화면에서는 장부에 있는 사람을 골라 이름·관계를 그대로 복사하므로 같은 사람이 갈라지지 않는다.
+ * 같은 사람 판정 (서버 ledger_set_contact와 같은 규칙): 지인 목록 > 가입자 id > 전화번호.
+ * 번호가 같으면 이름이 달라도 같은 사람, 번호가 다르면 이름이 같아도 다른 사람.
+ * 번호 없는 기록은 이름·관계가 같아도 묶지 않는다 (같은 분이면 사용자가 고르거나 합친다).
  */
 function keyOf(e: LedgerEntry): string {
   if (e.contact_id) return `c:${e.contact_id}`; // 지인 목록이 정한 묶음이 우선 (합치기·이름 고치기 반영)
   if (e.counterpart_profile_id) return `p:${e.counterpart_profile_id}`;
   if (e.counterpart_phone) return `t:${normalizePhone(e.counterpart_phone)}`;
-  return `n:${e.counterpart_name.trim()}|${e.group_label?.trim() ?? ''}`;
+  return `e:${e.id}`;
 }
 
 const dateOf = (e: LedgerEntry) => e.event_date ?? e.created_at;

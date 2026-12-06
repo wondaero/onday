@@ -77,16 +77,18 @@ const L = (id: string, name: string, group: string | null, direction: 'given' | 
 });
 
 /** 예시 장부: 이름 고르기·동명이인 구분을 보여 주기 위한 데이터 */
+// 같은 사람은 번호로 이어진다 (번호가 같으면 이름이 달라도 같은 사람). 번호는 예시용 가짜
+const P = (e: LedgerEntry, phone: string): LedgerEntry => ({ ...e, counterpart_phone: phone });
 export const DEMO_LEDGER: LedgerEntry[] = [
-  L('l1', '김민수', '회사', 'given', 100000, 'wedding', 2),
+  P(L('l1', '김민수', '회사', 'given', 100000, 'wedding', 2), '01000000001'),
   L('l2', '김민수', '대학 동기', 'received', 50000, 'first_birthday', 4),
-  L('l3', '박지훈', '회사', 'given', 50000, 'wedding', 1),
-  L('l4', '최수진', '친척', 'received', 100000, 'wedding', 6),
+  P(L('l3', '박지훈', '회사', 'given', 50000, 'wedding', 1), '01000000002'),
+  P(L('l4', '최수진', '친척', 'received', 100000, 'wedding', 6), '01000000003'),
   // 주고받은 흐름 (사람별 보기 예시)
-  L('l6', '김민수', '회사', 'received', 50000, 'first_birthday', 5),
-  L('l7', '박지훈', '회사', 'received', 100000, 'wedding', 3),
-  { ...L('l8', '박지훈', '회사', 'given', 100000, 'funeral', 0.5), memo: '부친상, 회사 조의금과 별도' },
-  L('l9', '최수진', '친척', 'given', 100000, 'first_birthday', 2),
+  P(L('l6', '김민수', '회사', 'received', 50000, 'first_birthday', 5), '01000000001'),
+  P(L('l7', '박지훈', '회사', 'received', 100000, 'wedding', 3), '01000000002'),
+  { ...P(L('l8', '박지훈', '회사', 'given', 100000, 'funeral', 0.5), '01000000002'), memo: '부친상, 회사 조의금과 별도' },
+  P(L('l9', '최수진', '친척', 'given', 100000, 'first_birthday', 2), '01000000003'),
   // 기억이 흐린 기록: 결혼식 다녀온 것만 기억남
   { ...L('l5', '정우성', '고등학교 동창', 'given', 0, 'wedding', 7), amount: null, event_date: `${new Date().getFullYear() - 7}-01-01`, date_precision: 'year', needs_check: true },
 ];
@@ -108,7 +110,7 @@ export const DEMO_GUESTS: LedgerEntry[] = Array.from({ length: 1000 }, (_, i) =>
 }));
 /**
  * 동명다인: 이름도 관계도 같고 번호도 없는 서로 다른 하객 (실제 방명록에 흔하다).
- * 지금 규칙(이름+관계)으로는 한 사람으로 묶인다 — 그 모습을 보려고 일부러 넣는다.
+ * 번호가 없으면 프로그램은 묶지 않는다 → 지인 탭에 따로 나오고, 같은 분이면 사용자가 합친다.
  */
 const SAME = (id: string, name: string, group: string | null, amount: number, sec: number): LedgerEntry => ({
   ...L(id, name, group, 'received', amount, 'wedding', 0),

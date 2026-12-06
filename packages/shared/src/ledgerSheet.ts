@@ -220,9 +220,35 @@ export function parseLedgerSheet(data: SheetCell[][], defaultDirection: LedgerDi
   return { columns: header.map((h, i) => ({ header: text(h), field: fields[i] ?? null })), hasDirectionColumn, rows };
 }
 
-/** 이미 장부에 있는 기록과 같은지 (같은 파일을 두 번 올리는 경우 대비) */
-export function ledgerDupKey(e: Pick<LedgerEntry, 'direction' | 'counterpart_name' | 'amount' | 'event_date'>): string {
-  return [e.direction, e.counterpart_name.trim(), e.amount ?? '', e.event_date ?? ''].join('|');
+type DupFields = Pick<LedgerEntry, 'direction' | 'counterpart_name' | 'group_label' | 'counterpart_phone' | 'amount' | 'event_date'>;
+
+/** 같은 줄인지 (같은 파일을 두 번 올리는 경우 대비): 구분·이름·관계·번호·금액·날짜가 모두 같으면 */
+export function ledgerDupKey(e: DupFields): string {
+  return [e.direction, e.counterpart_name.trim(), e.group_label?.trim() ?? '', e.counterpart_phone ?? '', e.amount ?? '', e.event_date ?? ''].join('|');
+}
+
+/**
+ * 올릴 줄 중 새로 넣을 것만. 같은 파일을 다시 올리는 실수는 막고, 파일 안의 같은 줄(동명이인)은 지우지 않는다.
+ *  - 파일 안끼리는 비교하지 않는다: 방명록 한 줄 = 한 사람 (김민준·신랑 친구·5만이 두 줄이면 두 사람)
+ *  - 이미 있는 기록과는 '개수'로 비교한다: 같은 줄이 이미 2건 있으면 파일의 같은 줄 2건까지는 건너뛰고 그 넘는 것만 넣는다
+ */
+export function pickNewDrafts<T extends DupFields>(drafts: T[], existing: DupFields[]): { fresh: T[]; skipped: number } {
+  const left = new Map<string, number>();
+  for (const e of existing) {
+    const k = ledgerDupKey(e);
+    left.set(k, (left.get(k) ?? 0) + 1);
+  }
+  const fresh: T[] = [];
+  let skipped = 0;
+  for (const d of drafts) {
+    const k = ledgerDupKey(d);
+    const n = left.get(k) ?? 0;
+    if (n > 0) {
+      left.set(k, n - 1);
+      skipped++;
+    } else fresh.push(d);
+  }
+  return { fresh, skipped };
 }
 
 /** 장부 → 표 (내려받기). 다시 올려도 그대로 읽히는 형식 */

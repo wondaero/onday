@@ -6,7 +6,7 @@ import {
   ledgerSheetTemplate,
   describeHistoryForOwner,
   kstDateKey,
-  ledgerDupKey,
+  pickNewDrafts,
   ledgerToSheetRows,
   parseLedgerSheet,
   type LedgerDirection,
@@ -118,7 +118,6 @@ function ImportPanel({ onDone, event }: { onDone: () => void; event?: RecordEven
   }
 
   const parsed: ParsedSheet | { error: string } | null = raw ? parseLedgerSheet(raw, defaultDir) : null;
-  const existing = new Set((entries ?? []).map(ledgerDupKey));
   const ok = parsed && !('error' in parsed) ? parsed.rows.filter((r) => r.draft) : [];
   // 내 경조사 안에서 올리면: 받은 기록만, 행사·날짜는 그 행사 것으로
   const drafts = ok
@@ -126,17 +125,8 @@ function ImportPanel({ onDone, event }: { onDone: () => void; event?: RecordEven
     .filter((d) => d.direction === onlyDir)
     .map((d) => (event ? { ...d, event_type: d.event_type ?? event.type, event_date: d.event_date ?? event.date, event_id: event.id } : d));
   const otherSkipped = ok.length - drafts.length;
-  const fresh: Array<LedgerDraft & { event_id?: string }> = [];
-  const seen = new Set<string>();
-  let dupCount = 0;
-  for (const d of drafts) {
-    const k = ledgerDupKey(d);
-    if (existing.has(k) || seen.has(k)) dupCount++;
-    else {
-      seen.add(k);
-      fresh.push(d);
-    }
-  }
+  // 파일 안 같은 줄(동명이인)은 모두 넣고, 이미 있는 기록과는 개수로 비교해 같은 파일을 다시 올리는 실수만 막는다
+  const { fresh, skipped: dupCount } = pickNewDrafts<LedgerDraft & { event_id?: string }>(drafts, entries ?? []);
   const bad = parsed && !('error' in parsed) ? parsed.rows.filter((r) => !r.draft) : [];
   const warned = parsed && !('error' in parsed) ? parsed.rows.filter((r) => r.draft && r.warnings.length) : [];
   const needDirection = parsed && !('error' in parsed) && !parsed.hasDirectionColumn && !defaultDir;
@@ -199,7 +189,7 @@ function ImportPanel({ onDone, event }: { onDone: () => void; event?: RecordEven
             <>
               <div className="notice small" style={{ margin: 0 }}>
                 추가할 기록 <b>{fresh.length}건</b>
-                {dupCount > 0 && <> · 이미 있는 기록 {dupCount}건은 건너뜀</>}
+                {dupCount > 0 && <> · 이미 올린 기록 {dupCount}건은 건너뜀 (같은 파일을 다시 올린 경우)</>}
                 {otherSkipped > 0 && (event ? <> · '냄' 기록 {otherSkipped}건은 뺌 (낸 기록은 메뉴의 엑셀로 옮기기에서)</> : <> · '받음' 기록 {otherSkipped}건은 뺌 (그 내 경조사 화면에서 올려 주세요)</>)}
                 {bad.length > 0 && <> · 고쳐야 할 줄 <b>{bad.length}건</b> (빼고 올림)</>}
               </div>

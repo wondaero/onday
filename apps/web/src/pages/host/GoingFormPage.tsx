@@ -46,7 +46,6 @@ export function GoingFormPage() {
   const [picked, setPicked] = useState<ContactLite | null>(null);
   const [group, setGroup] = useState('');
   const [finding, setFinding] = useState(false); // 지인 찾기 팝업
-  const [sameName, setSameName] = useState(false); // 저장하려다 같은 이름을 찾음 → 관계 필요
   const { data: groups } = useQuery(fetchMyGroups, []);
   const [type, setType] = useState<EventType>('wedding');
   const [customType, setCustomType] = useState('');
@@ -84,10 +83,10 @@ export function GoingFormPage() {
   async function save(ev: FormEvent) {
     ev.preventDefault();
     if (!who.trim()) return setError('누구의 경조사인지 적어 주세요.');
-    if (!picked && !group.trim() && (await findSameName(who)).length > 0) {
-      setSameName(true);
-      return setError(`지인 중에 같은 이름(${who.trim()})이 있어요. 같은 분이면 [지인 찾기]에서 고르고, 다른 분이면 관계를 정해 주세요.`);
-    }
+    // 같은 이름이 있으면 한 번 묻는다. 번호 없이는 프로그램이 같은 사람이라고 정하지 않는다 (같은 분이면 지인 찾기에서 고르기)
+    if (!picked && (await findSameName(who)).length > 0 &&
+      !window.confirm(`지인 중에 같은 이름(${who.trim()})이 있어요.\n같은 분이면 [취소]를 누르고 '지인 목록에서 찾기'로 골라 주세요.\n다른 분이면 [확인]을 누르면 새 지인으로 저장해요.`))
+      return;
     if (type === 'other' && !customType.trim()) return setError('어떤 경조사인지 적어 주세요. 예: 승진, 집들이');
     if (!dateUnknown && !date) return setError('날짜를 골라 주세요.');
     if (dateUnknown && !giving) return setError('날짜를 모르면 달력에 넣지 않고 장부에만 남겨요. [+ 마음 전달]로 무엇을 냈는지 적어 주세요.');
@@ -183,7 +182,7 @@ export function GoingFormPage() {
                 id="going-who"
                 className="input"
                 value={who}
-                onChange={(e) => (setWho(e.target.value), setSameName(false))}
+                onChange={(e) => setWho(e.target.value)}
                 placeholder="예: 홍길동"
                 maxLength={40}
                 autoComplete="off"
@@ -200,7 +199,7 @@ export function GoingFormPage() {
           value={group}
           onChange={(v) => (setGroup(v), setError(null))}
           groups={groups ?? []}
-          label={sameName ? '관계 (같은 이름이 있어 꼭 정해 주세요)' : '관계 (선택)'}
+          label="관계 (선택)"
         />
         {finding && (
           <ContactPickerSheet
@@ -210,7 +209,6 @@ export function GoingFormPage() {
               setPicked(c);
               setWho(c.name);
               setGroup(c.group_label ?? '');
-              setSameName(false);
               setError(null);
               setFinding(false);
             }}

@@ -37,7 +37,9 @@ pnpm 모노레포 (`apps/web` React + Vite PWA · Cloudflare Worker `apps/web/wo
 
 - **개인정보**: 행사 전체 합계는 만들지 않는다. 측(계좌)별 금액은 그 측 관리자만 본다.
   전화번호로 서로 찾기는 양쪽 모두 켰을 때만, 요청에는 이름만. 하객 '나만 보는 메모'는 주최 측이 어떤 경로로도 읽지 못한다.
-- **DB**: 모든 테이블 RLS. SECURITY DEFINER 함수는 `set search_path = ''`. 하객 쓰기는 Worker(service_role) 경유.
+- **같은 사람 판단**: 프로그램은 번호(또는 가입자)로만 정한다. 번호가 같으면 이름이 달라도 같은 사람, 다르면 이름이 같아도 다른 사람.
+  번호 없는 동명이인은 묶지 않는다(사용자가 고르거나 합치기). 엑셀 올리기는 파일 안 같은 줄을 지우지 않고, 이미 있는 기록과 개수로 비교해 같은 파일 재업로드만 막는다.
+- **DB**: 모든 테이블 RLS, 정책의 `auth.uid()`는 `(select auth.uid())`로 감싼다. SECURITY DEFINER 함수는 `set search_path = ''`. 하객 쓰기는 Worker(service_role) 경유.
 - **장부**: 주최 측 '받음'은 대조 확인 후 반영. 하객 '냄'은 확인을 기다리지 않고 바로 남긴다.
 - **디자인**: 색·글자·간격은 `apps/web/src/styles/tokens.css`의 토큰만 쓴다. 브랜드: 딥 포레스트 `#183E32` + 한지 바탕 `#FAF7F0` + 먹색 글자 (`design-proposals/forest-hanji.html` 기준, 한지는 한 단계 연하게).
   제목·로고("마음을 기억하다", "온데이")만 고운바탕 Bold 부분 폰트(`--font-title`). 문구를 바꾸면 폰트를 다시 만든다 (`docs/fonts.md`).
