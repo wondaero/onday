@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ledgerDupKey, pickNewDrafts, ledgerToSheetRows, parseDirection, parseEventType, parseLedgerSheet, parseSheetDate, parseSheetDateFuzzy, LEDGER_SHEET_COLUMNS, LEDGER_SHEET_EXAMPLES, ledgerSheetTemplate } from './ledgerSheet.ts';
+import { classifyImport, ledgerDupKey, pickNewDrafts, ledgerToSheetRows, parseDirection, parseEventType, parseLedgerSheet, parseSheetDate, parseSheetDateFuzzy, LEDGER_SHEET_COLUMNS, LEDGER_SHEET_EXAMPLES, ledgerSheetTemplate } from './ledgerSheet.ts';
 import { describeHistoryForOwner } from './history.ts';
 import type { LedgerEntry } from './db.ts';
 
@@ -185,4 +185,36 @@ test("'기타' 행사 이름은 custom_type으로, 20자 넘으면 메모로", (
   assert.equal(r.rows[0]!.draft!.memo, null);
   assert.equal(r.rows[1]!.draft!.custom_type, null);
   assert.equal(r.rows[1]!.draft!.memo, '아주아주아주아주아주아주아주아주긴행사이름입니다');
+});
+
+test('하객 명단 올리기: 이미 있는 분과 겹침 (QR 대기 먼저, 한 분은 한 줄에만, 번호 다르면 다른 사람)', () => {
+  const d = (name: string, amount: number | null, phone: string | null = null) => ({
+    direction: 'received' as const, counterpart_name: name, counterpart_phone: phone, amount, event_date: '2026-05-01', group_label: null,
+  });
+  const existing = [d('정확히', 50000)];
+  const cands = [
+    { kind: 'ledger' as const, id: 'l1', name: '김철수', phone: null, amount: 100000 },
+    { kind: 'pending' as const, id: 'p1', name: '김 철수', phone: null, amount: 100000 },
+    { kind: 'ledger' as const, id: 'l2', name: '이영희', phone: '01011112222', amount: 30000 },
+  ];
+  const r = classifyImport([d('정확히', 50000), d('김철수', 100000), d('김철수', 50000), d('김철수', 70000), d('이영희', 30000, '01099998888'), d('박민수', 10000)], existing, cands);
+  assert.equal(r.skipped, 1);
+  assert.deepEqual(
+    r.rows.map((x) => [x.draft.counterpart_name, x.match?.id ?? null, x.sameAmount]),
+    [
+      ['김철수', 'p1', true],
+      ['김철수', 'l1', false],
+      ['김철수', null, false],
+      ['이영희', null, false],
+      ['박민수', null, false],
+    ],
+  );
+});
+
+test('하객 명단 올리기: 재업로드로 건너뛴 줄이 쓴 기록은 동명이인 줄의 후보가 되지 않음', () => {
+  const d = { direction: 'received' as const, counterpart_name: '김철수', counterpart_phone: null, amount: 100000, event_date: '2026-05-01', group_label: null };
+  const r = classifyImport([d, { ...d }], [d], [{ kind: 'ledger', id: 'l1', name: '김철수', phone: null, amount: 100000, key: ledgerDupKey(d) }]);
+  assert.equal(r.skipped, 1);
+  assert.equal(r.rows.length, 1);
+  assert.equal(r.rows[0]!.match, null);
 });

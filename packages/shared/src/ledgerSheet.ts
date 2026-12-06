@@ -309,3 +309,60 @@ export const LEDGER_SHEET_EXAMPLES: Array<Array<string | number>> = [
   ['보냄', `${EXAMPLE_PREFIX} 김영희`, 50000, '장례식', '2023-11-20', '대학 동기', '', '', '부친상'],
   ['받음', `${EXAMPLE_PREFIX} 박철수`, '', '돌잔치', '2022-03-12', '친척', '', '금반지 1돈', ''],
 ];
+
+/** 하객 명단 올리기에서 비교할 이미 있는 분: 내 장부의 받은 기록, 또는 QR로 들어와 확인을 기다리는 기록 */
+export interface ImportCandidate {
+  kind: 'ledger' | 'pending';
+  id: string;
+  name: string;
+  phone: string | null;
+  amount: number | null;
+  /** 장부 기록이면 ledgerDupKey: 같은 파일 재업로드로 이미 짝지어진 기록은 다시 후보로 쓰지 않는다 */
+  key?: string;
+}
+
+export interface ImportOverlap<T> {
+  draft: T;
+  /** 이미 있는 분 후보 (없으면 새 기록) */
+  match: ImportCandidate | null;
+  /** 금액까지 같은지 (기본 선택을 정할 때 쓴다) */
+  sameAmount: boolean;
+}
+
+const nameKey = (s: string) => s.replace(/\s/g, '');
+
+/**
+ * 하객 명단 올리기: 같은 파일 재업로드(완전히 같은 줄)는 개수로 건너뛰고, 남은 줄은 이미 있는 분과 겹치는지 본다.
+ *  - 이름(띄어쓰기 무시)이 같아야 후보. 번호가 둘 다 있는데 다르면 다른 사람 (같은 사람 판단 규칙)
+ *  - 후보 한 명은 한 줄에만 짝짓는다 (동명이인 두 줄이면 하나만 겹침, 나머지는 새 기록)
+ *  - QR로 들어와 확인을 기다리는 기록을 먼저 본다: 방명록과 맞춰 '확인'하는 게 이 화면의 쓰임이므로
+ *  - 프로그램은 정하지 않는다: 겹친 줄은 사용자가 확인 처리·건너뛰기·따로 저장 중 고른다
+ */
+export function classifyImport<T extends DupFields>(
+  drafts: T[],
+  existing: DupFields[],
+  candidates: ImportCandidate[],
+): { skipped: number; rows: Array<ImportOverlap<T>> } {
+  const { fresh, skipped } = pickNewDrafts(drafts, existing);
+  const used = new Set<string>();
+  // 완전히 같은 줄로 건너뛴 만큼 그 장부 기록은 이미 짝지어졌다
+  const consumed = new Map<string, number>();
+  const freshSet = new Set(fresh);
+  for (const d of drafts) if (!freshSet.has(d)) consumed.set(ledgerDupKey(d), (consumed.get(ledgerDupKey(d)) ?? 0) + 1);
+  for (const c of candidates) {
+    const n = c.key ? consumed.get(c.key) ?? 0 : 0;
+    if (c.kind === 'ledger' && n > 0) {
+      used.add(c.kind + c.id);
+      consumed.set(c.key!, n - 1);
+    }
+  }
+  const order = [...candidates.filter((c) => c.kind === 'pending'), ...candidates.filter((c) => c.kind === 'ledger')];
+  const rows = fresh.map((d) => {
+    const k = nameKey(d.counterpart_name);
+    const m =
+      order.find((c) => !used.has(c.kind + c.id) && nameKey(c.name) === k && !(c.phone && d.counterpart_phone && c.phone !== d.counterpart_phone)) ?? null;
+    if (m) used.add(m.kind + m.id);
+    return { draft: d, match: m, sameAmount: !!m && m.amount != null && m.amount === d.amount };
+  });
+  return { skipped, rows };
+}

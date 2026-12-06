@@ -6,19 +6,57 @@ import {
   ledgerSheetTemplate,
   describeHistoryForOwner,
   kstDateKey,
-  pickNewDrafts,
+  classifyImport,
+  formatWon,
+  ledgerDupKey,
   ledgerToSheetRows,
   parseLedgerSheet,
   type LedgerDirection,
+  type ImportCandidate,
+  type ImportOverlap,
   type LedgerDraft,
   type ParsedSheet,
   type SheetCell,
 } from '@onday/shared';
 import { requireSupabase, supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
-import { fetchAllLedger } from '../lib/ledgerAll';
+import { fetchAllLedger, fetchAllPages } from '../lib/ledgerAll';
+import { demoReconcile } from '../lib/demo';
 import { useQuery } from '../lib/useQuery';
 import type { RecordEvent } from './EntryForm';
+
+/** 이 행사에서 QR로 들어와 확인을 기다리는 기록 (내가 관리하는 측만 RLS로 보인다, 지운 것 제외). 이름·금액만 */
+async function fetchPending(eventId: string): Promise<ImportCandidate[]> {
+  if (!supabase) {
+    const r = demoReconcile(eventId);
+    return r.list
+      .filter((c) => c.status === 'reported' && !r.reviews[c.id]?.removed_reason)
+      .map((c) => ({ kind: 'pending' as const, id: c.id, name: c.guest_name, phone: null, amount: c.amount }));
+  }
+  const sb = requireSupabase();
+  type Row = { id: string; guest_name: string; amount: number; contribution_reviews: { removed_at: string | null } | Array<{ removed_at: string | null }> | null };
+  const rows = await fetchAllPages<Row>((from, to) =>
+    sb
+      .from('contributions')
+      .select('id, guest_name, amount, contribution_reviews(removed_at)')
+      .eq('event_id', eventId)
+      .eq('status', 'reported')
+      .order('created_at')
+      .order('id')
+      .range(from, to)
+      .returns<Row[]>(),
+  );
+  const removed = (r: Row) => [r.contribution_reviews].flat().some((v) => v?.removed_at);
+  return rows.filter((r) => !removed(r)).map((r) => ({ kind: 'pending' as const, id: r.id, name: r.guest_name, phone: null, amount: r.amount }));
+}
+
+type Decision = 'confirm' | 'skip' | 'new';
+/** 겹친 줄의 기본 선택: 금액까지 같으면 확인 처리(QR 대기) / 건너뛰기(이미 있음). 금액이 다르면 사용자가 고른다 */
+function defaultDecision(r: ImportOverlap<unknown>): Decision | null {
+  if (!r.match) return 'new';
+  if (!r.sameAmount) return null;
+  return r.match.kind === 'pending' ? 'confirm' : 'skip';
+}
 
 const WIDTHS = [8, 14, 12, 10, 12, 12, 15, 14, 20];
 
@@ -90,6 +128,9 @@ function ImportPanel({ onDone, event }: { onDone: () => void; event?: RecordEven
   const { session } = useAuth();
   // 중복 확인용 기존 기록: 올리기를 열 때만 1000건씩 끝까지
   const { data: entries, error: loadError } = useQuery(() => fetchAllLedger(event?.id), [event?.id]);
+  // 하객 명단이면 QR로 먼저 들어온 기록과도 맞춰 본다
+  const { data: pending, error: pendingError } = useQuery(() => (event ? fetchPending(event.id) : Promise.resolve([])), [event?.id]);
+  const [decisions, setDecisions] = useState<Record<number, Decision>>({});
   const [raw, setRaw] = useState<SheetCell[][] | null>(null);
   const [fileName, setFileName] = useState('');
   // 내 경조사 안: 받은 기록만 / 그 밖(메뉴): 낸 기록만 (받은 기록은 경조사가 단위)
@@ -102,6 +143,7 @@ function ImportPanel({ onDone, event }: { onDone: () => void; event?: RecordEven
   async function readFile(f: File) {
     setError(null);
     setRaw(null);
+    setDecisions({});
     const isCsv = /\.csv$/i.test(f.name);
     if (!isCsv && !/\.xlsx$/i.test(f.name))
       return setError('엑셀(.xlsx)이나 CSV 파일을 올려 주세요. 예전 엑셀(.xls)은 엑셀에서 [다른 이름으로 저장 → Excel 통합 문서]로 저장한 뒤 올려 주세요.');
@@ -126,7 +168,23 @@ function ImportPanel({ onDone, event }: { onDone: () => void; event?: RecordEven
     .map((d) => (event ? { ...d, event_type: d.event_type ?? event.type, event_date: d.event_date ?? event.date, event_id: event.id } : d));
   const otherSkipped = ok.length - drafts.length;
   // 파일 안 같은 줄(동명이인)은 모두 넣고, 이미 있는 기록과는 개수로 비교해 같은 파일을 다시 올리는 실수만 막는다
-  const { fresh, skipped: dupCount } = pickNewDrafts<LedgerDraft & { event_id?: string }>(drafts, entries ?? []);
+  // 이미 있는 분과 겹치는 줄은 프로그램이 정하지 않고 고르게 한다 (같은 사람 판단은 이름+번호 규칙)
+  const candidates: ImportCandidate[] = event
+    ? [
+        ...(pending ?? []),
+        ...(entries ?? [])
+          .filter((e) => e.direction === 'received')
+          .map((e) => ({ kind: 'ledger' as const, id: e.id, name: e.counterpart_name, phone: e.counterpart_phone, amount: e.amount, key: ledgerDupKey(e) })),
+      ]
+    : [];
+  const { skipped: dupCount, rows: classified } = classifyImport<LedgerDraft & { event_id?: string }>(drafts, entries ?? [], candidates);
+  const decisionOf = (i: number) => decisions[i] ?? defaultDecision(classified[i]!);
+  const overlaps = classified.map((r, i) => ({ ...r, i })).filter((r) => r.match);
+  const fresh = classified.filter((_, i) => decisionOf(i) === 'new').map((r) => r.draft);
+  const toConfirm = classified.filter((_, i) => decisionOf(i) === 'confirm').map((r) => r.match!.id);
+  const skippedByChoice = classified.filter((_, i) => decisionOf(i) === 'skip').length;
+  const unresolved = classified.filter((_, i) => decisionOf(i) === null).length;
+  const loaded = !!entries && !!pending;
   const bad = parsed && !('error' in parsed) ? parsed.rows.filter((r) => !r.draft) : [];
   const warned = parsed && !('error' in parsed) ? parsed.rows.filter((r) => r.draft && r.warnings.length) : [];
   const needDirection = parsed && !('error' in parsed) && !parsed.hasDirectionColumn && !defaultDir;
@@ -134,10 +192,11 @@ function ImportPanel({ onDone, event }: { onDone: () => void; event?: RecordEven
   const withPhone = fresh.filter((d) => d.counterpart_phone).length;
 
   async function save() {
-    if (!fresh.length || !entries) return;
+    if ((!fresh.length && !toConfirm.length) || !loaded) return;
+    if (unresolved) return setError(`이미 있는 분과 겹친 ${unresolved}줄을 어떻게 할지 골라 주세요.`);
     if (withPhone && !phonesChecked) return setError('전화번호를 확인했다고 표시해 주세요.');
     if (!supabase) {
-      alert(`예시 화면이라 저장되지 않아요.\n실제로는 ${fresh.length}건이 장부에 추가됩니다.`);
+      alert(`예시 화면이라 저장되지 않아요.\n실제로는 ${fresh.length}건 추가${toConfirm.length ? `, QR로 남긴 ${toConfirm.length}건 확인 처리` : ''}됩니다.`);
       return onDone();
     }
     setBusy(true);
@@ -149,8 +208,16 @@ function ImportPanel({ onDone, event }: { onDone: () => void; event?: RecordEven
         return setError(`${i}건까지 저장하고 멈췄어요. 다시 올리면 저장된 기록은 건너뜁니다.`);
       }
     }
+    // QR로 들어와 기다리던 기록은 방명록과 맞았으니 확인 처리 (그때 받은 마음에 들어간다)
+    for (let i = 0; i < toConfirm.length; i++) {
+      const { error } = await sb.rpc('set_contribution_status', { p_id: toConfirm[i], p_status: 'confirmed' });
+      if (error) {
+        setBusy(false);
+        return setError(`${fresh.length}건 추가, 확인 처리는 ${i}건까지 하고 멈췄어요. 남은 건은 '받은 기록 확인' 화면에서 확인해 주세요.`);
+      }
+    }
     setBusy(false);
-    alert(`${fresh.length}건을 장부에 추가했어요.`);
+    alert(`${fresh.length}건을 추가했어요.${toConfirm.length ? ` QR로 남긴 ${toConfirm.length}건은 확인 처리했어요.` : ''}`);
     onDone();
   }
 
@@ -189,6 +256,8 @@ function ImportPanel({ onDone, event }: { onDone: () => void; event?: RecordEven
             <>
               <div className="notice small" style={{ margin: 0 }}>
                 추가할 기록 <b>{fresh.length}건</b>
+                {toConfirm.length > 0 && <> · QR로 남긴 기록 확인 처리 <b>{toConfirm.length}건</b></>}
+                {skippedByChoice > 0 && <> · 이미 있어서 건너뜀 {skippedByChoice}건</>}
                 {dupCount > 0 && <> · 이미 올린 기록 {dupCount}건은 건너뜀 (같은 파일을 다시 올린 경우)</>}
                 {otherSkipped > 0 && (event ? <> · '보냄' {otherSkipped}건은 뺌 (보낸 마음은 메뉴의 엑셀로 옮기기에서)</> : <> · '받음' {otherSkipped}건은 뺌 (그 내 경조사 화면에서 올려 주세요)</>)}
                 {bad.length > 0 && <> · 고쳐야 할 줄 <b>{bad.length}건</b> (빼고 올림)</>}
@@ -213,6 +282,46 @@ function ImportPanel({ onDone, event }: { onDone: () => void; event?: RecordEven
                   </ul>
                 </details>
               )}
+              {overlaps.length > 0 && (
+                <div className="import-overlaps">
+                  <p style={{ margin: 0 }}>
+                    <b>이미 있는 분 {overlaps.length}명</b>
+                    {unresolved > 0 && <span style={{ color: 'var(--status-warn)' }}> · {unresolved}명은 골라 주세요</span>}
+                  </p>
+                  <p className="small muted" style={{ margin: 0 }}>
+                    이름이 같은 기록이 이미 있어요. 금액까지 같으면 미리 골라 두었어요. 동명이인이면 '따로 저장'을 눌러 주세요.
+                  </p>
+                  <ul className="list">
+                    {overlaps.map((r) => {
+                      const m = r.match!;
+                      const d = decisionOf(r.i);
+                      const opts: Array<[Decision, string]> =
+                        m.kind === 'pending'
+                          ? [['confirm', '같은 분 · 확인 처리'], ['new', '다른 분 · 따로 저장'], ['skip', '건너뛰기']]
+                          : [['skip', '같은 분 · 건너뛰기'], ['new', '다른 분 · 따로 저장']];
+                      return (
+                        <li key={r.i} style={{ display: 'block' }}>
+                          <div>
+                            <b>{r.draft.counterpart_name}</b>{' '}
+                            <span className="small">
+                              엑셀 {r.draft.amount != null ? formatWon(r.draft.amount) : '금액 모름'} · {m.kind === 'pending' ? 'QR로 남긴 기록(확인 대기)' : '이미 받은 마음'}{' '}
+                              {m.amount != null ? formatWon(m.amount) : '금액 모름'}
+                            </span>{' '}
+                            <span className={`badge ${r.sameAmount ? '' : 'badge-todo'}`}>{r.sameAmount ? '금액 같음' : '금액 다름'}</span>
+                          </div>
+                          <div className="chips" role="group" aria-label={`${r.draft.counterpart_name} 처리`} style={{ marginTop: 'var(--space-2)' }}>
+                            {opts.map(([v, label]) => (
+                              <button key={v} type="button" className="chip chip-sm" aria-pressed={d === v} onClick={() => setDecisions((s) => ({ ...s, [r.i]: v }))}>
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
               {fresh.length > 0 && (
                 <ul className="list">
                   {fresh.slice(0, 5).map((d, i) => (
@@ -234,13 +343,17 @@ function ImportPanel({ onDone, event }: { onDone: () => void; event?: RecordEven
                   </span>
                 </label>
               )}
-              {!entries && (
+              {!loaded && (
                 <p className="small muted" role="status">
-                  {loadError ? '이미 있는 기록을 확인하지 못했어요. 닫았다가 다시 열어 주세요.' : '이미 있는 기록과 겹치는지 확인하는 중…'}
+                  {loadError || pendingError ? '이미 있는 기록을 확인하지 못했어요. 닫았다가 다시 열어 주세요.' : '이미 있는 기록과 겹치는지 확인하는 중…'}
                 </p>
               )}
-              <button type="button" className="btn btn-primary btn-block" disabled={!entries || !fresh.length || busy || (withPhone > 0 && !phonesChecked)} onClick={save}>
-                {busy ? '저장 중…' : `${fresh.length}건 ${event ? '받은 마음에' : '장부에'} 추가`}
+              <button type="button" className="btn btn-primary btn-block" disabled={!loaded || (!fresh.length && !toConfirm.length) || unresolved > 0 || busy || (withPhone > 0 && !phonesChecked)} onClick={save}>
+                {busy
+                  ? '저장 중…'
+                  : unresolved > 0
+                    ? `겹친 ${unresolved}명을 먼저 골라 주세요`
+                    : `${fresh.length}건 ${event ? '받은 마음에' : '장부에'} 추가${toConfirm.length ? ` · ${toConfirm.length}건 확인` : ''}`}
               </button>
             </>
           )}

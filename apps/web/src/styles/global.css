@@ -1718,3 +1718,13 @@ a.row-main {
 .notify-groups input[type='checkbox'] {
   accent-color: var(--color-primary);
 }
+
+/* 하객 명단 올리기: 이미 있는 분과 겹친 줄 */
+.import-overlaps {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--line) solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
