@@ -12,6 +12,7 @@
   --brand-forest-900: #0f2a21;
   --brand-forest-700: #183e32; /* 메인 */
   --brand-forest-500: #3f6b5c;
+  --brand-forest-50: #e9f0ec; /* 고른 칩·눌림 바탕: 주색을 아주 옅게 */
   --brand-hanji-200: #f0eade; /* 옅은 면 */
   --brand-hanji-50: #faf7f0; /* 바탕 */
   --brand-hanji-0: #fffdf8; /* 따뜻한 흰색: 카드 */
@@ -61,6 +62,7 @@
   --radius-lg: 18px;
   --radius-pill: 999px; /* 알약 모양 배지 */
   --touch-min: 48px;
+  --chip-sm-h: 2.5rem; /* 보조 칩(빠른 금액 등) 보이는 높이. 누르는 범위는 --touch-min 유지 */
   --content-max: 560px;
   --tabbar-h: 64px;
   --shadow-card: 0 1px 2px rgba(70, 52, 30, 0.04), 0 4px 16px rgba(70, 52, 30, 0.05);
@@ -80,7 +82,7 @@
   /* 입력칸: 따뜻한 흰 바탕 + 3:1 회갈색 선. 면을 채우면 비활성처럼 보이고, 더 진하면 무거워진다 */
   --color-input-bg: var(--color-surface);
   --color-input-line: var(--color-border-strong);
-  --color-primary-soft: var(--brand-hanji-200);
+  --color-primary-soft: var(--brand-forest-50);
   --color-primary: var(--brand-forest-700);
   --color-primary-hover: var(--brand-forest-900);
   --color-on-primary: var(--white);
@@ -132,4 +134,5 @@ html[data-text='large'] {
   --text-xl: 1.5rem; /* 24px */
   --text-2xl: 2.125rem; /* 34px */
   --touch-min: 52px;
+  --chip-sm-h: 2.75rem;
 }

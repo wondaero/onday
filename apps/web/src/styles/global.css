@@ -199,7 +199,8 @@ a {
   display: block;
   margin-bottom: var(--space-4);
 }
-.field > span {
+.field > span,
+.field > label > span:first-child {
   display: block;
   font-weight: var(--weight-strong);
   margin-bottom: var(--space-2);
@@ -262,6 +263,22 @@ textarea.input {
   background: var(--color-primary-soft);
   color: var(--color-primary);
   font-weight: var(--weight-strong);
+}
+/* 보조 칩: 입력칸을 돕는 빠른 선택. 눈에는 작게, 누르는 범위는 위아래로 넓혀 --touch-min을 지킨다 */
+.chip-sm {
+  position: relative;
+  min-height: var(--chip-sm-h);
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+.chip-sm::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: var(--touch-min);
+  transform: translateY(-50%);
 }
 /* 고른 칩은 색만이 아니라 ✓로도 구분 (WCAG 1.4.1). 화면 읽기는 aria-pressed로 알리므로 ✓는 읽지 않는다 */
 .chip[aria-pressed='true']::before {

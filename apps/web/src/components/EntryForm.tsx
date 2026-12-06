@@ -35,7 +35,7 @@ const QUICK_AMOUNTS = [50000, 100000, 200000];
 const QUICK_TYPES: EventType[] = ['wedding', 'funeral', 'first_birthday'];
 
 /**
- * 기록 입력. 처음엔 꼭 필요한 것만(누구에게 · 얼마 · 무슨 행사), 나머지는 "더 적기"에 접어 둔다.
+ * 기록 입력. 처음엔 꼭 필요한 것만(누구에게 · 금액 · 무슨 행사), 나머지는 "더 적기"에 접어 둔다.
  * 날짜는 오늘, 방향은 "내가 줌", 행사는 결혼으로 미리 채운다.
  */
 export function EntryForm({
@@ -230,7 +230,7 @@ export function EntryForm({
       />
 
       <label className="field">
-        <span>얼마</span>
+        <span>금액</span>
         <input
           className="input"
           inputMode="numeric"
@@ -244,7 +244,7 @@ export function EntryForm({
             <button
               key={a}
               type="button"
-              className="chip"
+              className="chip chip-sm"
               aria-pressed={!amountUnknown && amount === a}
               onClick={() => {
                 setAmountUnknown(false);
@@ -256,7 +256,7 @@ export function EntryForm({
           ))}
           <button
             type="button"
-            className="chip"
+            className="chip chip-sm"
             aria-pressed={amountUnknown}
             onClick={() => {
               setAmountUnknown((v) => !v);
