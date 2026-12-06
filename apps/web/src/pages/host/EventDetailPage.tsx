@@ -49,9 +49,11 @@ export function EventDetailPage() {
   }, [id]);
   useEventMode(ev?.mode);
   const { session } = useAuth();
+  const [sideCode, setSideCode] = useState<string | null>(null); // 측별 QR: 고른 측 하나만 보인다
 
   if (!ev) return <p className="page muted">불러오는 중…</p>;
   const allUrl = appUrl(`/e/${ev.slug}`);
+  const side = ev.sides.find((s) => s.code === sideCode) ?? ev.sides[0];
   const isOwner = !supabase || ev.owner_id === session?.user.id;
   const started = Date.parse(ev.starts_at) <= Date.now();
   const photo = ev.mode === 'celebration' && <CoverPhotoCard ev={ev} started={started} />;
@@ -87,18 +89,27 @@ export function EventDetailPage() {
 
       <h2>측별 QR (종이 청첩장용)</h2>
       <p className="small muted">각 청첩장에 해당하는 QR을 넣으세요. 찍으면 그 계좌가 바로 보입니다.</p>
-      {ev.sides.map((s) => (
+      {ev.sides.length > 1 && (
+        <select className="input events-filter" aria-label="어느 측 QR" value={side?.code ?? ''} onChange={(e) => setSideCode(e.target.value)}>
+          {ev.sides.map((s) => (
+            <option key={s.code} value={s.code}>
+              {s.label} QR{s.bank_name || s.account_number ? ` · ${[s.bank_name, s.account_number].filter(Boolean).join(' ')}` : ''}
+            </option>
+          ))}
+        </select>
+      )}
+      {side && (
         <QrCard
-          key={s.code}
-          title={`${s.label} QR`}
-          sub={[s.bank_name, s.account_number].filter(Boolean).join(' ') || '계좌 미등록'}
-          url={appUrl(`/e/${ev.slug}?s=${s.code}`)}
+          key={side.code}
+          title={`${side.label} QR`}
+          sub={[side.bank_name, side.account_number].filter(Boolean).join(' ') || '계좌 미등록'}
+          url={appUrl(`/e/${ev.slug}?s=${side.code}`)}
           // 파일 이름은 영문만: 한글 이름은 일부 브라우저에서 'download'로 바뀐다
-          fileName={`onday-${ev.slug}-${s.code}.png`}
+          fileName={`onday-${ev.slug}-${side.code}.png`}
           eventTitle={ev.title}
-          caption={`${s.label} 측 마음 전하실 곳`}
+          caption={`${side.label} 측 마음 전하실 곳`}
         />
-      ))}
+      )}
 
       <h2>공용 링크</h2>
       <p className="small muted">모바일 청첩장이나 단체방에 올릴 때 씁니다. 들어온 분이 누구 측인지 고릅니다.</p>

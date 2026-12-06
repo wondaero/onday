@@ -38,7 +38,8 @@ export function LedgerSheetTools({ entries, onImported, event }: { entries: Ledg
   const [open, setOpen] = useState(false);
   const downloadTemplate = () => {
     const t = ledgerSheetTemplate(event ? 'received' : 'given');
-    void writeSheet(t.rows, event ? '온데이_하객명단_양식.xlsx' : '온데이_낸기록_양식.xlsx', t.columns, t.widths);
+    // 파일 이름은 영문만: 한글 이름은 일부 브라우저에서 'download'로 바뀐다
+    void writeSheet(t.rows, event ? 'onday_template_guests.xlsx' : 'onday_template_given.xlsx', t.columns, t.widths);
   };
   return (
     <section style={{ marginBottom: 'var(--space-4)' }}>
