@@ -184,7 +184,7 @@ export function GoingFormPage() {
                 className="input"
                 value={who}
                 onChange={(e) => (setWho(e.target.value), setSameName(false))}
-                placeholder="예: 박지훈"
+                placeholder="예: 홍길동"
                 maxLength={40}
                 autoComplete="off"
               />

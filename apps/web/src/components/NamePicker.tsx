@@ -55,7 +55,7 @@ export function NamePicker({
         className="input"
         value={name}
         autoComplete="off"
-        placeholder="이름"
+        placeholder="예: 홍길동"
         aria-controls={listId}
         onFocus={() => setOpen(true)}
         onChange={(e) => {

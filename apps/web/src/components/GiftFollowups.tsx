@@ -99,7 +99,7 @@ function FollowupCard({ item, onDone }: { item: CalendarItem; onDone: () => void
       {!item.counterpart_name && (
         <label className="field" style={{ margin: 0 }}>
           <span>누구의 경조사</span>
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="이름" />
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 홍길동" />
         </label>
       )}
       <input className="input" inputMode="numeric" aria-label="금액" placeholder="예: 10만" value={text} onChange={(e) => setText(e.target.value)} />
