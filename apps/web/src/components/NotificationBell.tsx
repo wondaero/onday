@@ -3,7 +3,6 @@ import { computeReminders, kstDateKey } from '@onday/shared';
 import { useQuery } from '../lib/useQuery';
 import { loadReminderData } from '../lib/reminders';
 import { fetchLinkRequests } from '../pages/LinkRequestsPage';
-import { useFollowups } from './GiftFollowups';
 
 /**
  * 상단 오른쪽 종. 숫자 = 오늘 알림 + 금액 안 적은 다녀온 곳 + 장부 연결 요청 (예정된 알림은 세지 않음)
@@ -13,10 +12,8 @@ export function NotificationBell() {
   const today = kstDateKey(new Date());
   const { data: rem } = useQuery(loadReminderData, []);
   const { data: links } = useQuery(fetchLinkRequests, []);
-  const followups = useFollowups();
   const count =
     (rem ? computeReminders(rem.targets, rem.prefs, rem.overrides, today, today).length : 0) +
-    followups.items.length +
     (links ?? []).filter((r) => r.status === 'pending').length;
 
   return (

@@ -29,7 +29,8 @@ function whenLabel(iso: string): string {
 }
 
 /**
- * 다녀온 경조사 → "얼마 하셨어요?" 금액만 넣으면 장부에 기록.
+ * 지난 지인 경조사 중 마음 기록이 없는 일정 (행사 2시간 뒤 ~ 30일, '안 했어요'를 누르지 않은 것).
+ * 알림 목록에서 '마음 기록 안 됨'으로 표시하고, 누르면 금액만 넣어 장부에 기록.
  * 이름·행사 종류·날짜는 달력 일정에서 채운다 (입력을 0에 가깝게).
  */
 export function useFollowups() {
@@ -44,24 +45,11 @@ export function useFollowups() {
 }
 export type FollowupsState = ReturnType<typeof useFollowups>;
 
-export const FOLLOWUPS_ID = 'followups';
-
-export function GiftFollowups({ state }: { state?: FollowupsState }) {
-  const own = useFollowups();
-  const { items, done } = state ?? own;
-  if (!items.length) return null;
-
-  return (
-    <section className="followups" id={FOLLOWUPS_ID}>
-      <h2>다녀오신 곳</h2>
-      {items.map((c) => (
-        <FollowupCard key={c.id} item={c} onDone={() => done(c.id)} />
-      ))}
-    </section>
-  );
-}
-
-function FollowupCard({ item, onDone }: { item: CalendarItem; onDone: () => void }) {
+/**
+ * 마음 기록 안 됨 → 누르면 여는 기록 카드 (알림 목록의 표시에서 연다).
+ * '다녀오신 곳'으로 따로 묻지 않는다: 날짜가 지났다고 다녀왔는지는 알 수 없으므로, 사실(기록 없음)만 표시한다.
+ */
+export function FollowupCard({ item, onDone }: { item: CalendarItem; onDone: () => void }) {
   const terms = TERMS[item.mode];
   const [text, setText] = useState('');
   const [name, setName] = useState(item.counterpart_name ?? '');
@@ -95,7 +83,7 @@ function FollowupCard({ item, onDone }: { item: CalendarItem; onDone: () => void
         <span className="small muted">{whenLabel(item.starts_at)} · {typeLabel}</span>
         <div style={{ fontWeight: 700 }}>{item.title}</div>
       </div>
-      <p className="followup-q">{terms.money}은 얼마 하셨어요?</p>
+      <p className="followup-q">{terms.money}은 얼마 하셨어요? 가지 않았거나 안 했다면 [안 했어요]를 눌러 주세요.</p>
       {!item.counterpart_name && (
         <label className="field" style={{ margin: 0 }}>
           <span>누구의 경조사</span>

@@ -96,10 +96,10 @@ const C = (id: string, title: string, name: string, type: CalendarItem['event_ty
   counterpart_name: name, memo: null, notification_id: null, event_slug: null, ledger_entry_id: null, followup_dismissed: false, created_at: '',
 });
 
-/** 예시: 다녀온 뒤 금액을 묻는 일정 */
+/** 예시: 지난 지인 경조사 중 마음 기록이 없는 일정 (id는 알림 예시 lib/reminders의 일정과 같게) */
 export const DEMO_FOLLOWUPS: CalendarItem[] = [
-  C('f1', '박지훈님 결혼식', '박지훈', 'wedding', 'celebration', 1),
-  C('f2', '이영희님 부친상', '이영희', 'funeral', 'condolence', 3),
+  C('d6', '최수진님 결혼식', '최수진', 'wedding', 'celebration', 1),
+  C('d2', '이영희님 부친상', '이영희', 'funeral', 'condolence', 3),
 ];
 
 /** 예시: 내가 낸 결혼식(박지훈)에 주최 측이 올린 대표 사진 */

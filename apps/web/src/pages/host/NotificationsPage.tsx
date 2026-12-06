@@ -1,10 +1,12 @@
-import { useEffect } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { addDays, computeReminders, kstDateKey, type Reminder } from '@onday/shared';
 import { useQuery } from '../../lib/useQuery';
 import { loadReminderData } from '../../lib/reminders';
 import { fetchLinkRequests } from '../LinkRequestsPage';
-import { GiftFollowups, useFollowups } from '../../components/GiftFollowups';
+import { FollowupCard, useFollowups } from '../../components/GiftFollowups';
+import { Sheet } from '../../components/Sheet';
+import type { CalendarItem } from '@onday/shared';
 
 const PAST_DAYS = 14;
 const AHEAD_DAYS = 60;
@@ -15,17 +17,32 @@ const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
 export function NotificationsPage() {
   const { data } = useQuery(loadReminderData, []);
   const { data: links } = useQuery(fetchLinkRequests, []);
+  // 마음 기록이 없는 지난 지인 경조사 → 그 일정의 가장 최근 알림 한 줄에만 '마음 기록 안 됨'
   const followups = useFollowups();
-  const { hash } = useLocation();
-  // 첫 화면 알림 상자에서 '얼마 하셨어요?'를 누르고 오면 그 카드로
-  useEffect(() => {
-    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [hash, followups.items.length, !!data]);
+  const [recording, setRecording] = useState<CalendarItem | null>(null);
   const pendingLinks = (links ?? []).filter((r) => r.status === 'pending').length;
   const today = kstDateKey(new Date());
 
+  const all = useMemo(
+    () => (data ? computeReminders(data.targets, data.prefs, data.overrides, addDays(today, -PAST_DAYS), addDays(today, AHEAD_DAYS)) : []),
+    [data, today],
+  );
+  const missing = useMemo(() => {
+    const byItem = new Map(followups.items.map((c) => [c.id, c]));
+    const latest = new Map<string, Reminder>();
+    for (const r of all) {
+      if (r.target.kind !== 'item' || !byItem.has(r.target.id) || r.fireDate > today) continue;
+      const cur = latest.get(r.target.id);
+      if (!cur || r.fireDate > cur.fireDate) latest.set(r.target.id, r);
+    }
+    return new Map([...latest.values()].map((r) => [r.key, byItem.get(r.target.id)!]));
+  }, [all, followups.items, today]);
+  const onGift = (r: Reminder) => {
+    const item = missing.get(r.key);
+    return item ? () => setRecording(item) : undefined;
+  };
+
   if (!data) return <p className="page muted">불러오는 중…</p>;
-  const all = computeReminders(data.targets, data.prefs, data.overrides, addDays(today, -PAST_DAYS), addDays(today, AHEAD_DAYS));
   const todays = all.filter((r) => r.fireDate === today);
   const upcoming = all.filter((r) => r.fireDate > today);
   const past = all.filter((r) => r.fireDate < today).reverse();
@@ -49,10 +66,20 @@ export function NotificationsPage() {
           </Link>
         </div>
       )}
-      <Group title="오늘" list={todays} empty="오늘 알림은 없어요." />
-      <GiftFollowups state={followups} />
-      <Group title={`다가오는 알림 · ${AHEAD_DAYS}일`} list={upcoming} empty="다가오는 알림이 없어요." />
-      {past.length > 0 && <Group title="지난 알림 · 2주" list={past} muted />}
+      <Group title="오늘" list={todays} empty="오늘 알림은 없어요." onGift={onGift} />
+      <Group title={`다가오는 알림 · ${AHEAD_DAYS}일`} list={upcoming} empty="다가오는 알림이 없어요." onGift={onGift} />
+      {past.length > 0 && <Group title="지난 알림 · 2주" list={past} muted onGift={onGift} />}
+      {recording && (
+        <Sheet title="마음 기록" onClose={() => setRecording(null)}>
+          <FollowupCard
+            item={recording}
+            onDone={() => {
+              followups.done(recording.id);
+              setRecording(null);
+            }}
+          />
+        </Sheet>
+      )}
 
       <p className="small muted" style={{ marginTop: 'var(--space-5)' }}>
         내 경조사와 달력에 적어 둔 일정을 기준으로 알려 드려요. 휴대폰 알림(푸시)은 서버 연결 뒤에 켜져요.
@@ -61,7 +88,7 @@ export function NotificationsPage() {
   );
 }
 
-function Group({ title, list, empty, muted }: { title: string; list: Reminder[]; empty?: string; muted?: boolean }) {
+function Group({ title, list, empty, muted, onGift }: { title: string; list: Reminder[]; empty?: string; muted?: boolean; onGift: (r: Reminder) => (() => void) | undefined }) {
   return (
     <section>
       <h2>{title}</h2>
@@ -72,6 +99,11 @@ function Group({ title, list, empty, muted }: { title: string; list: Reminder[];
           {list.map((r) => (
             <li key={r.key} data-mode={r.target.mode}>
               <ReminderRow r={r} />
+              {onGift(r) && (
+                <button type="button" className="chip gift-missing" onClick={onGift(r)}>
+                  마음 기록 안 됨
+                </button>
+              )}
             </li>
           ))}
         </ul>
