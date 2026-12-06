@@ -321,7 +321,7 @@ function DoneCard({ terms, slug, linked, loggedIn }: { terms: Terms; slug: strin
       </p>
       {linked ? (
         <p className="notice" style={{ margin: 0 }}>
-          내 장부에 "보낸 기록"으로 남겼어요. 다음에 내 경조사 때 참고하세요.
+          내 장부에 "보낸 마음"으로 남겼어요. 다음에 내 경조사 때 참고하세요.
         </p>
       ) : (
         <div className="notice" style={{ margin: 0 }}>

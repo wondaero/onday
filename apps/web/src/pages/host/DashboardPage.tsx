@@ -174,13 +174,13 @@ export function DashboardPage() {
       )}
       {(filter === 'mine' || filter === 'all') && loose.length > 0 && (
         <button type="button" className="btn btn-block" style={{ marginTop: 'var(--space-4)' }} onClick={() => setLooseOpen(true)}>
-          행사가 정해지지 않은 받은 기록 {loose.length}건
+          행사가 정해지지 않은 받은 마음 {loose.length}건
         </button>
       )}
       {looseOpen && (
-        <Sheet title="행사 미지정 받은 기록" onClose={() => setLooseOpen(false)}>
+        <Sheet title="행사 미지정 받은 마음" onClose={() => setLooseOpen(false)}>
           <p className="small muted" style={{ marginTop: 0 }}>
-            예전에 행사 없이 남긴 받은 기록이에요. 지난 행사를 '내 경조사'로 등록하고 그 안에서 다시 적으면 행사별로 모여요.
+            예전에 행사 없이 남긴 받은 마음이에요. 지난 행사를 '내 경조사'로 등록하고 그 안에서 다시 적으면 행사별로 모여요.
           </p>
           <ul className="list">
             {loose.map((l) => (

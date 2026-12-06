@@ -205,7 +205,7 @@ export function EntryForm({
 
   return (
     <form className="card" onSubmit={save} style={{ marginBottom: 'var(--space-4)' }}>
-      {event && <p className="small muted" style={{ marginTop: 0 }}>{event.title}에서 받은 기록</p>}
+      {event && <p className="small muted" style={{ marginTop: 0 }}>{event.title}에서 받은 마음</p>}
       <NamePicker label={direction === 'received' ? '누구에게서' : '누구에게'} name={name} picked={picked} matches={matches} onName={setName} onPick={pick} />
 
       {(dupes > 0 || (!picked && group)) && !more && (

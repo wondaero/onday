@@ -194,7 +194,7 @@ function ReceivedSection({ event }: { event: RecordEvent }) {
   return (
     <section className="received">
       <h2>
-        받은 기록 {total !== undefined && <span className="muted small">{total}명</span>}
+        받은 마음 {total !== undefined && <span className="muted small">{total}명</span>}
       </h2>
       <p className="small muted">내 장부에만 남아요. 공동 관리자에게는 보이지 않아요.</p>
       <Link className="btn btn-primary btn-block" to={`/host/records/new?event=${event.id}`} style={{ marginBottom: 'var(--space-2)' }}>
@@ -202,7 +202,7 @@ function ReceivedSection({ event }: { event: RecordEvent }) {
       </Link>
       <LedgerSheetTools event={event} onImported={refresh} />
       {(total ?? 0) > 10 && <input className="input" type="search" placeholder="이름·관계·메모로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />}
-      {total === 0 && <p className="muted">아직 받은 기록이 없어요.</p>}
+      {total === 0 && <p className="muted">아직 받은 마음이 없어요.</p>}
       {!!total && !list.busy && !list.failed && list.items.length === 0 && <p className="muted">찾는 분이 없어요.</p>}
       <ul className="list">
         {list.items.map((e) => (

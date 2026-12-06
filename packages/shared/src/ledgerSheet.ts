@@ -254,7 +254,7 @@ export function pickNewDrafts<T extends DupFields>(drafts: T[], existing: DupFie
 /** 장부 → 표 (내려받기). 다시 올려도 그대로 읽히는 형식 */
 export function ledgerToSheetRows(entries: LedgerEntry[]): Array<Array<string | number | null>> {
   return entries.map((e) => [
-    e.direction === 'given' ? '냄' : '받음',
+    e.direction === 'given' ? '보냄' : '받음',
     e.counterpart_name,
     e.amount ?? (e.gift_note ? null : '모름'),
     e.event_type ? EVENT_TYPE_META[e.event_type].label : '',
@@ -304,6 +304,6 @@ export function ledgerSheetTemplate(kind: 'given' | 'received'): { columns: stri
 /** 양식에 넣는 예시 줄 (올릴 때 자동으로 건너뜀) */
 export const LEDGER_SHEET_EXAMPLES: Array<Array<string | number>> = [
   ['받음', `${EXAMPLE_PREFIX} 홍길동`, 100000, '결혼식', '2024-05-04', '회사', '010-1234-5678', '', ''],
-  ['냄', `${EXAMPLE_PREFIX} 김영희`, 50000, '장례식', '2023-11-20', '대학 동기', '', '', '부친상'],
+  ['보냄', `${EXAMPLE_PREFIX} 김영희`, 50000, '장례식', '2023-11-20', '대학 동기', '', '', '부친상'],
   ['받음', `${EXAMPLE_PREFIX} 박철수`, '', '돌잔치', '2022-03-12', '친척', '', '금반지 1돈', ''],
 ];

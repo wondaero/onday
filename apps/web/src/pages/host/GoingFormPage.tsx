@@ -236,7 +236,7 @@ export function GoingFormPage() {
           />
           <span style={{ margin: 0 }}>날짜 몰라요 (다녀온 곳)</span>
         </label>
-        {dateUnknown && <p className="small muted">달력에는 넣지 않고, 낸 마음만 '확인 필요'로 남겨요. 나중에 날짜를 알면 고칠 수 있어요.</p>}
+        {dateUnknown && <p className="small muted">달력에는 넣지 않고, 보낸 마음만 '확인 필요'로 남겨요. 나중에 날짜를 알면 고칠 수 있어요.</p>}
 
         <label className="field">
           <span>종류</span>

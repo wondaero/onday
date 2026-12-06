@@ -18,7 +18,7 @@ const DEMOS: Array<{ title: string; items: Array<[to: string, label: string, sub
     title: '내 장부 · 달력',
     items: [
       ['/host', '달력 (첫 화면)', '다녀온 곳 금액 묻기'],
-      ['/host/records/new', '지난 기록 적기 (낸 돈)', '장부 이름 고르기'],
+      ['/host/records/new', '보낸 마음 적기', '장부 이름 고르기'],
       ['/host/import', '엑셀로 옮기기', '메뉴'],
       ['/host/people', '지인 목록', '이름·관계 고치기 · 알림 제외 · 합치기 · 지우기'],
       ['/me/links', '나를 장부에 적어 둔 분 확인', '가입했을 때'],

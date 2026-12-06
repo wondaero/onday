@@ -160,7 +160,7 @@ function ImportPanel({ onDone, event }: { onDone: () => void; event?: RecordEven
         {event ? (
           <>방명록이나 엑셀로 정리해 둔 하객 명단을 한 번에 올려요. 제목 줄에 <b>이름·금액</b>이 있으면 되고, 관계·전화번호·선물·메모는 있으면 같이 읽어요. 모두 이 행사에서 받은 기록으로 들어가요.</>
         ) : (
-          <>종이 장부나 엑셀로 정리해 둔 <b>낸 기록</b>을 한 번에 올려요. 엑셀(.xlsx)이나 CSV, 제목 줄에 <b>이름·금액</b>이 있으면 되고, 행사·날짜·관계·전화번호·선물·메모는 있으면 같이 읽어요.</>
+          <>종이 장부나 엑셀로 정리해 둔 <b>보낸 마음</b>을 한 번에 올려요. 엑셀(.xlsx)이나 CSV, 제목 줄에 <b>이름·금액</b>이 있으면 되고, 행사·날짜·관계·전화번호·선물·메모는 있으면 같이 읽어요.</>
         )}
       </p>
       <label className="btn btn-primary btn-block" style={{ cursor: 'pointer' }}>
@@ -190,7 +190,7 @@ function ImportPanel({ onDone, event }: { onDone: () => void; event?: RecordEven
               <div className="notice small" style={{ margin: 0 }}>
                 추가할 기록 <b>{fresh.length}건</b>
                 {dupCount > 0 && <> · 이미 올린 기록 {dupCount}건은 건너뜀 (같은 파일을 다시 올린 경우)</>}
-                {otherSkipped > 0 && (event ? <> · '냄' 기록 {otherSkipped}건은 뺌 (낸 기록은 메뉴의 엑셀로 옮기기에서)</> : <> · '받음' 기록 {otherSkipped}건은 뺌 (그 내 경조사 화면에서 올려 주세요)</>)}
+                {otherSkipped > 0 && (event ? <> · '보냄' {otherSkipped}건은 뺌 (보낸 마음은 메뉴의 엑셀로 옮기기에서)</> : <> · '받음' {otherSkipped}건은 뺌 (그 내 경조사 화면에서 올려 주세요)</>)}
                 {bad.length > 0 && <> · 고쳐야 할 줄 <b>{bad.length}건</b> (빼고 올림)</>}
               </div>
               {bad.length > 0 && (
@@ -240,7 +240,7 @@ function ImportPanel({ onDone, event }: { onDone: () => void; event?: RecordEven
                 </p>
               )}
               <button type="button" className="btn btn-primary btn-block" disabled={!entries || !fresh.length || busy || (withPhone > 0 && !phonesChecked)} onClick={save}>
-                {busy ? '저장 중…' : `${fresh.length}건 ${event ? '받은 기록에' : '장부에'} 추가`}
+                {busy ? '저장 중…' : `${fresh.length}건 ${event ? '받은 마음에' : '장부에'} 추가`}
               </button>
             </>
           )}

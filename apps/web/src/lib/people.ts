@@ -180,7 +180,7 @@ export async function fetchPersonEntries(contactId: string): Promise<LedgerEntry
 /** '냄 2번 · 15만 원 / 받음 1번 · 5만 원' (금액을 모르는 기록은 횟수에만 센다) */
 export function personRowSummary(p: Pick<PersonRow, 'given_count' | 'given_sum' | 'received_count' | 'received_sum'>): string {
   const part = (n: number, won: number, label: string) => (n ? `${label} ${n}번${won ? ` · ${formatWonShort(won)}` : ''}` : null);
-  return [part(p.given_count, p.given_sum, '냄'), part(p.received_count, p.received_sum, '받음')].filter(Boolean).join(' / ') || '기록 없음';
+  return [part(p.given_count, p.given_sum, '보냄'), part(p.received_count, p.received_sum, '받음')].filter(Boolean).join(' / ') || '기록 없음';
 }
 
 /* ── 고치기 (서버면 저장, 예시면 화면 안에서만) ── */

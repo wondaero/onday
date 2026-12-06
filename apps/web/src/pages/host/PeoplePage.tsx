@@ -322,7 +322,7 @@ function ContactSheet({
 
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
 
-      <h3 className="people-sub">주고받은 기록</h3>
+      <h3 className="people-sub">주고받은 마음</h3>
       <p className="small" style={{ margin: '0 0 var(--space-2)' }}>
         {personRowSummary(person)}
         {person.phone && <span className="muted"> · {formatPhone(person.phone)}</span>}
@@ -336,7 +336,7 @@ function ContactSheet({
               <li key={e.id} data-mode={e.event_type === 'funeral' ? 'condolence' : undefined}>
                 <Link className="row-main" to={`/host/records/${e.id}`} aria-label={`${describeHistoryForOwner(e)} 기록 고치기`}>
                   <span className="row-title">
-                    <span className={`badge ${e.direction === 'given' ? 'badge-brand' : ''}`}>{e.direction === 'given' ? '냄' : '받음'}</span>
+                    <span className={`badge ${e.direction === 'given' ? 'badge-brand' : ''}`}>{e.direction === 'given' ? '보냄' : '받음'}</span>
                     <b>{describeHistoryForOwner(e).replace(/ · .*$/, '')}</b>
                   </span>
                   <span className="small">{e.amount != null ? formatWon(e.amount) : (e.gift_note ?? '금액 모름')}</span>

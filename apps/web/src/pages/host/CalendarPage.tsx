@@ -50,7 +50,7 @@ const timeFmt = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-d
 
 /** 장부 기록 한 줄 요약: '10만 원 냄 · 이체' */
 export const giftLine = (l: LedgerLite) =>
-  `${l.amount != null ? formatWonShort(l.amount) : (l.gift_note ?? '')} ${l.direction === 'given' ? '냄' : '받음'}${giveMethodLabel(l) ? ` · ${giveMethodLabel(l)}` : ''}`;
+  `${l.amount != null ? formatWonShort(l.amount) : (l.gift_note ?? '')} ${l.direction === 'given' ? '보냄' : '받음'}${giveMethodLabel(l) ? ` · ${giveMethodLabel(l)}` : ''}`;
 
 /** 달력에 필요한 장부 열만 (장부는 한 행사에 수백 줄이 될 수 있다) */
 export type LedgerLite = Pick<LedgerEntry, 'id' | 'counterpart_name' | 'direction' | 'amount' | 'gift_note' | 'event_type' | 'event_date' | 'method' | 'method_note'>;
@@ -133,7 +133,7 @@ export function demoEntries(): CalEntry[] {
     G('d5', d(20), '회사 동기 개업', '오후 6:00 · 강남역 3번 출구'),
     G('d6', d(20), '사촌 돌잔치', '오후 1:00 · 예시뷔페'),
     G('d7', d(27), '대학 동기 결혼식', '오전 11:00 · 예시컨벤션'),
-    { id: 'd4', date: d(3), kind: 'ledger', title: '최수진 돌잔치', sub: '5만 원 냄', mode: 'celebration' },
+    { id: 'd4', date: d(3), kind: 'ledger', title: '최수진 돌잔치', sub: '5만 원 보냄', mode: 'celebration' },
     // 다음 달 이후
     G('n1', m(1, 3), '팀장님 자녀 결혼식', '오후 2:00 · 예시호텔'),
     G('n2', m(1, 10), '고모부 칠순', '오후 6:00 · 예시한정식'),
@@ -149,7 +149,7 @@ export function demoEntries(): CalEntry[] {
     G('p4', m(-2, 22), '옆집 개업', '오후 5:00'),
     G('p5', m(-3, 5), '외할머니 팔순', '오후 12:00 · 예시한정식'),
     { id: 'p6', date: m(-2, 12), kind: 'mine', title: '아버지 환갑 잔치', sub: '칠순·팔순 · 오후 12:00', mode: 'celebration' },
-    { id: 'l2', date: m(-1, 20), kind: 'ledger', title: '이정민 결혼식', sub: '10만 원 냄', mode: 'celebration' },
+    { id: 'l2', date: m(-1, 20), kind: 'ledger', title: '이정민 결혼식', sub: '10만 원 보냄', mode: 'celebration' },
   ];
 }
 
@@ -518,7 +518,7 @@ export function AddChooser({
     <Sheet title={title ?? `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일에 무엇을 적을까요?`} onClose={onClose}>
       <button type="button" className="choice" onClick={onOthers}>
         <b>지인 경조사</b>
-        <span className="small muted">다녀온·다녀올 남의 경조사. 낸 마음도 같이 남겨요</span>
+        <span className="small muted">다녀온·다녀올 남의 경조사. 보낸 마음도 같이 남겨요</span>
       </button>
       <button type="button" className="choice" onClick={onMine}>
         <b>내 경조사</b>
