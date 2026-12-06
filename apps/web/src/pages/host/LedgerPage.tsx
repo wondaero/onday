@@ -45,16 +45,15 @@ export function LedgerPage() {
   }, []);
   const [viewing, setViewing] = useState<{ src: string; title: string } | null>(null);
   const [editing, setEditing] = useState<LedgerEntry | 'new' | 'fuzzy' | null>(params.get('new') ? 'new' : null);
-  const [checkOnly, setCheckOnly] = useState(false);
   const [q, setQ] = useState('');
-  const [noPhoneOnly, setNoPhoneOnly] = useState(false);
+  const [filter, setFilter] = useState<Filter>('all');
   const counterparts = useMemo(() => groupCounterparts(entries ?? []), [entries]);
   // 번호도 없고 가입자 연결도 없는 분: 나중에 가입해도 자동으로 이어지지 않는다
   const unlinked = counterparts.filter((c) => !c.phone && !c.profileId);
   const unlinkedIds = new Set(unlinked.flatMap((c) => c.entries.map((e) => e.id)));
 
   const list = (entries ?? []).filter(
-    (e) => (!noPhoneOnly || unlinkedIds.has(e.id)) && (!checkOnly || e.needs_check) && (!q || e.counterpart_name.includes(q) || e.group_label?.includes(q) || e.memo?.includes(q)),
+    (e) => matchesFilter(e, filter, unlinkedIds) && (!q || searchText(e).includes(q.trim())),
   );
   const needCheckCount = (entries ?? []).filter((e) => e.needs_check).length;
   const sum = (d: LedgerDirection) => list.filter((e) => e.direction === d).reduce((s, e) => s + (e.amount ?? 0), 0);
@@ -107,20 +106,44 @@ export function LedgerPage() {
       {needCheckCount > 0 && (
         <div className="notice small" style={{ marginBottom: 'var(--space-3)' }}>
           기억이 흐려 <b>확인할 기록 {needCheckCount}건</b>. 생각나면 눌러서 날짜·금액을 채워 주세요.{' '}
-          <button type="button" className="btn btn-ghost small" style={{ minHeight: 0, padding: 0 }} onClick={() => setCheckOnly((v) => !v)}>
-            {checkOnly ? '전체 보기' : '확인할 기록만 보기'}
+          <button type="button" className="btn btn-ghost small" style={{ minHeight: 0, padding: 0 }} onClick={() => setFilter((f) => (f === 'check' ? 'all' : 'check'))}>
+            {filter === 'check' ? '전체 보기' : '확인할 기록만 보기'}
           </button>
         </div>
       )}
       {unlinked.length > 0 && (
         <div className="notice small" style={{ marginBottom: 'var(--space-3)' }}>
           전화번호가 없는 분 <b>{unlinked.length}명</b>. 번호를 채워 두면 그분이 온데이에 가입했을 때 이어질 수 있어요.{' '}
-          <button type="button" className="btn btn-ghost small" style={{ minHeight: 0, padding: 0 }} onClick={() => setNoPhoneOnly((v) => !v)}>
-            {noPhoneOnly ? '전체 보기' : '번호 없는 분만 보기'}
+          <button type="button" className="btn btn-ghost small" style={{ minHeight: 0, padding: 0 }} onClick={() => setFilter((f) => (f === 'nophone' ? 'all' : 'nophone'))}>
+            {filter === 'nophone' ? '전체 보기' : '번호 없는 분만 보기'}
           </button>
         </div>
       )}
-      <input className="input" placeholder="이름·관계·메모로 찾기" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 'var(--space-4)' }} />
+      <input className="input" type="search" placeholder="이름·관계·메모로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="chips filter-chips" role="group" aria-label="장부 거르기">
+        {(
+          [
+            ['all', '전체', null],
+            ['given', '냄', null],
+            ['received', '받음', null],
+            ['check', '확인 필요', needCheckCount],
+            ['nophone', '번호 없음', unlinkedIds.size],
+          ] as Array<[Filter, string, number | null]>
+        ).map(([f, label, n]) => (
+          <button key={f} type="button" className="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+            {label}
+            {n != null && <span className="chip-count">{n}</span>}
+          </button>
+        ))}
+      </div>
+      {(filter !== 'all' || q) && (
+        <p className="small muted" style={{ margin: '0 0 var(--space-2)' }}>
+          {list.length}건 · 위 합계도 거른 기록 기준이에요.{' '}
+          <button type="button" className="btn btn-ghost small" style={{ minHeight: 0, padding: 0 }} onClick={() => { setFilter('all'); setQ(''); }}>
+            모두 보기
+          </button>
+        </p>
+      )}
       <ul className="list">
         {list.map((e) => (
           <li key={e.id}>
@@ -479,4 +502,28 @@ function WhenField({ when, setWhen, date, setDate }: { when: When; setWhen: (w: 
       </div>
     </div>
   );
+}
+
+type Filter = 'all' | 'given' | 'received' | 'check' | 'nophone';
+
+function matchesFilter(e: LedgerEntry, f: Filter, unlinkedIds: Set<string>): boolean {
+  if (f === 'given' || f === 'received') return e.direction === f;
+  if (f === 'check') return e.needs_check;
+  if (f === 'nophone') return unlinkedIds.has(e.id);
+  return true;
+}
+
+/** 검색 대상: 이름·관계·메모·선물, 그리고 '확인 필요'·'금액 모름' 같은 상태 글자도 찾히게 */
+function searchText(e: LedgerEntry): string {
+  return [
+    e.counterpart_name,
+    e.group_label,
+    e.memo,
+    e.gift_note,
+    e.needs_check ? '확인 필요' : '',
+    e.amount == null && !e.gift_note ? '금액 모름' : '',
+    describeHistoryForOwner(e),
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
