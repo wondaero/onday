@@ -41,6 +41,7 @@ export function GoingFormPage() {
   const [giving, setGiving] = useState(false); // false = 미정
   const [method, setMethod] = useState<GiveMethod | null>(null);
   const [otherNote, setOtherNote] = useState('');
+  const [otherAmount, setOtherAmount] = useState(false); // 기타: [+ 금액 입력]을 눌렀는지
   const [amountText, setAmountText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -50,10 +51,10 @@ export function GoingFormPage() {
   // 앞으로 있을 행사: 미리 계좌 이체 / 기타(화환 등 선물). 직접 전달은 다녀온 뒤에만
   const methods = GIVE_METHODS.filter((m) => attended || m.value !== 'in_person');
   const effMethod: GiveMethod | null = !giving ? null : !attended && method === 'in_person' ? null : method;
-  // 기타는 금액이 선택: 비우면 적은 글을 선물로 남긴다. 앞으로 있을 행사의 기타는 선물만
-  const amountShown = effMethod === 'transfer' || effMethod === 'in_person' || (effMethod === 'other' && attended);
-  const amountRequired = effMethod === 'transfer' || effMethod === 'in_person';
-  const isGift = effMethod === 'other' && (!attended || amount == null);
+  // 이체·직접 전달은 금액 칸이 바로. 기타는 [+ 금액 입력]을 눌렀을 때만 (안 누르면 적은 글을 선물로)
+  // 앞으로 있을 행사의 기타는 선물만
+  const withAmount = effMethod === 'transfer' || effMethod === 'in_person' || (effMethod === 'other' && attended && otherAmount);
+  const isGift = effMethod === 'other' && !withAmount;
   const mode = EVENT_TYPE_META[type].defaultMode;
   const money = TERMS[mode].money;
 
@@ -72,7 +73,8 @@ export function GoingFormPage() {
     const paid = giving;
     if (paid && !effMethod) return setError('어떻게 전했는지 골라 주세요.');
     if (paid && effMethod === 'other' && !otherNote.trim()) return setError('무엇을 어떻게 전했는지 적어 주세요. 예: 화환');
-    if (paid && amountRequired && amount == null) return setError(`${money} 금액을 적어 주세요. 기억나지 않으면 [빼기]를 눌러 두세요.`);
+    if (paid && withAmount && amount == null)
+      return setError(effMethod === 'other' ? `${money} 금액을 적어 주세요. 선물이었다면 [금액 빼기]를 눌러 주세요.` : `${money} 금액을 적어 주세요. 기억나지 않으면 [빼기]를 눌러 두세요.`);
     setError(null);
     const label = eventTypeLabel(type, customType);
     const title = `${who.trim()}님 ${label}`;
@@ -176,6 +178,7 @@ export function GoingFormPage() {
                   setMethod(null);
                   setAmountText('');
                   setOtherNote('');
+                  setOtherAmount(false);
                   setError(null);
                 }}
               >
@@ -201,12 +204,21 @@ export function GoingFormPage() {
                 autoFocus
               />
             )}
-            {amountShown && (
+            {effMethod === 'other' && attended && !otherAmount && (
+              <button type="button" className="btn btn-block give-amount-open" onClick={() => setOtherAmount(true)}>
+                + 금액 입력
+              </button>
+            )}
+            {withAmount && (
               <>
-                <label className="give-sub" htmlFor="give-amount">
-                  {money}
-                  {!amountRequired && <span className="muted" style={{ fontWeight: 400 }}> (선택 · 선물이면 비워 두세요)</span>}
-                </label>
+                <div className="give-head give-sub">
+                  <label htmlFor="give-amount">{money}</label>
+                  {effMethod === 'other' && (
+                    <button type="button" className="link-btn small" onClick={() => (setOtherAmount(false), setAmountText(''), setError(null))}>
+                      금액 빼기
+                    </button>
+                  )}
+                </div>
                 <input
                   id="give-amount"
                   className="input"

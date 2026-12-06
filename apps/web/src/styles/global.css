@@ -1352,3 +1352,13 @@ p.small.muted.give-sub {
 .give-other {
   margin-top: var(--space-2);
 }
+.give-amount-open {
+  margin-top: var(--space-3);
+}
+.give-head.give-sub {
+  display: flex;
+  margin-bottom: 0;
+}
+.give-head .link-btn {
+  font-weight: 400;
+}
