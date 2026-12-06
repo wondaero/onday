@@ -5,6 +5,11 @@ import { useAuth } from '../lib/auth';
 import { requireSupabase, supabase } from '../lib/supabase';
 import type { Counterpart } from '../lib/counterparts';
 import { NamePicker, sameNameCount } from './NamePicker';
+import { MERGE_NOTE_MAX, MERGE_NOTE_SAME_PHONE } from '../lib/people';
+import { Sheet } from './Sheet';
+
+/** 번호는 같은데 이름이 다를 때: 같은 분(그 지인에 합치기 + 메모) / 다른 분(따로 저장) */
+type SamePhoneChoice = { same: true; note: string } | { same: false };
 
 /** 알림의 '마음 적기'로 열었을 때: 그 지인 경조사 일정에서 미리 채우고, 저장하면 일정과 연결한다 */
 export interface RecordItem {
@@ -74,6 +79,9 @@ export function EntryForm({
   const [more, setMore] = useState(!!entry || fuzzy);
   const [error, setError] = useState<string | null>(null);
   const [phoneChecked, setPhoneChecked] = useState(false);
+  // 같은 번호·다른 이름 확인 창
+  const [askSamePhone, setAskSamePhone] = useState(false);
+  const [mergeNote, setMergeNote] = useState(MERGE_NOTE_SAME_PHONE);
 
   // 전화번호: 새로 적거나 바꾼 번호는 "확인했어요"를 받아야 저장 (틀린 번호는 엉뚱한 가입자와 이어진다)
   const phoneDigits = normalizePhone(phone);
@@ -86,6 +94,8 @@ export function EntryForm({
   // 번호 없이는 프로그램이 같은 사람이라고 정하지 않는다: 같은 분이면 목록에서 고르고, 아니면 새 지인으로
   const others = entry ? counterparts.filter((c) => !c.entries.some((x) => x.id === entry.id)) : counterparts;
   const dupes = picked ? 0 : sameNameCount(name, others);
+  // 번호가 같은데 이름이 다르면 프로그램이 정하지 않고 저장할 때 묻는다 (새 기록, 목록에서 고르지 않았을 때)
+  const samePhoneOther = !entry && !picked && phoneOwner?.contactId && phoneOwner.name.trim() !== name.trim() ? phoneOwner : undefined;
   const amount = parseAmount(amountText);
 
   function pick(c: Counterpart | null) {
@@ -97,22 +107,36 @@ export function EntryForm({
     }
   }
 
-  async function save(e: FormEvent) {
+  function save(e: FormEvent) {
     e.preventDefault();
+    void commit(null);
+  }
+
+  async function commit(choice: SamePhoneChoice | null) {
+    setError(null);
     if (!name.trim()) return setError('이름을 입력해 주세요.');
     if (amount == null && !gift.trim() && !amountUnknown) return setError("금액을 적거나 '금액 몰라요'를 눌러 주세요.");
     const eventDate = when === 'unknown' ? null : when === 'year' ? (date ? `${date.slice(0, 4)}-01-01` : null) : when === 'month' ? (date ? `${date.slice(0, 7)}-01` : null) : date || null;
     if (when !== 'unknown' && !eventDate) return setError("날짜를 고르거나 '몰라요'를 눌러 주세요.");
     if (phoneDigits && !phoneValid) return setError('전화번호를 다시 확인해 주세요. 예: 010-1234-5678');
     if (phoneIsNew && !phoneChecked) return setError("전화번호가 맞는지 확인하고 '번호 확인했어요'에 표시해 주세요.");
-    if (dupes > 0 && !entry && !window.confirm(`지인 중에 같은 이름(${name.trim()})이 있어요.\n같은 분이면 [취소]를 누르고 이름 아래 목록에서 골라 주세요.\n다른 분이면 [확인]을 누르면 새 지인으로 저장해요.`)) return;
+    if (samePhoneOther && !choice) return setAskSamePhone(true);
+    setAskSamePhone(false);
+    // 번호를 적었으면 번호로 정해지므로 이름이 같아도 묻지 않는다 (번호가 다르면 다른 사람)
+    if (dupes > 0 && !entry && !phoneDigits && !window.confirm(`지인 중에 같은 이름(${name.trim()})이 있어요.\n같은 분이면 [취소]를 누르고 이름 아래 목록에서 골라 주세요.\n다른 분이면 [확인]을 누르면 새 지인으로 저장해요.`)) return;
     const row = {
       direction,
       counterpart_name: name.trim(),
       counterpart_phone: phoneDigits || null,
       ...(picked ? { counterpart_profile_id: picked.profileId } : {}),
       // 목록에서 고른 분이면 그 지인에 바로 연결 (안 고르면 DB가 번호로 찾고, 번호가 없으면 새 지인)
-      ...(picked?.contactId ? { contact_id: picked.contactId } : item?.contactId && !picked ? { contact_id: item.contactId } : {}),
+      ...(picked?.contactId
+        ? { contact_id: picked.contactId }
+        : item?.contactId && !picked
+          ? { contact_id: item.contactId }
+          : choice?.same && samePhoneOther?.contactId
+            ? { contact_id: samePhoneOther.contactId }
+            : {}),
       amount: amountUnknown ? null : amount,
       gift_note: gift.trim() || null,
       event_type: eventType || null,
@@ -125,10 +149,16 @@ export function EntryForm({
       ...(event && !entry ? { event_id: event.id } : {}),
     };
     if (!supabase) {
-      alert('예시 화면이라 저장되지 않아요.');
+      alert(choice?.same ? `예시 화면이라 저장되지 않아요.\n(실제로는 ${samePhoneOther?.name}님 기록에 합치고 메모를 남겨요)` : '예시 화면이라 저장되지 않아요.');
       return onDone();
     }
     const sb = requireSupabase();
+    if (samePhoneOther && choice && !choice.same) {
+      // 다른 분: 지인을 먼저 만들어 연결 (안 그러면 DB가 같은 번호로 보고 '같은 번호 확인' 표시를 단다)
+      const c = await sb.from('contacts').insert({ owner_id: session!.user.id, name: name.trim().slice(0, 40), group_label: group.trim().slice(0, 20) || null }).select('id').single();
+      if (c.error) return setError('저장하지 못했습니다.');
+      Object.assign(row, { contact_id: (c.data as { id: string }).id });
+    }
     if (!entry && item) {
       // 일정에서 연 마음 적기: 기록을 넣고 일정에 연결 (연결돼야 알림의 '마음 적기'가 사라진다)
       const ins = await sb.from('ledger_entries').insert({ ...row, owner_id: session!.user.id }).select('id').single();
@@ -141,6 +171,13 @@ export function EntryForm({
       ? await sb.from('ledger_entries').update(row).eq('id', entry.id)
       : await sb.from('ledger_entries').insert({ ...row, owner_id: session!.user.id });
     if (error) return setError('저장하지 못했습니다.');
+    // 같은 분으로 합쳤으면 '누구를(적은 이름) 언제 왜' 남긴다 (지인 탭의 '합친 기록')
+    if (choice?.same && samePhoneOther?.contactId) {
+      await sb.from('contact_merges').insert({
+        owner_id: session!.user.id, contact_id: samePhoneOther.contactId, merged_name: name.trim().slice(0, 40),
+        merged_group: group.trim().slice(0, 20) || null, note: choice.note.trim().slice(0, MERGE_NOTE_MAX) || null,
+      });
+    }
     // 같은 분의 다른 기록에 번호가 없으면 같이 채운다
     if (phoneIsNew && phoneValid) {
       const same = (picked ?? counterparts.find((c) => c.entries.some((x) => x.id === entry?.id)))?.entries.filter((x) => !x.counterpart_phone && x.id !== entry?.id) ?? [];
@@ -295,6 +332,28 @@ export function EntryForm({
         <button type="button" className="btn btn-ghost btn-danger btn-block" onClick={onDelete}>
           이 기록 삭제
         </button>
+      )}
+      {askSamePhone && samePhoneOther && (
+        <Sheet title="같은 번호가 있어요" onClose={() => setAskSamePhone(false)}>
+          <p style={{ marginTop: 0 }}>
+            이 번호({formatPhone(phoneDigits)})는 지인 <b>{samePhoneOther.name}</b>
+            {samePhoneOther.group ? `(${samePhoneOther.group})` : ''}님 번호로 적혀 있어요. 지금 적은 <b>{name.trim()}</b>님과 같은 분인가요?
+          </p>
+          <p className="small muted">개명·별명이면 같은 분, 가족이 같이 쓰는 번호거나 번호를 잘못 적었으면 다른 분이에요.</p>
+          <label className="field">
+            <span>합치는 이유 (선택)</span>
+            <input className="input" value={mergeNote} maxLength={MERGE_NOTE_MAX} onChange={(e) => setMergeNote(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()} placeholder="예: 개명하심" />
+            <small className="muted">같은 분이면 {samePhoneOther.name}님 기록에 합치고, 지인 탭 '합친 기록'에 이 메모가 남아요. 나만 봐요.</small>
+          </label>
+          <div className="stack">
+            <button type="button" className="btn btn-primary btn-block" onClick={() => void commit({ same: true, note: mergeNote })}>
+              같은 분이에요 · 합치기
+            </button>
+            <button type="button" className="btn btn-block" onClick={() => void commit({ same: false })}>
+              다른 분이에요 · 따로 저장
+            </button>
+          </div>
+        </Sheet>
       )}
     </form>
   );

@@ -1,5 +1,4 @@
-import { formatWonShort, type Contact, type LedgerEntry } from '@onday/shared';
-import { groupCounterparts } from './counterparts';
+import { formatWonShort, type Contact, type ContactMerge, type LedgerEntry } from '@onday/shared';
 import { DEMO_LEDGER } from './demo';
 import { requireSupabase, supabase } from './supabase';
 
@@ -21,6 +20,9 @@ export interface PersonRow {
   last_amount: number | null;
   last_gift_note: string | null;
   last_event_date: string | null;
+  /** 번호는 같은데 이름이 달라 따로 둔 지인: 같은 번호인 지인 (확인 필요) */
+  same_phone_as: string | null;
+  same_phone_name: string | null;
 }
 
 export type PeopleFilter = 'all' | 'excluded' | 'notify' | 'recent5';
@@ -36,17 +38,34 @@ export const PEOPLE_PAGE = 30;
 interface Store {
   entries: LedgerEntry[];
   contacts: Contact[];
+  merges: ContactMerge[];
 }
 let demo: Store | null = null;
-/** 예시 장부를 사람 단위로 묶어 지인으로 (지인 탭·지인 찾기·기록 화면이 같이 쓴다) */
+/**
+ * 예시 장부를 사람 단위로 묶어 지인으로 (지인 탭·지인 찾기·기록 화면이 같이 쓴다).
+ * 서버 ledger_set_contact와 같은 규칙: 번호·이름이 같으면 같은 사람, 번호만 같으면 따로 + '같은 번호' 표시, 번호 없으면 따로.
+ */
 export function demoStore(): Store {
   if (demo) return demo;
-  const people = groupCounterparts(DEMO_LEDGER);
-  const contacts: Contact[] = people.map((p, i) => ({
-    id: `demo-c${i}`, owner_id: 'demo-owner', name: p.name, group_label: p.group, notify_excluded: false, created_at: '', updated_at: '',
-  }));
-  const idOf = new Map(people.flatMap((p, i) => p.entries.map((e) => [e.id, `demo-c${i}`] as const)));
-  demo = { contacts, entries: DEMO_LEDGER.map((e) => ({ ...e, contact_id: idOf.get(e.id) ?? null })) };
+  const contacts: Contact[] = [];
+  const byKey = new Map<string, string>();
+  const firstOfPhone = new Map<string, string>();
+  const entries = DEMO_LEDGER.map((e) => {
+    const phone = e.counterpart_phone;
+    const key = phone ? `t:${phone}|${e.counterpart_name}` : `e:${e.id}`;
+    let id = byKey.get(key);
+    if (!id) {
+      id = `demo-c${contacts.length}`;
+      contacts.push({
+        id, owner_id: 'demo-owner', name: e.counterpart_name, group_label: e.group_label, notify_excluded: false,
+        same_phone_as: (phone && firstOfPhone.get(phone)) || null, created_at: '', updated_at: '',
+      });
+      byKey.set(key, id);
+      if (phone && !firstOfPhone.has(phone)) firstOfPhone.set(phone, id);
+    }
+    return { ...e, contact_id: id };
+  });
+  demo = { contacts, entries, merges: [] };
   return demo;
 }
 
@@ -60,6 +79,7 @@ const fiveYearsAgo = () => {
 /** 예시용: 서버 my_people과 같은 계산 */
 function demoRows(): PersonRow[] {
   const s = demoStore();
+  const nameOf = new Map(s.contacts.map((c) => [c.id, c.name]));
   const byContact = new Map<string, LedgerEntry[]>();
   for (const e of s.entries) if (e.contact_id) byContact.set(e.contact_id, [...(byContact.get(e.contact_id) ?? []), e]);
   return s.contacts.map((c) => {
@@ -75,6 +95,7 @@ function demoRows(): PersonRow[] {
       received_count: r.length, received_sum: r.reduce((t, e) => t + (e.amount ?? 0), 0),
       last_date: last ? dateOf(last) : null, last_given_date: g[0] ? dateOf(g[0]) : null,
       last_direction: last?.direction ?? null, last_amount: last?.amount ?? null, last_gift_note: last?.gift_note ?? null, last_event_date: last?.event_date ?? null,
+      same_phone_as: c.same_phone_as ?? null, same_phone_name: (c.same_phone_as && nameOf.get(c.same_phone_as)) || null,
     };
   });
 }
@@ -161,7 +182,7 @@ export function personRowSummary(p: Pick<PersonRow, 'given_count' | 'given_sum' 
 }
 
 /* ── 고치기 (서버면 저장, 예시면 화면 안에서만) ── */
-export async function updatePerson(id: string, patch: Partial<Pick<Contact, 'name' | 'group_label' | 'notify_excluded'>>) {
+export async function updatePerson(id: string, patch: Partial<Pick<Contact, 'name' | 'group_label' | 'notify_excluded' | 'same_phone_as'>>) {
   if (!supabase) {
     const s = demoStore();
     s.contacts = s.contacts.map((c) => (c.id === id ? { ...c, ...patch } : c));
@@ -171,18 +192,46 @@ export async function updatePerson(id: string, patch: Partial<Pick<Contact, 'nam
   if (error) throw error;
 }
 
-export async function mergePeople(keep: string, other: string) {
+/** 합치기 메모 기본 문구 (지우거나 고쳐도 된다) */
+export const MERGE_NOTE_SAME_PHONE = '번호가 같아 합침';
+export const MERGE_NOTE_MAX = 200;
+
+/** 같은 분으로 합치기: other의 기록을 keep으로 옮기고, 누구를 언제 왜 합쳤는지(note) 남긴다 */
+export async function mergePeople(keep: string, other: string, note?: string) {
+  const memo = note?.trim().slice(0, MERGE_NOTE_MAX) || null;
   if (!supabase) {
     const s = demoStore();
     const o = s.contacts.find((c) => c.id === other);
+    if (!o) return;
     s.entries = s.entries.map((e) => (e.contact_id === other ? { ...e, contact_id: keep } : e));
+    s.merges = [
+      { id: `demo-m${s.merges.length}`, contact_id: keep, merged_name: o.name, merged_group: o.group_label, note: memo, created_at: new Date().toISOString() },
+      ...s.merges.map((m) => (m.contact_id === other ? { ...m, contact_id: keep } : m)),
+    ];
     s.contacts = s.contacts
       .filter((c) => c.id !== other)
-      .map((c) => (c.id === keep ? { ...c, notify_excluded: c.notify_excluded || !!o?.notify_excluded, group_label: c.group_label ?? o?.group_label ?? null } : c));
+      .map((c) =>
+        c.id === keep
+          ? { ...c, notify_excluded: c.notify_excluded || o.notify_excluded, group_label: c.group_label ?? o.group_label, same_phone_as: c.same_phone_as === other ? null : c.same_phone_as }
+          : c.same_phone_as === other ? { ...c, same_phone_as: keep } : c,
+      );
     return;
   }
-  const { error } = await requireSupabase().rpc('merge_contacts', { p_keep: keep, p_others: [other] });
+  const { error } = await requireSupabase().rpc('merge_contacts', { p_keep: keep, p_others: [other], p_note: memo });
   if (error) throw error;
+}
+
+/** 합친 기록 (상세 시트) */
+export async function fetchMerges(contactId: string): Promise<ContactMerge[]> {
+  if (!supabase) return demoStore().merges.filter((m) => m.contact_id === contactId);
+  const { data, error } = await requireSupabase()
+    .from('contact_merges')
+    .select('id, contact_id, merged_name, merged_group, note, created_at')
+    .eq('contact_id', contactId)
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return data as ContactMerge[];
 }
 
 export async function removePerson(id: string, withEntries: boolean) {

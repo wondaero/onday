@@ -402,8 +402,33 @@ insert into ledger_entries (owner_id, counterpart_name, direction, amount, group
 select count(distinct contact_id) as same_name_no_phone_separate_3 from ledger_entries where counterpart_name = '한동이';
 insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount) values (auth.uid(), '전화친구', '01033332222', 'given', 50000);
 insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount) values (auth.uid(), '전화친구(새이름)', '01033332222', 'given', 50000);
--- 번호가 같으면 이름이 달라도 같은 사람
-select count(distinct contact_id) as same_phone_one_contact_1 from ledger_entries where counterpart_phone = '01033332222';
+-- 번호가 같은데 이름이 다르면 합치지 않고 따로 + '같은 번호' 표시 (사용자가 정한다)
+select count(distinct contact_id) as same_phone_diff_name_2 from ledger_entries where counterpart_phone = '01033332222';
+select k.same_phone_as = (select contact_id from ledger_entries where counterpart_name = '전화친구') as flagged_same_phone
+  from ledger_entries l join contacts k on k.id = l.contact_id where l.counterpart_name = '전화친구(새이름)';
+select same_phone_name as people_shows_same_phone from my_people(p_q => '새이름');
+-- 번호도 이름도 같으면 같은 사람 (지인 이름을 고쳐도 그 번호로 적었던 이름이면 이어진다)
+update contacts set name = '전화친구 대리' where id = (select contact_id from ledger_entries where counterpart_name = '전화친구');
+insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount) values (auth.uid(), '전화친구', '01033332222', 'received', 30000);
+select count(distinct contact_id) as same_phone_same_name_joined_1 from ledger_entries where counterpart_name = '전화친구';
+-- 같은 번호·다른 이름이 또 오면 표시된 그 지인에게 (지인이 계속 늘지 않는다)
+insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount) values (auth.uid(), '전화친구(새이름)', '01033332222', 'received', 10000);
+select count(distinct contact_id) as same_phone_still_2 from ledger_entries where counterpart_phone = '01033332222';
+-- 합치기 + 메모: 누구를(이름·관계) 언제 왜. 표시는 지워진다
+select contact_id as sp_keep from ledger_entries where counterpart_name = '전화친구' limit 1 \gset
+select contact_id as sp_other from ledger_entries where counterpart_name = '전화친구(새이름)' limit 1 \gset
+select merge_contacts(:'sp_keep', array[:'sp_other'::uuid], '  개명하심  ');
+select merged_name, note as merge_note from contact_merges where contact_id = :'sp_keep';
+select count(distinct contact_id) as after_merge_1 from ledger_entries where counterpart_phone = '01033332222';
+-- 메모 없이도 합칠 수 있다. 합친 기록은 본인만 본다
+select count(*) as merge_log_mine_1 from contact_merges;
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select count(*) as others_merge_log_0 from contact_merges;
+do $$ begin
+  insert into public.contact_merges (owner_id, contact_id, merged_name) values ('22222222-2222-2222-2222-222222222222', gen_random_uuid(), 'x');
+  raise exception 'should fail';
+exception when insufficient_privilege then raise notice 'others merge log insert blocked ok'; end $$;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 -- 이름이 같아도 번호가 다르면 다른 사람
 insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount) values (auth.uid(), '번호동명', '01044445555', 'given', 50000);
 insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount) values (auth.uid(), '번호동명', '01066667777', 'given', 50000);
@@ -423,9 +448,9 @@ select count(*) as merged_entries_3, bool_and(contact_id = :'c_family') as all_m
 select notify_excluded as merged_excluded_kept, count(*) over () as one_left from contacts where id = :'c_family';
 select count(*) as merged_gone_0 from contacts where id = :'c_company';
 -- 삭제: 기록 남기기 → 연결만 끊김
-select id as c_phone from contacts where name = '전화친구' \gset
+select id as c_phone from contacts where name = '전화친구 대리' \gset
 select delete_contact(:'c_phone', false);
-select count(*) as kept_entries_2, bool_and(contact_id is null) as unlinked from ledger_entries where counterpart_phone = '01033332222';
+select count(*) as kept_entries_4, bool_and(contact_id is null) as unlinked from ledger_entries where counterpart_phone = '01033332222';
 -- 삭제: 기록까지
 select delete_contact(:'c_family', true);
 select count(*) as deleted_entries_0 from ledger_entries where counterpart_name = '한동이';
@@ -518,11 +543,11 @@ reset role;
 reset role;
 insert into auth.users (id, raw_user_meta_data) values ('44444444-4444-4444-4444-444444444444', '{"nickname":"요약"}');
 set role authenticated; set request.jwt.claim.sub = '44444444-4444-4444-4444-444444444444';
-insert into ledger_entries (owner_id, counterpart_name, direction, amount, event_date, group_label) values
-  (auth.uid(), '요약가', 'given', 50000, '2020-03-01', '회사'),
-  (auth.uid(), '요약가', 'given', 100000, '2024-05-01', '회사'),
-  (auth.uid(), '요약가', 'received', 30000, '2023-01-01', '회사'),
-  (auth.uid(), '요약나', 'received', 70000, '2015-01-01', null);
+-- 요약가는 번호가 있어 한 사람 (번호 없는 같은 이름은 묶지 않으므로)
+insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount, event_date, group_label) values (auth.uid(), '요약가', '01077770000', 'given', 50000, '2020-03-01', '회사');
+insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount, event_date, group_label) values (auth.uid(), '요약가', '01077770000', 'given', 100000, '2024-05-01', '회사');
+insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount, event_date, group_label) values (auth.uid(), '요약가', '01077770000', 'received', 30000, '2023-01-01', '회사');
+insert into ledger_entries (owner_id, counterpart_name, direction, amount, event_date, group_label) values (auth.uid(), '요약나', 'received', 70000, '2015-01-01', null);
 select name, given_count = 2 and given_sum = 150000 and received_count = 1 and received_sum = 30000 as sums_ok,
        last_given_date = '2024-05-01' and last_amount = 100000 as last_ok
   from my_people() where name = '요약가';

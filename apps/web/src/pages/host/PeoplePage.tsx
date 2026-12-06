@@ -5,7 +5,10 @@ import { GroupSelect } from '../../components/GroupSelect';
 import { MaybeKnownCard } from '../../components/MaybeKnownCard';
 import { Sheet } from '../../components/Sheet';
 import {
+  MERGE_NOTE_MAX,
+  MERGE_NOTE_SAME_PHONE,
   PERSON_ENTRIES,
+  fetchMerges,
   fetchPeople,
   fetchPeopleCounts,
   fetchPersonEntries,
@@ -13,7 +16,7 @@ import {
   personRowSummary,
   removePerson,
   updatePerson,
-    type PersonRow,
+  type PersonRow,
 } from '../../lib/people';
 import { usePaged } from '../../lib/usePaged';
 import { useDebounced } from '../../lib/useDebounced';
@@ -87,6 +90,7 @@ export function PeoplePage() {
                 <b>{p.name}</b>
                 {p.group_label && <span className="badge">{p.group_label}</span>}
                 {p.notify_excluded && <span className="badge badge-muted">알림 제외</span>}
+                {p.same_phone_as && <span className="badge badge-warn">같은 번호 확인</span>}
               </span>
               <span className="small">{personRowSummary(p)}</span>
             </button>
@@ -124,7 +128,15 @@ function ContactSheet({
   const id = person.id;
   const [name, setName] = useState(person.name);
   const [group, setGroup] = useState(person.group_label ?? '');
-  const [step, setStep] = useState<'edit' | 'merge' | 'delete'>('edit');
+  const [step, setStep] = useState<'edit' | 'merge' | 'confirm' | 'delete'>('edit');
+  // 합칠 분 (고른 뒤 확인·메모 단계)
+  const [target, setTarget] = useState<PersonRow | null>(null);
+  const merges = useQuery(() => fetchMerges(id), [id]);
+  // 같은 번호인 지인 (번호는 같은데 이름이 달라 따로 둔 경우만 한 번 불러온다)
+  const samePhone = useQuery(
+    async () => (person.same_phone_as && person.same_phone_name ? ((await fetchPeople({ q: person.same_phone_name }, 0, 100)).find((p) => p.id === person.same_phone_as) ?? null) : null),
+    [person.same_phone_as],
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const history = useQuery(() => fetchPersonEntries(id), [id]);
@@ -144,7 +156,7 @@ function ContactSheet({
       setBusy(false);
     }
   };
-  const patch = (p: Partial<Pick<Contact, 'name' | 'group_label' | 'notify_excluded'>>) =>
+  const patch = (p: Partial<Pick<Contact, 'name' | 'group_label' | 'notify_excluded' | 'same_phone_as'>>) =>
     run(
       () => updatePerson(id, p),
       () => onPerson({ ...person, ...p }),
@@ -160,32 +172,57 @@ function ContactSheet({
   if (step === 'merge')
     return (
       <Sheet title="같은 분과 합치기" onClose={onClose}>
-      <MergeBody
-        person={person}
-        busy={busy}
-        error={error}
-        onBack={() => setStep('edit')}
-        onPick={(o) =>
-          void run(
-            () => mergePeople(id, o.id),
-            () => {
-              // 합친 분의 숫자를 더해 두고, 기록은 다시 불러온다
-              onPerson({
-                ...person,
-                notify_excluded: person.notify_excluded || o.notify_excluded,
-                group_label: person.group_label ?? o.group_label,
-                given_count: person.given_count + o.given_count,
-                given_sum: person.given_sum + o.given_sum,
-                received_count: person.received_count + o.received_count,
-                received_sum: person.received_sum + o.received_sum,
-                phone: person.phone ?? o.phone,
-              });
-              void history.reload();
-              setStep('edit');
-            },
-          )
-        }
-      />
+        <MergeBody
+          person={person}
+          onBack={() => setStep('edit')}
+          onPick={(o) => {
+            setTarget(o);
+            setStep('confirm');
+          }}
+        />
+      </Sheet>
+    );
+
+  if (step === 'confirm' && target)
+    return (
+      <Sheet title="같은 분과 합치기" onClose={onClose}>
+        <ConfirmMerge
+          person={person}
+          other={target}
+          busy={busy}
+          error={error}
+          onBack={() => setStep(person.same_phone_as === target.id ? 'edit' : 'merge')}
+          onMerge={(note, keepName) =>
+            void run(
+              async () => {
+                await mergePeople(id, target.id, note);
+                if (keepName !== person.name) await updatePerson(id, { name: keepName });
+              },
+              () => {
+                const o = target;
+                // 합친 분의 숫자를 더해 두고, 기록·합친 기록은 다시 불러온다
+                onPerson({
+                  ...person,
+                  name: keepName,
+                  notify_excluded: person.notify_excluded || o.notify_excluded,
+                  group_label: person.group_label ?? o.group_label,
+                  given_count: person.given_count + o.given_count,
+                  given_sum: person.given_sum + o.given_sum,
+                  received_count: person.received_count + o.received_count,
+                  received_sum: person.received_sum + o.received_sum,
+                  phone: person.phone ?? o.phone,
+                  same_phone_as: person.same_phone_as === o.id ? null : person.same_phone_as,
+                  same_phone_name: person.same_phone_as === o.id ? null : person.same_phone_name,
+                });
+                setName(keepName);
+                setTarget(null);
+                void history.reload();
+                void merges.reload();
+                setStep('edit');
+              },
+            )
+          }
+        />
       </Sheet>
     );
 
@@ -219,8 +256,38 @@ function ContactSheet({
     );
 
   const sorted = [...(history.data ?? [])].sort((a, b) => dateOf(b).localeCompare(dateOf(a)));
+  const sp = samePhone.data;
   return (
     <Sheet title={person.name} onClose={onClose}>
+      {person.same_phone_as && (
+        <div className="notice same-phone">
+          <p style={{ margin: 0 }}>
+            <b>{person.same_phone_name}</b>
+            {sp?.group_label ? `(${sp.group_label})` : ''}님과 번호가 같아요{person.phone ? ` (${formatPhone(person.phone)})` : ''}. 같은 분인가요?
+          </p>
+          <p className="small muted" style={{ margin: 'var(--space-1) 0 var(--space-3)' }}>
+            번호가 같아도 이름이 달라 따로 두었어요. 개명·별명이면 합치고, 가족이 같이 쓰는 번호면 다른 분으로 두세요.
+          </p>
+          <div className="row">
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ flex: 1 }}
+              disabled={busy || !sp}
+              onClick={() => {
+                if (!sp) return;
+                setTarget(sp);
+                setStep('confirm');
+              }}
+            >
+              같은 분 · 합치기
+            </button>
+            <button type="button" className="btn" style={{ flex: 1 }} disabled={busy} onClick={() => void patch({ same_phone_as: null })}>
+              다른 분이에요
+            </button>
+          </div>
+        </div>
+      )}
       <form onSubmit={save} noValidate>
         <label className="field">
           <span>이름</span>
@@ -282,6 +349,24 @@ function ContactSheet({
       )}
       {sorted.length >= PERSON_ENTRIES && <p className="small muted">최근 {PERSON_ENTRIES}건까지 보여요.</p>}
 
+      {!!merges.data?.length && (
+        <>
+          <h3 className="people-sub">합친 기록</h3>
+          <ul className="merge-log">
+            {merges.data.map((m) => (
+              <li key={m.id}>
+                <span>
+                  <b>{m.merged_name}</b>
+                  {m.merged_group && <span className="muted"> ({m.merged_group})</span>}님을 합침
+                  <span className="muted small"> · {m.created_at.slice(0, 10).replace(/-/g, '.')}</span>
+                </span>
+                {m.note && <span className="small">{m.note}</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
       <div className="people-actions">
         <button type="button" className="btn btn-block" onClick={() => setStep('merge')}>
           같은 분과 합치기
@@ -295,19 +380,7 @@ function ContactSheet({
 }
 
 /** 같은 분과 합치기: 이름·관계로 찾고 30명씩 (지인 전체를 받지 않는다) */
-function MergeBody({
-  person,
-  busy,
-  error,
-  onPick,
-  onBack,
-}: {
-  person: PersonRow;
-  busy: boolean;
-  error: string | null;
-  onPick: (o: PersonRow) => void;
-  onBack: () => void;
-}) {
+function MergeBody({ person, onPick, onBack }: { person: PersonRow; onPick: (o: PersonRow) => void; onBack: () => void }) {
   const [mq, setMq] = useState('');
   const dq = useDebounced(mq.trim());
   const box = useRef<HTMLUListElement>(null);
@@ -316,22 +389,13 @@ function MergeBody({
   return (
     <>
       <p className="small" style={{ marginTop: 0 }}>
-        <b>{person.name}</b>님과 같은 분을 고르세요. 고른 분의 기록이 이쪽으로 옮겨지고 이름은 <b>{person.name}</b>으로 남아요.
+        <b>{person.name}</b>님과 같은 분을 고르세요. 다음 단계에서 남길 이름과 합치는 이유를 적어요.
       </p>
       <input className="input" type="search" value={mq} onChange={(e) => setMq(e.target.value)} placeholder="이름·관계 찾기" aria-label="합칠 지인 찾기" autoFocus />
       <ul ref={box} className="list merge-list">
         {others.map((p) => (
           <li key={p.id}>
-            <button
-              type="button"
-              className="row-main"
-              disabled={busy}
-              onClick={() => {
-                const k = p.given_count + p.received_count;
-                if (!window.confirm(`${p.name}${p.group_label ? `(${p.group_label})` : ''}님을 ${person.name}님으로 합칠까요?\n기록 ${k}건이 옮겨지고, 되돌릴 수 없어요.`)) return;
-                onPick(p);
-              }}
-            >
+            <button type="button" className="row-main" onClick={() => onPick(p)}>
               <span className="row-title">
                 <b>{p.name}</b>
                 {p.group_label && <span className="badge">{p.group_label}</span>}
@@ -344,10 +408,82 @@ function MergeBody({
       </ul>
       {!list.busy && !list.failed && others.length === 0 && <p className="small muted">{dq ? '찾는 분이 없어요.' : '합칠 다른 지인이 없어요.'}</p>}
       <PagedStatus busy={list.busy} failed={list.failed} retry={list.retry} />
-      {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
       <button type="button" className="btn btn-block" onClick={onBack}>
         돌아가기
       </button>
+    </>
+  );
+}
+
+/**
+ * 합치기 확인: 누구를 합치는지 다시 보여 주고, 남길 이름과 합치는 이유(메모)를 받는다.
+ * 번호가 같으면 메모를 '번호가 같아 합침'으로 미리 채운다. 메모는 '합친 기록'에 남고 나만 본다.
+ */
+function ConfirmMerge({
+  person,
+  other,
+  busy,
+  error,
+  onMerge,
+  onBack,
+}: {
+  person: PersonRow;
+  other: PersonRow;
+  busy: boolean;
+  error: string | null;
+  onMerge: (note: string, keepName: string) => void;
+  onBack: () => void;
+}) {
+  const samePhone = !!person.phone && person.phone === other.phone;
+  const [note, setNote] = useState(samePhone ? MERGE_NOTE_SAME_PHONE : '');
+  const [keepName, setKeepName] = useState(person.name);
+  const k = other.given_count + other.received_count;
+  const label = (p: PersonRow) => `${p.name}${p.group_label ? `(${p.group_label})` : ''}`;
+  return (
+    <>
+      <p style={{ marginTop: 0 }}>
+        <b>{label(other)}</b>님을 <b>{label(person)}</b>님과 같은 분으로 합칠까요?
+      </p>
+      <ul className="merge-compare">
+        {[person, other].map((p) => (
+          <li key={p.id}>
+            <b>{label(p)}</b>
+            <span className="small">
+              {personRowSummary(p)}
+              {p.phone && <span className="muted"> · {formatPhone(p.phone)}</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {person.name !== other.name && (
+        <fieldset className="field merge-name">
+          <legend>남길 이름</legend>
+          <div className="chips">
+            {[person.name, other.name].map((n) => (
+              <button key={n} type="button" className="chip" aria-pressed={keepName === n} onClick={() => setKeepName(n)}>
+                {n}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <label className="field">
+        <span>합치는 이유 (선택)</span>
+        <input className="input" value={note} maxLength={MERGE_NOTE_MAX} onChange={(e) => setNote(e.target.value)} placeholder="예: 개명하심, 같은 회사 김 과장" />
+        <small className="muted">'합친 기록'에 {other.name}님 이름·관계와 함께 남아요. 나만 봐요.</small>
+      </label>
+      <p className="small" style={{ color: 'var(--status-warn)' }}>
+        기록 {k}건이 {keepName}님 쪽으로 옮겨지고, 되돌릴 수 없어요.
+      </p>
+      {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
+      <div className="stack">
+        <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => onMerge(note, keepName)}>
+          {busy ? '합치는 중…' : '합치기'}
+        </button>
+        <button type="button" className="btn btn-block" disabled={busy} onClick={onBack}>
+          돌아가기
+        </button>
+      </div>
     </>
   );
 }

@@ -112,8 +112,20 @@ export interface Contact {
   group_label: string | null;
   /** 알림 보낼 사람 고르기에서 빼기 */
   notify_excluded: boolean;
+  /** 번호는 같은데 이름이 달라 자동으로 합치지 않은 지인: 같은 번호인 지인 id (사용자가 합치거나 '다른 분'으로 정하면 null) */
+  same_phone_as?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/** 합친 기록: 누구를(이름·관계) 언제 왜 합쳤는지. 본인만 본다 */
+export interface ContactMerge {
+  id: string;
+  contact_id: string;
+  merged_name: string;
+  merged_group: string | null;
+  note: string | null;
+  created_at: string;
 }
 
 /** 하객 공개 페이지용: get_public_event(slug) RPC 응답. 계좌 외 개인정보는 없다. */

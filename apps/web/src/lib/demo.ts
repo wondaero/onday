@@ -89,6 +89,8 @@ export const DEMO_LEDGER: LedgerEntry[] = [
   P(L('l7', '박지훈', '회사', 'received', 100000, 'wedding', 3), '01000000002'),
   { ...P(L('l8', '박지훈', '회사', 'given', 100000, 'funeral', 0.5), '01000000002'), memo: '부친상, 회사 조의금과 별도' },
   P(L('l9', '최수진', '친척', 'given', 100000, 'first_birthday', 2), '01000000003'),
+  // 번호는 같은데 이름이 다름 (개명했을 수도, 다른 분일 수도) → 자동으로 합치지 않고 지인 탭에서 확인
+  P(L('l10', '최슬기', '친척', 'given', 50000, 'first_birthday', 0.3), '01000000003'),
   // 기억이 흐린 기록: 결혼식 다녀온 것만 기억남
   { ...L('l5', '정우성', '고등학교 동창', 'given', 0, 'wedding', 7), amount: null, event_date: `${new Date().getFullYear() - 7}-01-01`, date_precision: 'year', needs_check: true },
 ];
