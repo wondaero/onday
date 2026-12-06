@@ -42,7 +42,13 @@ export function LedgerSheetTools({ entries, onImported, event }: { entries: Ledg
   };
   return (
     <section style={{ marginBottom: 'var(--space-4)' }}>
-      <button type="button" className="btn btn-block" style={{ marginBottom: 'var(--space-2)' }} onClick={downloadTemplate}>
+      <p className="small muted" style={{ margin: 0 }}>
+        {event
+          ? '양식에는 이름·금액·관계·전화번호·선물·메모 칸이 있어요. 행사·날짜는 이 행사로 채워져요.'
+          : '양식에는 이름·금액·행사·날짜·관계·전화번호·선물·메모 칸이 있어요. 날짜는 2024.5처럼 달까지만 적어도 돼요.'}{' '}
+        (예시) 줄은 올릴 때 빠져요.
+      </p>
+      <button type="button" className="link-btn small" style={{ marginBottom: 'var(--space-2)' }} onClick={downloadTemplate}>
         엑셀 양식 받기
       </button>
       <div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
@@ -149,7 +155,6 @@ function ImportPanel({ entries, onDone, event }: { entries: LedgerEntry[]; onDon
           <>종이 장부나 엑셀로 정리해 둔 <b>낸 기록</b>을 한 번에 올려요. 엑셀(.xlsx)이나 CSV, 제목 줄에 <b>이름·금액</b>이 있으면 되고, 행사·날짜·관계·전화번호·선물·메모는 있으면 같이 읽어요.</>
         )}
       </p>
-      <p className="small muted" style={{ margin: 0 }}>위 [엑셀 양식 받기]로 받은 파일에 적어 올리면 가장 정확해요. 양식의 (예시) 줄은 올릴 때 빠져요.</p>
       <label className="btn btn-primary btn-block" style={{ cursor: 'pointer' }}>
         {fileName ? `다른 파일 고르기 (지금: ${fileName})` : '엑셀 파일 고르기'}
         <input
