@@ -34,7 +34,7 @@ export function ReminderButton({ target }: { target: Target }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="btn btn-ghost" onClick={() => setOpen(true)}>
+      <button type="button" className="btn" onClick={() => setOpen(true)}>
         알림 설정
       </button>
       {open && (
@@ -76,7 +76,7 @@ export function ReminderCard({ target, bare }: { target: Target; bare?: boolean 
         {upcoming && `일정 ${offsetSummary(eff.dday)} / `}매년 {offsetSummary(eff.annual)}
       </p>
       {open ? (
-        <div className="review-panel">
+        <div className={bare ? 'reminder-picks' : 'review-panel'}>
           {upcoming && (
             <>
               <p className="small" style={{ margin: '0 0 var(--space-2)' }}>

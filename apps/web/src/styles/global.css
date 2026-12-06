@@ -841,6 +841,10 @@ textarea.input {
 .detail-head .btn {
   flex: none;
 }
+/* 바텀시트 안: 상자 없이 칩만 */
+.reminder-picks {
+  margin-top: var(--space-4);
+}
 .page-head h1 {
   margin: 0;
 }
