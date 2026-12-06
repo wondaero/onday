@@ -5,7 +5,7 @@ import { Sheet } from '../../components/Sheet';
 import { DEMO_LEDGER } from '../../lib/demo';
 import { supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
-import { demoEntries, EntryRow, giftLine, toEntries, type CalEntry, type LedgerLite } from './CalendarPage';
+import { AddChooser, demoEntries, EntryRow, giftLine, toEntries, type CalEntry, type LedgerLite } from './CalendarPage';
 
 type Filter = 'all' | 'mine' | 'going' | 'nodate' | 'check';
 type Rec = LedgerLite & Pick<LedgerEntry, 'needs_check' | 'event_id'>;
@@ -100,11 +100,8 @@ export function DashboardPage() {
     };
   }, [entries, filter, today]);
 
-  const add = () => {
-    if (filter === 'mine') return navigate('/host/events/new');
-    if (filter === 'going') return navigate(`/host/calendar/new?date=${today}`);
-    setChoosing(true);
-  };
+  // 필터와 상관없이 늘 같은 고르기 (달력의 일정 등록과 같은 창)
+  const add = () => setChoosing(true);
   const empty = upcoming.length + past.length + undated.length === 0 && !(filter === 'mine' && loose.length);
   const label = (e: Row) => (e.kind === 'mine' ? '내 경조사' : '지인 경조사');
 
@@ -194,16 +191,13 @@ export function DashboardPage() {
       )}
 
       {choosing && (
-        <Sheet title="무엇을 등록할까요?" onClose={() => setChoosing(false)}>
-          <button type="button" className="choice" onClick={() => navigate('/host/events/new', { replace: true })}>
-            <b>내 경조사</b>
-            <span className="small muted">내가(우리 집이) 치르는 행사. 지난 행사면 하객 명단을 넣어 기록해요</span>
-          </button>
-          <button type="button" className="choice" onClick={() => navigate(`/host/calendar/new?date=${today}`, { replace: true })}>
-            <b>지인 경조사</b>
-            <span className="small muted">다녀온·다녀올 남의 경조사. 낸 마음도 같이 남겨요</span>
-          </button>
-        </Sheet>
+        <AddChooser
+          date={today}
+          title="무엇을 등록할까요?"
+          onClose={() => setChoosing(false)}
+          onOthers={() => navigate(`/host/calendar/new?date=${today}`, { replace: true })}
+          onMine={() => navigate('/host/events/new', { replace: true })}
+        />
       )}
     </main>
   );

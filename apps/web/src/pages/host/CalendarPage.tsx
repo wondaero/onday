@@ -492,7 +492,7 @@ export function AddChooser({ date, title, onClose, onOthers, onMine }: { date: s
       </button>
       <button type="button" className="choice" onClick={onMine}>
         <b>내 경조사</b>
-        <span className="small muted">내가(우리 집이) 치르는 결혼식·돌잔치·장례. 하객용 QR과 계좌 안내를 만들어요</span>
+        <span className="small muted">내가(우리 집이) 치르는 행사. 하객용 QR·계좌 안내를 만들고, 지난 행사는 하객 명단으로 기록해요</span>
       </button>
     </Sheet>
   );
