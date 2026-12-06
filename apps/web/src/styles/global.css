@@ -1097,8 +1097,41 @@ textarea.input {
   border-bottom: 0;
   padding: var(--space-1) 0;
 }
-.feed-past-title {
-  margin-top: var(--space-6);
+/* 접었다 펴기 (목록 보기의 지난 일정 / 다가오는 일정) */
+.accordion + .accordion {
+  margin-top: var(--space-3);
+}
+.accordion > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-surface-muted);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+.accordion > summary::-webkit-details-marker {
+  display: none;
+}
+.accordion > summary::after {
+  content: '';
+  margin-left: auto;
+  width: 10px;
+  height: 10px;
+  border-right: 2.5px solid currentColor;
+  border-bottom: 2.5px solid currentColor;
+  transform: translateY(-3px) rotate(45deg);
+  transition: transform 0.15s ease;
+}
+.accordion[open] > summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+.accordion-body {
+  padding-top: var(--space-3);
 }
 .sheet-head {
   display: flex;

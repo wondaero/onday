@@ -358,29 +358,33 @@ export function CalendarPage() {
 }
 
 /**
- * 목록 보기: 오늘부터 다가오는 일정을 달·날짜별로. 장부(지난 기록)는 장부 탭에 있으므로 뺀다.
- * '지난 일정 보기'로 지난 일정(최근 것부터)을 펼친다.
+ * 목록 보기: 맨 위 '지난 일정'(접힘, 최근 것부터) → '다가오는 일정'(펼침, 오늘부터). 둘 다 접었다 펼 수 있다.
+ * 장부(지난 기록)는 장부 탭에 있으므로 뺀다.
  */
 function FeedView({ entries, today, onDelete, onPick }: { entries: CalEntry[]; today: string; onDelete?: (e: CalEntry) => void; onPick: (date: string) => void }) {
-  const [showPast, setShowPast] = useState(false);
   const own = entries.filter((e) => e.kind !== 'ledger');
   const upcoming = own.filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date));
   const past = own.filter((e) => e.date < today).sort((a, b) => b.date.localeCompare(a.date));
   return (
     <section className="feed">
-      {upcoming.length === 0 && <p className="muted">다가오는 일정이 없어요.</p>}
-      <FeedGroups list={upcoming} today={today} onDelete={onDelete} onPick={onPick} />
-      {past.length > 0 &&
-        (showPast ? (
-          <>
-            <h2 className="feed-past-title">지난 일정</h2>
+      {past.length > 0 && (
+        <details className="accordion">
+          <summary>
+            지난 일정 <span className="chip-count">{past.length}</span>
+          </summary>
+          <div className="accordion-body">
             <FeedGroups list={past} today={today} onDelete={onDelete} onPick={onPick} />
-          </>
-        ) : (
-          <button type="button" className="btn btn-ghost btn-block" onClick={() => setShowPast(true)}>
-            지난 일정 보기 ({past.length})
-          </button>
-        ))}
+          </div>
+        </details>
+      )}
+      <details className="accordion" open>
+        <summary>
+          다가오는 일정 <span className="chip-count">{upcoming.length}</span>
+        </summary>
+        <div className="accordion-body">
+          {upcoming.length === 0 ? <p className="muted">다가오는 일정이 없어요.</p> : <FeedGroups list={upcoming} today={today} onDelete={onDelete} onPick={onPick} />}
+        </div>
+      </details>
     </section>
   );
 }
