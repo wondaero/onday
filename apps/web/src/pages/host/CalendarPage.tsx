@@ -360,36 +360,22 @@ export function CalendarPage() {
 
 /**
  * 목록 보기: 맨 위 '지난 일정'(접힘) → '다가오는 일정'(펼침). 둘 다 접었다 펼 수 있다.
- * 정렬 버튼: 날짜 오름차순(기본) / 내림차순. 두 묶음에 같이 적용.
+ * 정렬 버튼: 묶음마다 따로. 날짜 오름차순(기본) / 내림차순.
  * 장부(지난 기록)는 장부 탭에 있으므로 뺀다.
  */
 function FeedView({ entries, today, onDelete, onPick }: { entries: CalEntry[]; today: string; onDelete?: (e: CalEntry) => void; onPick: (date: string) => void }) {
-  // 정렬: 기본 오름차순(오래된 날짜부터). 마지막 선택을 기억한다
-  const [asc, setAscState] = useState(() => localStorage.getItem(SORT_KEY) !== 'desc');
-  const toggleSort = () => {
-    setAscState((v) => {
-      localStorage.setItem(SORT_KEY, v ? 'desc' : 'asc');
-      return !v;
-    });
-  };
-  const byDate = (a: CalEntry, b: CalEntry) => (asc ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date));
   const own = entries.filter((e) => e.kind !== 'ledger');
-  const upcoming = own.filter((e) => e.date >= today).sort(byDate);
-  const past = own.filter((e) => e.date < today).sort(byDate);
+  const upcoming = own.filter((e) => e.date >= today);
+  const past = own.filter((e) => e.date < today);
   return (
     <section className="feed">
-      <div className="feed-tools">
-        <button type="button" className="sort-btn" onClick={toggleSort} aria-label={asc ? '날짜 오름차순. 누르면 내림차순' : '날짜 내림차순. 누르면 오름차순'}>
-          날짜순 <span aria-hidden="true">{asc ? '↑' : '↓'}</span>
-        </button>
-      </div>
       {past.length > 0 && (
         <details className="accordion">
           <summary>
             지난 일정 <span className="chip-count">{past.length}</span>
           </summary>
           <div className="accordion-body">
-            <FeedGroups list={past} today={today} onDelete={onDelete} onPick={onPick} />
+            <SortedGroups list={past} storageKey={`${SORT_KEY}.past`} label="지난 일정" today={today} onDelete={onDelete} onPick={onPick} />
           </div>
         </details>
       )}
@@ -398,10 +384,46 @@ function FeedView({ entries, today, onDelete, onPick }: { entries: CalEntry[]; t
           다가오는 일정 <span className="chip-count">{upcoming.length}</span>
         </summary>
         <div className="accordion-body">
-          {upcoming.length === 0 ? <p className="muted">다가오는 일정이 없어요.</p> : <FeedGroups list={upcoming} today={today} onDelete={onDelete} onPick={onPick} />}
+          {upcoming.length === 0 ? (
+            <p className="muted">다가오는 일정이 없어요.</p>
+          ) : (
+            <SortedGroups list={upcoming} storageKey={`${SORT_KEY}.upcoming`} label="다가오는 일정" today={today} onDelete={onDelete} onPick={onPick} />
+          )}
         </div>
       </details>
     </section>
+  );
+}
+
+/** 묶음마다 따로 정렬. 기본 오름차순, 마지막 선택을 묶음별로 기억한다 */
+function SortedGroups({
+  list,
+  storageKey,
+  label,
+  ...rest
+}: {
+  list: CalEntry[];
+  storageKey: string;
+  label: string;
+  today: string;
+  onDelete?: (e: CalEntry) => void;
+  onPick: (date: string) => void;
+}) {
+  const [asc, setAsc] = useState(() => localStorage.getItem(storageKey) !== 'desc');
+  const toggle = () => {
+    localStorage.setItem(storageKey, asc ? 'desc' : 'asc');
+    setAsc(!asc);
+  };
+  const sorted = [...list].sort((a, b) => (asc ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)));
+  return (
+    <>
+      <div className="feed-tools">
+        <button type="button" className="sort-btn" onClick={toggle} aria-label={`${label} 날짜 ${asc ? '오름차순. 누르면 내림차순' : '내림차순. 누르면 오름차순'}`}>
+          날짜순 <span aria-hidden="true">{asc ? '↑' : '↓'}</span>
+        </button>
+      </div>
+      <FeedGroups list={sorted} {...rest} />
+    </>
   );
 }
 
