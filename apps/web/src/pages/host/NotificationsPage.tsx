@@ -1,12 +1,10 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { useMemo } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { addDays, computeReminders, kstDateKey, type Reminder } from '@onday/shared';
 import { useQuery } from '../../lib/useQuery';
 import { loadReminderData } from '../../lib/reminders';
 import { fetchLinkRequests } from '../LinkRequestsPage';
-import { FollowupCard, useFollowups } from '../../components/GiftFollowups';
-import { Sheet } from '../../components/Sheet';
-import type { CalendarItem } from '@onday/shared';
+import { useFollowups } from '../../components/GiftFollowups';
 
 const PAST_DAYS = 14;
 const AHEAD_DAYS = 60;
@@ -19,7 +17,7 @@ export function NotificationsPage() {
   const { data: links } = useQuery(fetchLinkRequests, []);
   // 마음 기록이 없는 지난 지인 경조사 → 그 일정의 가장 최근 알림 한 줄에만 '마음 적기' 배지 (축의금·조의금·선물을 묶는 말. 무엇을 적을지는 창의 질문이 구체적으로), 그 줄을 누르면 기록 창
   const followups = useFollowups();
-  const [recording, setRecording] = useState<CalendarItem | null>(null);
+  const navigate = useNavigate();
   const pendingLinks = (links ?? []).filter((r) => r.status === 'pending').length;
   const today = kstDateKey(new Date());
 
@@ -39,7 +37,7 @@ export function NotificationsPage() {
   }, [all, followups.items, today]);
   const onGift = (r: Reminder) => {
     const item = missing.get(r.key);
-    return item ? () => setRecording(item) : undefined;
+    return item ? () => navigate(`/host/records/new?item=${item.id}`) : undefined;
   };
 
   if (!data) return <p className="page muted">불러오는 중…</p>;
@@ -69,17 +67,6 @@ export function NotificationsPage() {
       <Group title="오늘" list={todays} empty="오늘 알림은 없어요." onGift={onGift} />
       <Group title={`다가오는 알림 · ${AHEAD_DAYS}일`} list={upcoming} empty="다가오는 알림이 없어요." onGift={onGift} />
       {past.length > 0 && <Group title="지난 알림 · 2주" list={past} muted onGift={onGift} />}
-      {recording && (
-        <Sheet title="마음 기록" onClose={() => setRecording(null)}>
-          <FollowupCard
-            item={recording}
-            onDone={() => {
-              followups.done(recording.id);
-              setRecording(null);
-            }}
-          />
-        </Sheet>
-      )}
 
       <p className="small muted" style={{ marginTop: 'var(--space-5)' }}>
         내 경조사와 달력에 적어 둔 일정을 기준으로 알려 드려요. 휴대폰 알림(푸시)은 서버 연결 뒤에 켜져요.

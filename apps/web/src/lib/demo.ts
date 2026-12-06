@@ -93,7 +93,7 @@ export const DEMO_LEDGER: LedgerEntry[] = [
 
 const C = (id: string, title: string, name: string, type: CalendarItem['event_type'], mode: CalendarItem['mode'], days: number): CalendarItem => ({
   id, owner_id: 'demo-owner', title, event_type: type, mode, starts_at: daysAgo(days).toISOString(), all_day: false, venue_name: null,
-  counterpart_name: name, memo: null, notification_id: null, event_slug: null, ledger_entry_id: null, followup_dismissed: false, created_at: '',
+  counterpart_name: name, memo: null, notification_id: null, event_slug: null, ledger_entry_id: null, followup_dismissed: false, contact_id: null, created_at: '',
 });
 
 /** 예시: 지난 지인 경조사 중 마음 기록이 없는 일정 (id는 알림 예시 lib/reminders의 일정과 같게) */

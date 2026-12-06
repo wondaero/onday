@@ -180,10 +180,12 @@ export interface CalendarItem {
   memo: string | null;
   notification_id: string | null;
   event_slug: string | null;
-  /** 다녀온 뒤 "얼마 하셨어요?"로 남긴 장부 기록 */
+  /** 이 일정에 대해 남긴 마음 기록 (알림의 '마음 적기'로 적거나, 적을 때 같이 적음) */
   ledger_entry_id: string | null;
-  /** "안 했어요/숨기기" */
+  /** 마음 적기에서 "안 했어요" */
   followup_dismissed: boolean;
+  /** 누구의 경조사인지 (지인 목록). 본인 지인만 */
+  contact_id: string | null;
   created_at: string;
 }
 

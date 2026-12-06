@@ -6,6 +6,16 @@ import { requireSupabase, supabase } from '../lib/supabase';
 import type { Counterpart } from '../lib/counterparts';
 import { NamePicker, sameNameCount } from './NamePicker';
 
+/** 알림의 '마음 적기'로 열었을 때: 그 지인 경조사 일정에서 미리 채우고, 저장하면 일정과 연결한다 */
+export interface RecordItem {
+  id: string;
+  name: string;
+  eventType: EventType | null;
+  /** YYYY-MM-DD (KST) */
+  date: string;
+  contactId: string | null;
+}
+
 /** 받은 기록이 속한 내 경조사 */
 export interface RecordEvent {
   id: string;
@@ -29,6 +39,8 @@ export function EntryForm({
   onDelete,
   fuzzy = false,
   event,
+  item,
+  onDismiss,
 }: {
   entry: LedgerEntry | null;
   counterparts: Counterpart[];
@@ -37,17 +49,22 @@ export function EntryForm({
   fuzzy?: boolean;
   /** 내 경조사 안에서 받은 기록 적기: 행사·날짜는 그 행사 것으로 고정 */
   event?: RecordEvent;
+  /** 지인 경조사 일정의 마음 적기 */
+  item?: RecordItem;
+  /** 일정에서 열었을 때 '안 했어요' */
+  onDismiss?: () => void;
 }) {
   const { session, profile } = useAuth();
   // 내가 주최일 때는 경조사가 단위(받은 기록은 그 행사 안에서), 내가 하객일 때는 사람이 단위(낸 기록)
   const direction: LedgerDirection = entry?.direction ?? (event ? 'received' : 'given');
-  const [name, setName] = useState(entry?.counterpart_name ?? '');
-  const [picked, setPicked] = useState<Counterpart | null>(null);
+  const [name, setName] = useState(entry?.counterpart_name ?? item?.name ?? '');
+  // 일정이 지인과 연결돼 있으면 그 지인을 미리 고른다
+  const [picked, setPicked] = useState<Counterpart | null>(() => (item?.contactId ? (counterparts.find((c) => c.contactId === item.contactId) ?? null) : null));
   const [phone, setPhone] = useState(entry?.counterpart_phone ?? '');
   const [amountText, setAmountText] = useState(entry?.amount?.toString() ?? '');
   const [gift, setGift] = useState(entry?.gift_note ?? '');
-  const [eventType, setEventType] = useState<EventType | ''>(entry ? (entry.event_type ?? '') : (event?.type ?? 'wedding'));
-  const [date, setDate] = useState(entry ? (entry.event_date ?? '') : event ? event.date : fuzzy ? '' : kstDateKey(new Date()));
+  const [eventType, setEventType] = useState<EventType | ''>(entry ? (entry.event_type ?? '') : (event?.type ?? item?.eventType ?? 'wedding'));
+  const [date, setDate] = useState(entry ? (entry.event_date ?? '') : event ? event.date : item ? item.date : fuzzy ? '' : kstDateKey(new Date()));
   // 날짜 정확도: 정확히 / 그달쯤 / 그해쯤 / 몰라요
   const [when, setWhen] = useState<When>(entry ? (entry.event_date ? entry.date_precision : 'unknown') : fuzzy ? 'unknown' : 'day');
   const [amountUnknown, setAmountUnknown] = useState(entry ? entry.amount == null && !entry.gift_note : fuzzy);
@@ -95,7 +112,7 @@ export function EntryForm({
       counterpart_phone: phoneDigits || null,
       ...(picked ? { counterpart_profile_id: picked.profileId } : {}),
       // 목록에서 고른 분이면 그 지인에 바로 연결 (안 고르면 DB가 이름·번호로 찾아 연결)
-      ...(picked?.contactId ? { contact_id: picked.contactId } : {}),
+      ...(picked?.contactId ? { contact_id: picked.contactId } : item?.contactId && !picked ? { contact_id: item.contactId } : {}),
       amount: amountUnknown ? null : amount,
       gift_note: gift.trim() || null,
       event_type: eventType || null,
@@ -112,6 +129,14 @@ export function EntryForm({
       return onDone();
     }
     const sb = requireSupabase();
+    if (!entry && item) {
+      // 일정에서 연 마음 적기: 기록을 넣고 일정에 연결 (연결돼야 알림의 '마음 적기'가 사라진다)
+      const ins = await sb.from('ledger_entries').insert({ ...row, owner_id: session!.user.id }).select('id').single();
+      if (ins.error) return setError('저장하지 못했습니다.');
+      const link = await sb.from('calendar_items').update({ ledger_entry_id: (ins.data as { id: string }).id }).eq('id', item.id);
+      if (link.error) return setError("기록은 저장했지만 일정과 연결하지 못했어요. 알림의 '마음 적기'가 남아 있어도 다시 적지 말고 잠시 뒤 새로 고쳐 주세요.");
+      return onDone();
+    }
     const { error } = entry
       ? await sb.from('ledger_entries').update(row).eq('id', entry.id)
       : await sb.from('ledger_entries').insert({ ...row, owner_id: session!.user.id });
@@ -261,6 +286,11 @@ export function EntryForm({
           닫기
         </button>
       </div>
+      {onDismiss && (
+        <button type="button" className="btn btn-ghost btn-block" onClick={onDismiss}>
+          가지 않았거나 안 했어요
+        </button>
+      )}
       {onDelete && (
         <button type="button" className="btn btn-ghost btn-danger btn-block" onClick={onDelete}>
           이 기록 삭제
