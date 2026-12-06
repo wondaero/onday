@@ -22,7 +22,9 @@ pnpm 모노레포 (`apps/web` React + Vite PWA · Cloudflare Worker `apps/web/wo
 
 - 작업 브랜치에 커밋 → 같은 커밋을 `main`에도 push (main 병합 승인됨).
 - push 후 GitHub Pages 워크플로가 끝날 때까지 기다린다: `gh api repos/wondaero/onday/actions/runs?per_page=1`.
-- 미리보기: https://wondaero.github.io/onday/ 는 실제 서비스 주소(서버 연결 전이라 로그인 화면은 '준비 중'). 예시는 **/dev 아래**(https://wondaero.github.io/onday/dev)에서만 돈다 (`src/lib/mode.ts`).
+- 미리보기: https://wondaero.github.io/onday/ 는 실제 서비스 주소로 Supabase 스테이징(`onday-staging`, 서울)에 연결돼 있다(카카오 로그인 설정 전). 예시는 **/dev 아래**(https://wondaero.github.io/onday/dev)에서만 돈다 (`src/lib/mode.ts`, `VITE_SHOW_DEV`).
+- 마이그레이션은 로컬 테스트 통과 후 스테이징에도 적용한다(관리 API, 기록은 `supabase_migrations.schema_migrations`).
+- **목록은 한 번에 다 받지 않는다**: Supabase는 한 요청에 최대 1000행이고 넘으면 조용히 잘린다. 화면 목록은 나눠 받기(`usePaged`)나 서버 요약, '전부'가 꼭 필요하면 `fetchAllPages`로 1000건씩.
 - **작업을 마치면 답 맨 끝에 바뀐 화면으로 바로 가는 미리보기 링크를 준다** (예: https://wondaero.github.io/onday/dev/host/events). 여러 화면이면 화면마다 하나씩.
 
 ## 검증

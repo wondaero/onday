@@ -621,3 +621,9 @@ set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 select count(*) as others_recipients_0 from notify_recipients(array['회사', '']) where name like '회사%' or name like '무관계%';
 select count(*) as others_prev_0 from prev_notify_contacts(:'n_ev');
 reset role;
+
+-- 지인 요약: 마지막 기록의 행사 종류
+set role authenticated; set request.jwt.claim.sub = '44444444-4444-4444-4444-444444444444';
+insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount, event_date, event_type) values (auth.uid(), '요약가', '01077770000', 'given', 50000, '2026-11-01', 'funeral');
+select last_event_type as last_type_funeral from my_people() where name = '요약가';
+reset role;

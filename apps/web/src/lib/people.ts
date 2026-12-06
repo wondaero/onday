@@ -1,4 +1,4 @@
-import { formatWonShort, type Contact, type ContactMerge, type HistoryLine, type LedgerEntry } from '@onday/shared';
+import { formatWonShort, type Contact, type ContactMerge, type EventType, type HistoryLine, type LedgerEntry } from '@onday/shared';
 import { DEMO_LEDGER } from './demo';
 import { requireSupabase, supabase } from './supabase';
 
@@ -20,6 +20,7 @@ export interface PersonRow {
   last_amount: number | null;
   last_gift_note: string | null;
   last_event_date: string | null;
+  last_event_type: EventType | null;
   /** 번호는 같은데 이름이 달라 따로 둔 지인: 같은 번호인 지인 (확인 필요) */
   same_phone_as: string | null;
   same_phone_name: string | null;
@@ -95,7 +96,7 @@ function demoRows(): PersonRow[] {
       given_count: g.length, given_sum: g.reduce((t, e) => t + (e.amount ?? 0), 0),
       received_count: r.length, received_sum: r.reduce((t, e) => t + (e.amount ?? 0), 0),
       last_date: last ? dateOf(last) : null, last_given_date: g[0] ? dateOf(g[0]) : null,
-      last_direction: last?.direction ?? null, last_amount: last?.amount ?? null, last_gift_note: last?.gift_note ?? null, last_event_date: last?.event_date ?? null,
+      last_direction: last?.direction ?? null, last_amount: last?.amount ?? null, last_gift_note: last?.gift_note ?? null, last_event_date: last?.event_date ?? null, last_event_type: last?.event_type ?? null,
       same_phone_as: c.same_phone_as ?? null, same_phone_name: (c.same_phone_as && nameOf.get(c.same_phone_as)) || null,
     };
   });
@@ -263,7 +264,7 @@ export function toPicked(p: PersonRow): PickedPerson {
   return {
     id: p.id, name: p.name, group: p.group_label, phone: p.phone, profileId: p.profile_id,
     count: p.given_count + p.received_count,
-    last: p.last_direction ? { direction: p.last_direction, amount: p.last_amount, gift_note: p.last_gift_note, event_type: null, event_date: p.last_event_date } : null,
+    last: p.last_direction ? { direction: p.last_direction, amount: p.last_amount, gift_note: p.last_gift_note, event_type: p.last_event_type, event_date: p.last_event_date } : null,
   };
 }
 

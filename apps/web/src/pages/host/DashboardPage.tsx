@@ -4,6 +4,7 @@ import { EVENT_TYPE_META, formatWon, kstDateKey, type CalendarItem, type LedgerE
 import { Sheet } from '../../components/Sheet';
 import { DEMO_LEDGER } from '../../lib/demo';
 import { supabase } from '../../lib/supabase';
+import { fetchAllPages, fetchGivenAndLoose } from '../../lib/ledgerAll';
 import { useQuery } from '../../lib/useQuery';
 import { AddChooser, demoEntries, EntryRow, giftLine, toEntries, type CalEntry, type LedgerLite } from './CalendarPage';
 
@@ -50,7 +51,7 @@ const matchFilter = (e: Row, f: Filter) => (f === 'all' ? true : f === 'nodate' 
  * 경조사 탭: 내 경조사(내가 치르는 행사) + 지인 경조사(남의 일, 지난 것·앞으로 것 모두)를 한곳에. 필터로 나눠 본다.
  * 달력 탭은 날짜로 보는 곳, 여기는 행사 단위로 모아 보는 곳. 장부 기록은 넣지 않는다.
  * 낸 기록(엑셀로 올린 옛 기록 포함)도 지인 경조사 한 줄씩. 날짜 미정·확인 필요로 거를 수 있다.
- * 불러오기: 행사·일정·장부 3건 병렬. 장부는 필요한 열만 (1천 건에 약 100KB 추정)
+ * 불러오기: 행사·일정·장부 3갈래 병렬, 각각 1000건씩 끝까지. 장부는 낸 기록·행사 없는 받은 기록만, 필요한 열만
  */
 export function DashboardPage() {
   const navigate = useNavigate();
@@ -73,18 +74,15 @@ export function DashboardPage() {
       const demo = DEMO_LEDGER as Rec[];
       return { rows: [...demoEntries().filter((e) => e.kind !== 'ledger'), ...recordRows(demo, new Set()).rows], loose: [] };
     }
-    const [ev, items, recs] = await Promise.all([
-      supabase.from('events').select('*'),
-      supabase.from('calendar_items').select('*'),
-      supabase.from('ledger_entries').select(REC_COLS),
+    // 1000건 넘어도 빠지지 않게 이어 받는다. 장부는 낸 기록·행사 없는 옛 받은 기록만 (내 경조사의 받은 기록은 행사 한 줄 안에)
+    const sb = supabase;
+    const [events, list, ledger] = await Promise.all([
+      fetchAllPages<OndayEvent>((f, t) => sb.from('events').select('*').order('starts_at').order('id').range(f, t)),
+      fetchAllPages<CalendarItem>((f, t) => sb.from('calendar_items').select('*').order('starts_at').order('id').range(f, t)),
+      fetchGivenAndLoose<Rec>(REC_COLS),
     ]);
-    if (ev.error) throw ev.error;
-    if (items.error) throw items.error;
-    if (recs.error) throw recs.error;
-    const list = (items.data ?? []) as CalendarItem[];
-    const ledger = (recs.data ?? []) as Rec[];
     const linked = new Set(list.map((c) => c.ledger_entry_id).filter((x): x is string => !!x));
-    const base = toEntries((ev.data ?? []) as OndayEvent[], list, ledger).filter((e) => e.kind !== 'ledger');
+    const base = toEntries(events, list, ledger).filter((e) => e.kind !== 'ledger');
     const r = recordRows(ledger, linked);
     return { rows: [...base, ...r.rows], loose: r.loose };
   }, []);

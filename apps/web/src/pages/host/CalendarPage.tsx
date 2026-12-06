@@ -13,6 +13,7 @@ import {
   type OndayEvent,
 } from '@onday/shared';
 import { requireSupabase, supabase } from '../../lib/supabase';
+import { fetchAllPages, fetchGivenAndLoose } from '../../lib/ledgerAll';
 import { useQuery } from '../../lib/useQuery';
 
 /**
@@ -168,12 +169,14 @@ export function CalendarPage() {
 
   const { data: entries, reload } = useQuery(async () => {
     if (!supabase) return demoEntries();
+    // 1000건 넘어도 빠지지 않게 이어 받는다. 장부는 낸 기록·행사 없는 옛 받은 기록만 (내 경조사의 받은 기록은 행사 한 줄 안에)
+    const sb = supabase;
     const [ev, items, ledger] = await Promise.all([
-      supabase.from('events').select('*'),
-      supabase.from('calendar_items').select('*'),
-      supabase.from('ledger_entries').select(LEDGER_COLS).not('event_date', 'is', null),
+      fetchAllPages<OndayEvent>((f, t) => sb.from('events').select('*').order('starts_at').order('id').range(f, t)),
+      fetchAllPages<CalendarItem>((f, t) => sb.from('calendar_items').select('*').order('starts_at').order('id').range(f, t)),
+      fetchGivenAndLoose<LedgerLite>(LEDGER_COLS, { datedOnly: true }),
     ]);
-    return toEntries((ev.data ?? []) as OndayEvent[], (items.data ?? []) as CalendarItem[], (ledger.data ?? []) as LedgerLite[]);
+    return toEntries(ev, items, ledger);
   }, []);
 
   const byDate = useMemo(() => {

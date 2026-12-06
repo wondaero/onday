@@ -133,6 +133,14 @@
 - 이메일 로그인이 Supabase 기본값으로 켜져 있다(앱에는 이메일 화면 없음). 실제 오픈 전에 끌지 결정할 것.
 - 아직 확인 못 함: 카카오 로그인(OAuth 설정 전), Storage 정책 실제 업로드, Worker(service_role) 경유 하객 쓰기, 브라우저에서 앱 연결.
 
+## 16. 1000건 제한 대응 (2026-12-06)
+
+- 실제 서버 `max_rows` = 1000 확인 (관리 API의 PostgREST 설정).
+- 장부를 통째로 받던 화면 4곳을 바꿈: 알릴 분 고르기(관계별 묶음, 펼친 그룹만 100명씩, 최종 명단은 `notify_recipients`로 1000명씩),
+  기록 적기(서버 검색), 달력·경조사 탭(낸 기록·행사 없는 받은 기록만, `fetchAllPages`로 1000건씩 끝까지).
+- 달력이 내 경조사에서 받은 기록을 날짜에 한 건씩 띄우던 문제도 함께 없앰 (실제 서버 데이터에서만 드러났을 문제).
+- 확인 못 함: PostgREST `or=(direction.eq.given,event_id.is.null)` 필터를 실제 서버에서 브라우저로 호출해 보지 못함(이 작업 환경은 *.supabase.co 접속 불가). PostgREST 문서의 문법대로 썼다. 로그인 연결 뒤 확인.
+
 ## 출처
 - 토스 송금 딥링크 (비공식): https://github.com/nemokoala/TossMe , https://github.com/orca-svg/agent-settlement/pull/13
 - 토스 QR 송금 링크 예시: https://techchat.tosspayments.com/m/1331065347226206320
