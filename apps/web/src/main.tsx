@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 // 본문 글꼴 Pretendard (OFL). 글자 묶음별로 나눠져 있어 화면에 나온 글자의 묶음만 받는다
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './styles/global.css';
@@ -50,7 +50,9 @@ const router = createBrowserRouter([
       </RequireHost>
     ),
     children: [
-      { index: true, element: <DashboardPage /> },
+      // 첫 화면은 달력. 행사 목록은 /host/events
+      { index: true, element: <CalendarPage /> },
+      { path: 'events', element: <DashboardPage /> },
       { path: 'events/new', element: <EventFormPage /> },
       { path: 'events/:id', element: <EventDetailPage /> },
       { path: 'events/:id/edit', element: <EventEditPage /> },
@@ -58,7 +60,7 @@ const router = createBrowserRouter([
       { path: 'join/:token', element: <JoinEventPage /> },
       { path: 'events/:id/notify', element: <NotifyPage /> },
       { path: 'ledger', element: <LedgerPage /> },
-      { path: 'calendar', element: <CalendarPage /> },
+      { path: 'calendar', element: <Navigate to="/host" replace /> },
       { path: 'install', element: <InstallGuidePage /> },
     ],
   },

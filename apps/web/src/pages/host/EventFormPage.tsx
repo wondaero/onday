@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { EVENT_TYPES, EVENT_TYPE_META, detailLinkFieldLabel, sanitizeRemitLink, type EventMode, type EventType } from '@onday/shared';
 import { useAuth } from '../../lib/auth';
 import { requireSupabase, supabase } from '../../lib/supabase';
@@ -30,7 +30,10 @@ export function EventFormPage() {
   const [customType, setCustomType] = useState('');
   const [mode, setMode] = useState<EventMode>('celebration');
   const [title, setTitle] = useState('');
-  const [startsAt, setStartsAt] = useState('');
+  // 달력에서 날짜를 골라 들어오면 그 날 낮 12시로 채워 둔다
+  const [params] = useSearchParams();
+  const preDate = params.get('date');
+  const [startsAt, setStartsAt] = useState(preDate && /^\d{4}-\d{2}-\d{2}$/.test(preDate) ? `${preDate}T12:00` : '');
   const [venueName, setVenueName] = useState('');
   const [venueAddress, setVenueAddress] = useState('');
   const [mapUrl, setMapUrl] = useState('');

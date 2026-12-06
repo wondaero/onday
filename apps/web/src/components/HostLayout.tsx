@@ -22,11 +22,10 @@ export function HostLayout() {
       <Outlet />
       <nav className="tabbar" aria-label="주요 메뉴">
         <NavLink to="/host" end>
-          행사
+          달력
         </NavLink>
-        <NavLink to="/host/calendar">달력</NavLink>
+        <NavLink to="/host/events">행사</NavLink>
         <NavLink to="/host/ledger">장부</NavLink>
-        <NavLink to="/host/events/new">새 행사</NavLink>
       </nav>
     </div>
   );

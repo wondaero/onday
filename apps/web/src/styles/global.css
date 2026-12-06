@@ -784,3 +784,18 @@ textarea.input {
   text-align: left;
   cursor: pointer;
 }
+
+/* 제목 + 오른쪽 버튼 한 줄 */
+.page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.page-head h1 {
+  margin: 0;
+}
+.page-head .btn {
+  flex: none;
+}

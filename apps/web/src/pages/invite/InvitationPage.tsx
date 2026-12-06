@@ -90,7 +90,7 @@ function SaveToCalendar({ token }: { token: string }) {
   if (state === 'saved')
     return (
       <p className="notice" style={{ margin: 0 }}>
-        내 달력에 저장했어요. <Link to="/host/calendar">달력 보기</Link>
+        내 달력에 저장했어요. <Link to="/host">달력 보기</Link>
       </p>
     );
   return (

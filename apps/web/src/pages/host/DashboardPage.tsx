@@ -4,16 +4,17 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { useQuery } from '../../lib/useQuery';
 import { formatEventDate } from '../../components/EventInfo';
-import { GiftFollowups } from '../../components/GiftFollowups';
-import { fetchLinkRequests } from '../LinkRequestsPage';
+import { DEMO_EVENTS } from '../../lib/demo';
 
-/** 주최자 대시보드: 내 행사 목록 */
+/** 내 행사 목록 (행사 탭). 첫 화면은 달력 */
 export function DashboardPage() {
-  const { session, profile } = useAuth();
-  const { data: linkReqs } = useQuery(fetchLinkRequests, []);
-  const pendingLinks = (linkReqs ?? []).filter((r) => r.status === 'pending').length;
+  const { session } = useAuth();
   const { data: events, loading } = useQuery(async () => {
-    if (!supabase) return [] as OndayEvent[];
+    if (!supabase) {
+      // 미리보기: 예시 행사 하나
+      const d = DEMO_EVENTS.demo!;
+      return [{ ...d, id: 'demo', owner_id: 'demo-owner', public_slug: d.slug, join_token: 'demo', cover_photo_path: null, thanks_message: null, created_at: d.starts_at } as OndayEvent];
+    }
     const { data, error } = await supabase.from('events').select('*').order('starts_at', { ascending: false });
     if (error) throw error;
     return data as OndayEvent[];
@@ -21,29 +22,17 @@ export function DashboardPage() {
 
   return (
     <main className="page">
-      {profile && !profile.phone_verified && (
-        <div className="notice small" style={{ marginBottom: 'var(--space-4)' }}>
-          전화번호를 등록하면 지인이 내 번호로 남긴 기록이 내 장부에 이어져요.{' '}
-          <Link to="/phone">등록하기</Link>
-        </div>
-      )}
-      {pendingLinks > 0 && (
-        <Link className="notice small" to="/me/links" style={{ display: 'block', marginBottom: 'var(--space-4)', color: 'inherit' }}>
-          회원님을 장부에 적어 둔 분이 <b>{pendingLinks}명</b> 있어요. 아는 분인지 확인해 주세요 →
+      <div className="page-head">
+        <h1>내 행사</h1>
+        <Link className="btn btn-primary" to="/host/events/new">
+          + 행사 등록
         </Link>
-      )}
-      <GiftFollowups />
-      <Link className="btn btn-block" to="/host/ledger?new=1" style={{ marginBottom: 'var(--space-5)' }}>
-        다른 행사에 낸 돈 기록하기
-      </Link>
-      <h1>내 행사</h1>
+      </div>
       {loading && <p className="muted">불러오는 중…</p>}
       {events?.length === 0 && (
-        <div className="card stack">
-          <p>아직 등록한 행사가 없습니다.</p>
-          <Link className="btn btn-primary btn-block" to="/host/events/new">
-            행사 등록하기
-          </Link>
+        <div className="card">
+          <p>아직 등록한 행사가 없어요.</p>
+          <p className="small muted">결혼식·돌잔치처럼 내가 여는 행사를 등록하면 하객용 QR과 링크가 생기고, 하객이 남긴 기록이 모여요.</p>
         </div>
       )}
       <ul className="list">

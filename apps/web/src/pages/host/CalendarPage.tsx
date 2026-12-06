@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
+import { HostNotices } from '../../components/HostNotices';
 import {
   EVENT_TYPES,
   EVENT_TYPE_META,
@@ -145,7 +146,13 @@ export function CalendarPage() {
 
   return (
     <main className="page">
-      <h1>달력</h1>
+      <div className="page-head">
+        <h1>달력</h1>
+        <Link className="btn" to={`/host/events/new?date=${selected}`}>
+          + 내 행사 등록
+        </Link>
+      </div>
+      <HostNotices />
       <FollowupsNotice count={followups.items.length} />
 
       <section className="card" style={{ padding: 'var(--space-3)' }}>
@@ -220,7 +227,7 @@ export function CalendarPage() {
           />
         ) : (
           <button className="btn btn-block" style={{ marginTop: 'var(--space-4)' }} onClick={() => setAdding(true)} disabled={!supabase}>
-            이 날에 경조사 적어 두기
+            이 날 갈 곳 적어 두기
           </button>
         )}
       </section>
