@@ -3,6 +3,8 @@
 온데이: 마음을 기억하다. 경조사 장부 · 모바일 청첩장 서비스.
 pnpm 모노레포 (`apps/web` React + Vite PWA · Cloudflare Worker `apps/web/worker`, `packages/shared`, `supabase/migrations`).
 
+**이어받는 경우 먼저 `docs/handoff.md`를 읽는다** (지금 상태·정해진 제품 결정·남은 일).
+
 ## 요청을 받으면: 의견 먼저, 그다음 진행
 
 사용자가 기능·변경을 요청하면 **작업 전에 전문가 의견을 짧게 남기고 진행한다.**

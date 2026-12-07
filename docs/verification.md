@@ -175,6 +175,7 @@
 
 - 지금은 앱 안 알림 목록만 있다. 휴대폰 푸시는 Worker cron이 `packages/shared/src/reminders.ts`의 `computeReminders`로 그날 알림을 계산해 보내도록 붙여야 한다 (VAPID 키, push_subscriptions 사용).
 - iOS Safari 웹 푸시는 홈 화면에 추가한 웹앱에서만 된다고 알려져 있음(iOS 16.4+). Apple·WebKit 공식 문서로 다시 확인 필요.
+- (2026-12-07) 연동된 지인이 보낸 '받은 소식'(앱 알림함, `get_my_inbox`)도 지금은 앱을 열어야 보인다. 푸시 발송 서버가 붙으면 `notifications_sent`에 `recipient_profile_id`가 있는 새 행을 보내도록 한다.
 - 음력 기일: 미지원. 장례 일정에 '음력으로 기억' 옵션을 붙이려면 음력↔양력 변환(한국천문연구원 기준 데이터) 라이브러리 검토 필요.
 
 ## 11. 연락처 동기화(알 수도 있는 지인) — 확인 못 한 항목 (2026-12-06)
