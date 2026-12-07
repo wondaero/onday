@@ -90,9 +90,6 @@ export function GuestEventPage() {
       {/* 3) 하객 본인만 보는 메모 (주차·교통·식사 등) */}
       <GuestNoteCard slug={slug} />
 
-      {/* 수요 검증: 화환 버튼 자리만. 조의 모드에서는 상업적 요소를 두지 않는다. */}
-      {!isCondolence && <WreathPlaceholder slug={slug} />}
-
       <p className="footer-brand">
         {isCondolence ? BRAND.name : BRAND.slogan}
         <br />
@@ -124,7 +121,7 @@ function AccountBox({ side, slug }: { side: Side; slug: string }) {
           <p className="small muted" style={{ margin: 0 }}>
             {side.bank_name} {side.account_holder && `· 예금주 ${side.account_holder}`}
           </p>
-          <button type="button" className="btn btn-soft btn-block" style={{ marginTop: 'var(--space-3)' }} onClick={copy}>
+          <button type="button" className="btn btn-primary btn-block" style={{ marginTop: 'var(--space-3)' }} onClick={copy}>
             {copied ? '복사했어요' : '계좌번호 복사'}
           </button>
         </div>
@@ -151,7 +148,7 @@ function AccountBox({ side, slug }: { side: Side; slug: string }) {
 /** 이 버튼은 송금이 아니라는 안내. 눈에 띄게, 조의 모드에서는 이모지 없이 */
 function NotTransferNotice({ text, condolence }: { text: string; condolence: boolean }) {
   return (
-    <div role="note" className="notice" style={{ margin: 0 }}>
+    <div role="note" className="notice notice-warn" style={{ margin: 0 }}>
       <b>{condolence ? '안내' : '꼭 읽어 주세요'}</b>
       <p style={{ margin: 'var(--space-1) 0 0' }}>{text}</p>
     </div>
@@ -340,24 +337,6 @@ function DoneCard({ terms, slug, linked, loggedIn }: { terms: Terms; slug: strin
         </div>
       )}
     </section>
-  );
-}
-
-function WreathPlaceholder({ slug }: { slug: string }) {
-  const [clicked, setClicked] = useState(false);
-  return (
-    <div className="card">
-      <button
-        className="btn btn-block"
-        onClick={() => {
-          if (!clicked) trackMetric(slug, 'wreath_click');
-          setClicked(true);
-        }}
-      >
-        화환 보내기
-      </button>
-      {clicked && <p className="small muted" style={{ marginTop: 'var(--space-2)' }}>준비 중인 기능이에요. 관심 가져 주셔서 감사합니다.</p>}
-    </div>
   );
 }
 

@@ -419,6 +419,10 @@ do $$ begin
   update public.reminder_prefs set dday_offsets = '{5}' where user_id = auth.uid();
   raise exception 'should fail';
 exception when check_violation then raise notice 'bad offset rejected ok'; end $$;
+-- 음력 매년 알림: 칸은 기본값(null) 그대로 두고 음력만 켤 수 있다. 남의 것은 못 바꾼다
+update reminder_overrides set lunar = true, annual_offsets = null where target_id = :'rem_item' returning lunar as lunar_on, annual_offsets is null as lunar_only_offsets_null;
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+with u as (update reminder_overrides set lunar = false returning 1) select count(*) as others_update_lunar_0 from u;
 set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select count(*) as others_see_prefs_0 from reminder_prefs;
 select count(*) as others_see_overrides_0 from reminder_overrides;

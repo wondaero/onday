@@ -1,6 +1,17 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { REMINDER_OFFSETS, effectiveOffsets, kstDateKey, offsetLabel, type ReminderOverride, type ReminderTarget } from '@onday/shared';
+import {
+  REMINDER_OFFSETS,
+  effectiveOffsets,
+  hasCustomOffsets,
+  kstDateKey,
+  lunarAnniversaryIn,
+  lunarLabel,
+  offsetLabel,
+  toLunar,
+  type ReminderOverride,
+  type ReminderTarget,
+} from '@onday/shared';
 import { useQuery } from '../lib/useQuery';
 import { loadTargetReminder, saveOverride } from '../lib/reminders';
 import { Sheet } from './Sheet';
@@ -27,7 +38,19 @@ export function OffsetChips({ value, onChange, label }: { value: number[]; onCha
  *  - 불러오기: 기본값 1행 + 이 행사 따로 설정 1행.
  *  - bare: 카드 테두리 없이 (떠오르는 창 안에서)
  */
-type Target = Pick<ReminderTarget, 'kind' | 'id' | 'title' | 'date'>;
+type Target = Pick<ReminderTarget, 'kind' | 'id' | 'title' | 'date'> & { eventType?: ReminderTarget['eventType'] };
+
+/** 음력 기일이 다음에 오는 양력 날짜 (표 범위 밖이면 null) */
+function nextLunarDay(date: string, today: string): string | null {
+  const l = toLunar(date);
+  const now = toLunar(today);
+  if (!l || !now) return null;
+  for (let y = Math.max(l.year + 1, now.year); y <= now.year + 1; y++) {
+    const d = lunarAnniversaryIn(l, y);
+    if (d && d >= today) return d;
+  }
+  return null;
+}
 
 /** 상세 화면 오른쪽 위 '알림 설정' → 이 행사 알림을 바텀시트에서 고른다 (내 경조사·지인 경조사 공용) */
 export function ReminderButton({ target }: { target: Target }) {
@@ -54,7 +77,13 @@ export function ReminderCard({ target, bare }: { target: Target; bare?: boolean 
   if (!data) return <p className="small muted">알림 설정 불러오는 중…</p>;
   const ov = data.override;
   const eff = effectiveOffsets(data.prefs, ov ?? undefined);
-  const upcoming = target.date >= kstDateKey(new Date());
+  const today = kstDateKey(new Date());
+  const upcoming = target.date >= today;
+  const custom = hasCustomOffsets(ov);
+  const lunar = !!ov?.lunar;
+  // 음력은 기일(장례)에만 묻는다. 변환표 밖(2050년 뒤 등)이면 고를 수 없다
+  const lunarDate = target.eventType === 'funeral' ? toLunar(target.date) : null;
+  const lunarNext = lunarDate ? nextLunarDay(target.date, today) : null;
 
   async function set(o: ReminderOverride | null) {
     setData((d) => (d ? { ...d, override: o } : d));
@@ -72,8 +101,9 @@ export function ReminderCard({ target, bare }: { target: Target; bare?: boolean 
         </p>
       )}
       <p className="small muted" style={{ margin: 0 }}>
-        {ov ? '개별 알림 · ' : '기본값 따름 · '}
+        {custom ? '개별 알림 · ' : '기본값 따름 · '}
         {upcoming && `일정 ${offsetSummary(eff.dday)} / `}매년 {offsetSummary(eff.annual)}
+        {lunar && eff.annual.length > 0 && ' (음력)'}
       </p>
       {open ? (
         <div className={bare ? 'reminder-picks' : 'review-panel'}>
@@ -82,16 +112,33 @@ export function ReminderCard({ target, bare }: { target: Target; bare?: boolean 
               <p className="small" style={{ margin: '0 0 var(--space-2)' }}>
                 <b>일정 알림</b>
               </p>
-              <OffsetChips value={eff.dday} label={`${target.title} 일정 알림`} onChange={(v) => void set({ dday: v, annual: ov?.annual ?? null })} />
+              <OffsetChips value={eff.dday} label={`${target.title} 일정 알림`} onChange={(v) => void set({ dday: v, annual: ov?.annual ?? null, lunar })} />
             </>
           )}
           <p className="small" style={{ margin: 'var(--space-3) 0 var(--space-2)' }}>
             <b>매년 알림</b>
           </p>
-          <OffsetChips value={eff.annual} label={`${target.title} 매년 알림`} onChange={(v) => void set({ dday: ov?.dday ?? null, annual: v })} />
+          <OffsetChips value={eff.annual} label={`${target.title} 매년 알림`} onChange={(v) => void set({ dday: ov?.dday ?? null, annual: v, lunar })} />
+          {lunarDate && (
+            <label className="check-row" style={{ margin: 'var(--space-3) 0 0', alignItems: 'flex-start' }}>
+              <input
+                type="checkbox"
+                checked={lunar}
+                onChange={(e) => void set({ dday: ov?.dday ?? null, annual: ov?.annual ?? null, lunar: e.target.checked })}
+              />
+              <span>
+                음력으로 매년 알림
+                <span className="small muted" style={{ display: 'block' }}>
+                  {lunarLabel(lunarDate)}
+                  {lunar && lunarNext && ` · 다음은 양력 ${lunarNext.replaceAll('-', '.')}`}
+                  {lunarDate.leap && ' · 윤달은 해마다 오지 않아 평달 같은 날로 알려요'}
+                </span>
+              </span>
+            </label>
+          )}
           <div className="review-actions">
-            {ov && (
-              <button type="button" className="btn btn-ghost" onClick={() => void set(null)}>
+            {custom && (
+              <button type="button" className="btn btn-ghost" onClick={() => void set(lunar ? { dday: null, annual: null, lunar } : null)}>
                 기본값으로 되돌리기
               </button>
             )}

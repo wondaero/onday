@@ -59,7 +59,7 @@ export function GoingDetailPage() {
     <main className="page">
       <div className="detail-head">
         <span className="badge">지인 경조사</span>
-        <ReminderButton target={{ kind: 'item', id: item.id, title, date }} />
+        <ReminderButton target={{ kind: 'item', id: item.id, title, date, eventType: item.event_type }} />
       </div>
       <h1>{title}</h1>
       <p className="muted">{item.all_day ? dayFmt.format(new Date(item.starts_at)) : formatEventDate(item.starts_at)}</p>
