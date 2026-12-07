@@ -213,4 +213,8 @@ export interface JoinInfo {
   starts_at: string;
   owner_name: string | null;
   already_member: boolean;
+  /** 참여를 요청하고 수락을 기다리는 중 */
+  pending?: boolean;
+  /** 초대 링크 기간(7일)이 지남 */
+  expired?: boolean;
 }

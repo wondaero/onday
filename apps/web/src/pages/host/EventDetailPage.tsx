@@ -92,7 +92,8 @@ export function EventDetailPage() {
       <h1>{ev.title}</h1>
       <p className="muted">{formatEventDate(ev.starts_at)}</p>
       {!supabase && <p className="notice small">미리보기: 예시 행사입니다. 실제 등록하면 이렇게 QR이 만들어집니다.</p>}
-      {!isOwner && <p className="notice small">공동 관리 중인 행사입니다. 행사 정보와 계좌는 함께 고칠 수 있고, 받은 내역은 내가 관리하는 계좌 것만 보여요.</p>}
+      {!isOwner && <p className="notice small">공동 관리 중인 행사입니다. 최초 등록자가 정한 권한만큼 고칠 수 있고, 받은 내역은 내가 관리하는 계좌 것만 보여요.</p>}
+      {isOwner && <PendingBanner eventId={ev.id} />}
 
       <Link className="btn btn-block" to={`/host/events/${ev.id}/edit`} style={{ marginBottom: 'var(--space-4)' }}>
         {isOwner ? '행사 정보·계좌 수정' : '내 계좌 추가·수정'}
@@ -291,6 +292,23 @@ const btnStyle = { flex: 1, padding: '0 var(--space-3)', whiteSpace: 'nowrap' } 
  * 공동 관리자 초대 (최초 등록자만): 신부·혼주에게 이 링크를 보내면
  * 같은 행사에 참여해 함께 수정한다. 받은 내역은 계좌 관리자별로 따로 본다. 행사를 두 번 등록하지 않게 하는 장치.
  */
+/** 최초 등록자에게: 참여 요청이 와 있으면 수정 화면으로 안내 */
+function PendingBanner({ eventId }: { eventId: string }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!supabase) return setN(1);
+    void requireSupabase()
+      .rpc('get_event_members', { p_event_id: eventId })
+      .then(({ data }) => setN(((data ?? []) as Array<{ status: string }>).filter((m) => m.status === 'pending').length));
+  }, [eventId]);
+  if (!n) return null;
+  return (
+    <Link className="notice small" to={`/host/events/${eventId}/edit`} style={{ display: 'block' }}>
+      <b>참여 요청 {n}건</b>이 있어요. 아는 분인지 확인하고 수락해 주세요 →
+    </Link>
+  );
+}
+
 function InviteCard({ eventId, initialToken, title }: { eventId: string; initialToken: string; title: string }) {
   const [token, setToken] = useState(initialToken);
   const [copied, setCopied] = useState(false);
@@ -311,7 +329,7 @@ function InviteCard({ eventId, initialToken, title }: { eventId: string; initial
     <section className="card stack">
       <h2 style={{ margin: 0 }}>함께 관리할 사람 초대</h2>
       <p className="small muted" style={{ margin: 0 }}>
-        신부·혼주에게 이 링크를 보내 주세요. 같은 행사를 따로 등록하지 않고 함께 수정합니다. 받은 내역은 각자 관리하는 계좌 것만 보이고, 내가 대신 등록한 계좌는 수정 화면에서 관리자를 넘겨줄 수 있어요.
+        신부·혼주에게 이 링크를 보내 주세요. 링크를 연 사람은 <b>참여 요청</b>만 할 수 있고, 내가 수락하면서 권한을 정해요. 링크가 다른 곳에 퍼져도 모르는 사람은 들어올 수 없어요. 링크는 만든 뒤 7일 동안 쓸 수 있어요.
       </p>
       <KakaoShareButton className="btn btn-block" title={`${title} 공동 관리 초대`} description="링크로 참여해 함께 관리해 주세요." url={url} buttonTitle="참여하기" />
       <div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)' }}>

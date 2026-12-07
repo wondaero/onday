@@ -12,10 +12,13 @@ import { useAuth } from '../../lib/auth';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useEventMode } from '../../lib/theme';
 import { DEMO_EVENTS } from '../../lib/demo';
+import { Sheet } from '../../components/Sheet';
 
 /**
  * 이미 등록된 행사 수정 /host/events/:id/edit
- *  - 수정은 모두 같이: 최초 등록자와 초대받은 공동 관리자 모두 행사 정보·모든 계좌를 고칠 수 있다.
+ *  - 공동 관리자는 초대 링크로 '참여 요청' → 최초 등록자가 수락하면서 권한을 고른다.
+ *    행사 정보 수정·알림 보내기·계좌 추가(기본 켜짐), 남의 계좌 정보 수정(기본 꺼짐). 자기 계좌는 늘 고칠 수 있다.
+ *  - 계좌 정보가 바뀌면 누가 언제 바꿨는지 남고 구성원 모두 본다.
  *  - 돈 데이터는 계좌 관리자만: 각 계좌로 들어온 내역·장부는 그 계좌 관리자만 본다.
  *  - 계좌 삭제와 "관리자 넘기기"는 그 계좌의 관리자만 (신랑이 혼자 등록한 신부 계좌를 신부에게 넘길 때).
  * 권한은 DB(RLS + 트리거)가 강제한다.
@@ -35,6 +38,36 @@ interface SideDraft {
 }
 
 const DEMO_UID = { owner: 'demo-owner', co_host: 'demo-bride' } as const;
+
+export interface Member {
+  profile_id: string;
+  name: string | null;
+  is_owner: boolean;
+  status: 'pending' | 'active';
+  can_edit_info: boolean;
+  can_notify: boolean;
+  can_add_side: boolean;
+  can_edit_accounts: boolean;
+  requested_at?: string;
+}
+interface SideChange {
+  id: string;
+  side_label: string;
+  changed_by: string | null;
+  changed_at: string;
+}
+type Perms = Pick<Member, 'can_edit_info' | 'can_notify' | 'can_add_side' | 'can_edit_accounts'>;
+const PERM_ITEMS: Array<[keyof Perms, string, string]> = [
+  ['can_edit_info', '행사 정보 수정', '날짜·장소·사진·안내 문구'],
+  ['can_notify', '알림 보내기', '내 지인에게 이 행사 알림'],
+  ['can_add_side', '계좌 추가', '새 계좌 등록 (등록한 사람이 그 계좌 관리자)'],
+  ['can_edit_accounts', '계좌 정보 수정', '다른 사람 계좌의 은행·번호·예금주까지 고치기. 돈이 걸린 권한이라 꼭 필요할 때만'],
+];
+const DEFAULT_PERMS: Perms = { can_edit_info: true, can_notify: true, can_add_side: true, can_edit_accounts: false };
+const ALL_PERMS: Perms = { can_edit_info: true, can_notify: true, can_add_side: true, can_edit_accounts: true };
+const member = (profile_id: string, name: string, is_owner: boolean, status: Member['status'] = 'active', perms: Perms = is_owner ? ALL_PERMS : DEFAULT_PERMS): Member => ({
+  profile_id, name, is_owner, status, ...perms,
+});
 
 function toDraft(s: Partial<EventSide> & { label: string }): SideDraft {
   return {
@@ -59,7 +92,9 @@ export function EventEditPage() {
   const uid = demo ? (params.get('as') === 'cohost' ? DEMO_UID.co_host : DEMO_UID.owner) : (session?.user.id ?? '');
 
   const [ev, setEv] = useState<OndayEvent | null>(null);
-  const [members, setMembers] = useState<Array<{ profile_id: string; name: string | null; is_owner: boolean }>>([]);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [changes, setChanges] = useState<SideChange[]>([]);
+  const [reload, setReload] = useState(0);
   const [sides, setSides] = useState<SideDraft[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -72,26 +107,30 @@ export function EventEditPage() {
       const d = DEMO_EVENTS.demo!;
       setEv({ ...d, id: 'demo', owner_id: DEMO_UID.owner, public_slug: d.slug, join_token: 'demo', created_at: '' } as OndayEvent);
       setMembers([
-        { profile_id: DEMO_UID.owner, name: '김민수', is_owner: true },
-        { profile_id: DEMO_UID.co_host, name: '이지은', is_owner: false },
+        member(DEMO_UID.owner, '김민수', true),
+        member(DEMO_UID.co_host, '이지은', false),
+        member('demo-mom', '박영숙', false, 'pending'),
       ]);
+      setChanges([{ id: 'c1', side_label: '신부', changed_by: DEMO_UID.co_host, changed_at: new Date(Date.now() - 3 * 3600e3).toISOString() }]);
       // 신랑이 혼자 신랑·신부 계좌를 다 등록해 둔 상태
-      setSides([toDraft({ ...d.sides[0]!, owner_profile_id: DEMO_UID.owner }), toDraft({ ...d.sides[1]!, owner_profile_id: DEMO_UID.owner })]);
+      setSides([toDraft({ ...d.sides[0]!, owner_profile_id: DEMO_UID.owner }), toDraft({ ...d.sides[1]!, owner_profile_id: DEMO_UID.co_host })]);
       return;
     }
     (async () => {
       const sb = requireSupabase();
       const { data: e } = await sb.from('events').select('*').eq('id', id).maybeSingle();
       if (!e) return setError('행사를 찾을 수 없거나 권한이 없습니다.');
-      const [{ data: s }, { data: m }] = await Promise.all([
+      const [{ data: s }, { data: m }, { data: c }] = await Promise.all([
         sb.from('event_sides').select('*').eq('event_id', id).order('sort_order'),
         sb.rpc('get_event_members', { p_event_id: id }),
+        sb.from('event_side_changes').select('id, side_label, changed_by, changed_at').eq('event_id', id).order('changed_at', { ascending: false }).limit(10),
       ]);
       setEv(e as OndayEvent);
-      setMembers((m ?? []) as typeof members);
+      setMembers((m ?? []) as Member[]);
+      setChanges((c ?? []) as SideChange[]);
       setSides(((s ?? []) as EventSide[]).map(toDraft));
     })();
-  }, [id, demo]);
+  }, [id, demo, reload]);
 
   if (error && !ev) return <p className="page">{error}</p>;
   if (!ev) return <p className="page muted">불러오는 중…</p>;
@@ -99,6 +138,12 @@ export function EventEditPage() {
   const isOwner = ev.owner_id === uid;
   const isMine = (s: SideDraft) => !s.id || s.owner_profile_id === uid;
   const nameOf = (pid: string | null) => members.find((m) => m.profile_id === pid)?.name ?? '구성원';
+  // 내 권한 (주인은 모두). DB가 다시 강제하고, 화면은 못 고치는 칸을 잠가 둔다
+  const me = members.find((m) => m.profile_id === uid);
+  const perms: Perms = isOwner ? ALL_PERMS : me ?? DEFAULT_PERMS;
+  const canEditSide = (s: SideDraft) => isMine(s) || perms.can_edit_accounts;
+  const active = members.filter((m) => m.status === 'active');
+  const pending = members.filter((m) => m.status === 'pending');
 
   function update(i: number, patch: Partial<SideDraft>) {
     setSides((prev) => prev.map((s, idx) => (idx === i ? { ...s, ...patch } : s)));
@@ -123,7 +168,7 @@ export function EventEditPage() {
     setBusy(true);
     const sb = requireSupabase();
     try {
-      {
+      if (perms.can_edit_info) {
         const { error } = await sb
           .from('events')
           .update({
@@ -150,7 +195,7 @@ export function EventEditPage() {
         if (s.removed && s.id) {
           const { error } = await sb.from('event_sides').delete().eq('id', s.id);
           if (error) throw error;
-        } else if (!s.removed && s.id) {
+        } else if (!s.removed && s.id && canEditSide(s)) {
           // 관리자 넘기기는 바뀐 경우에만 보낸다 (현재 관리자만 가능, DB가 검사)
           if (s.owner_profile_id !== s.orig_owner) row.owner_profile_id = s.owner_profile_id;
           const { error } = await sb.from('event_sides').update(row).eq('id', s.id);
@@ -174,7 +219,10 @@ export function EventEditPage() {
     <main className="page">
       <h1>행사 수정</h1>
       <p className="notice small">
-        {isOwner ? '최초 등록자' : '공동 관리자'}입니다. 행사 정보와 모든 계좌를 함께 고칠 수 있어요. 받은 내역과 장부는 각 계좌의 관리자만 볼 수 있어요.
+        {isOwner
+          ? '최초 등록자입니다. 함께 관리할 사람의 참여 요청을 수락하고 권한을 정할 수 있어요.'
+          : `공동 관리자입니다. ${PERM_ITEMS.filter(([k]) => perms[k]).map(([, l]) => l).join(' · ') || '보기만'} 할 수 있어요.`}{' '}
+        받은 내역과 장부는 각 계좌의 관리자만 볼 수 있어요.
       </p>
       {demo && (
         <div className="row small" style={{ marginBottom: 'var(--space-4)' }}>
@@ -184,9 +232,12 @@ export function EventEditPage() {
         </div>
       )}
 
+      {isOwner && <MembersSection eventId={ev.id} uid={uid} demo={demo} members={members} pending={pending} sides={sides} onChanged={() => setReload((n) => n + 1)} />}
+
       <h2>행사 정보</h2>
+      {!perms.can_edit_info && <p className="small muted">행사 정보 수정 권한이 없어요. 필요하면 최초 등록자에게 요청해 주세요.</p>}
       {(
-        <section className="card">
+        <fieldset className="card" disabled={!perms.can_edit_info} style={{ border: 0, minWidth: 0 }}>
           <p className="small muted">종류: {eventTypeLabel(ev.type, ev.custom_type)} (종류는 바꿀 수 없어요)</p>
           <Field label="행사 이름" value={ev.title} onChange={(v) => setEv({ ...ev, title: v })} />
           <label className="field">
@@ -202,12 +253,26 @@ export function EventEditPage() {
           <Field label="주소" value={ev.venue_address ?? ''} onChange={(v) => setEv({ ...ev, venue_address: v })} />
           <Field label="지도 링크 (선택)" value={ev.map_url ?? ''} onChange={(v) => setEv({ ...ev, map_url: v })} placeholder="https://" />
           <Field label={`${detailLinkFieldLabel(ev.type)} (선택)`} value={ev.detail_url ?? ''} onChange={(v) => setEv({ ...ev, detail_url: v })} placeholder="https://" />
-        </section>
+        </fieldset>
       )}
 
       <h2>받는 곳 (계좌)</h2>
+      {changes.length > 0 && (
+        <details className="card side-changes" open={Date.now() - Date.parse(changes[0]!.changed_at) < 3 * 86400e3}>
+          <summary>계좌 변경 기록 {changes.length}건</summary>
+          <ul className="small" style={{ margin: 'var(--space-2) 0 0', paddingLeft: '1.25rem' }}>
+            {changes.map((c) => (
+              <li key={c.id}>
+                {new Date(c.changed_at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · <b>{c.side_label}</b> 계좌를{' '}
+                {c.changed_by === uid ? '내가' : `${nameOf(c.changed_by)}님이`} 바꿨어요
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {visible.map(({ s, i }) => (
-          <section className="card" key={i}>
+          <fieldset className="card" key={i} disabled={!canEditSide(s)} style={{ border: 0, minWidth: 0 }}>
+            {!canEditSide(s) && <p className="small muted" style={{ marginTop: 0 }}>다른 분이 관리하는 계좌예요. 계좌 정보 수정 권한이 있어야 고칠 수 있어요.</p>}
             <div className="row small" style={{ justifyContent: 'space-between', marginBottom: 'var(--space-2)' }}>
               {!s.id ? <span className="badge">새 계좌</span> : <span />}
               <span className="muted">
@@ -226,11 +291,11 @@ export function EventEditPage() {
             <Field label="계좌번호" value={s.account_number} onChange={(v) => update(i, { account_number: v })} inputMode="numeric" />
             <Field label="토스 송금 링크 (선택)" value={s.toss_link} onChange={(v) => update(i, { toss_link: v })} placeholder="https://" />
             <Field label="카카오페이 송금 링크 (선택)" value={s.kakaopay_link} onChange={(v) => update(i, { kakaopay_link: v })} placeholder="https://qr.kakaopay.com/…" />
-            {s.id && s.orig_owner === uid && members.length > 1 && (
+            {s.id && s.orig_owner === uid && active.length > 1 && (
               <label className="field">
                 <span>이 계좌 관리자 (받은 내역·장부를 볼 사람)</span>
                 <select className="input" value={s.owner_profile_id ?? ''} onChange={(e) => update(i, { owner_profile_id: e.target.value })}>
-                  {members.map((m) => (
+                  {active.map((m) => (
                     <option key={m.profile_id} value={m.profile_id}>
                       {m.profile_id === uid ? `나 (${m.name ?? ''})` : m.name ?? '구성원'}
                     </option>
@@ -246,11 +311,13 @@ export function EventEditPage() {
                 이 계좌 삭제
               </button>
             )}
-          </section>
+          </fieldset>
       ))}
-      <button type="button" className="btn btn-block" onClick={addSide}>
-        + 계좌 추가
-      </button>
+      {perms.can_add_side && (
+        <button type="button" className="btn btn-block" onClick={addSide}>
+          + 계좌 추가
+        </button>
+      )}
 
       {error && <p role="alert" style={{ color: 'var(--danger)', marginTop: 'var(--space-4)' }}>{error}</p>}
       {saved && <p className="notice" style={{ marginTop: 'var(--space-4)' }}>{saved}</p>}
@@ -274,4 +341,113 @@ function Field(props: { label: string; value: string; onChange: (v: string) => v
 function toLocalInput(iso: string): string {
   const d = new Date(new Date(iso).getTime() + 9 * 3600 * 1000);
   return d.toISOString().slice(0, 16);
+}
+
+/** 함께 관리하는 사람 (최초 등록자만): 참여 요청 수락·거절, 권한 바꾸기, 내보내기 */
+function MembersSection({ eventId, uid, demo, members, pending, sides, onChanged }: {
+  eventId: string; uid: string; demo: boolean; members: Member[]; pending: Member[]; sides: SideDraft[]; onChanged: () => void;
+}) {
+  const [target, setTarget] = useState<Member | null>(null);
+  const others = members.filter((m) => !m.is_owner && m.status === 'active');
+  async function remove(m: Member, reject: boolean) {
+    if (!confirm(reject ? `${m.name ?? '이 분'}님의 참여 요청을 거절할까요?` : `${m.name ?? '이 분'}님을 내보낼까요? 이 분이 관리하던 계좌는 그대로 남아요.`)) return;
+    if (demo) return alert('미리보기라 저장되지 않아요.');
+    const { error } = await requireSupabase().from('event_members').delete().eq('event_id', eventId).eq('profile_id', m.profile_id);
+    if (error) return alert('처리하지 못했어요. 잠시 뒤 다시 해 주세요.');
+    onChanged();
+  }
+  return (
+    <>
+      <h2>함께 관리하는 사람</h2>
+      {pending.length > 0 && (
+        <section className="card stack member-requests">
+          <b>참여 요청 {pending.length}건</b>
+          <p className="small muted" style={{ margin: 0 }}>아는 분이 맞는지 이름을 확인하고 수락해 주세요. 모르는 이름이면 거절하세요.</p>
+          {pending.map((m) => (
+            <div key={m.profile_id} className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
+              <span style={{ flex: 1 }}><b>{m.name ?? '이름 없음'}</b>님</span>
+              <button type="button" className="btn btn-primary" onClick={() => setTarget(m)}>수락</button>
+              <button type="button" className="btn" onClick={() => void remove(m, true)}>거절</button>
+            </div>
+          ))}
+        </section>
+      )}
+      <section className="card stack">
+        {others.length === 0 ? (
+          <p className="small muted" style={{ margin: 0 }}>아직 함께 관리하는 사람이 없어요. 행사 화면의 '함께 관리할 사람 초대'로 링크를 보내 주세요.</p>
+        ) : (
+          others.map((m) => (
+            <div key={m.profile_id}>
+              <div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
+                <span style={{ flex: 1 }}><b>{m.name ?? '구성원'}</b></span>
+                <button type="button" className="btn btn-ghost small" onClick={() => setTarget(m)}>권한 바꾸기</button>
+                <button type="button" className="btn btn-ghost small" onClick={() => void remove(m, false)}>내보내기</button>
+              </div>
+              <p className="small muted" style={{ margin: 0 }}>{PERM_ITEMS.filter(([k]) => m[k]).map(([, l]) => l).join(' · ') || '보기만'}</p>
+            </div>
+          ))
+        )}
+      </section>
+      {target && <PermSheet eventId={eventId} uid={uid} demo={demo} member={target} sides={sides} onClose={() => setTarget(null)} onDone={() => { setTarget(null); onChanged(); }} />}
+    </>
+  );
+}
+
+function PermSheet({ eventId, uid, demo, member: m, sides, onClose, onDone }: {
+  eventId: string; uid: string; demo: boolean; member: Member; sides: SideDraft[]; onClose: () => void; onDone: () => void;
+}) {
+  const isNew = m.status === 'pending';
+  const [p, setP] = useState<Perms>(isNew ? DEFAULT_PERMS : { can_edit_info: m.can_edit_info, can_notify: m.can_notify, can_add_side: m.can_add_side, can_edit_accounts: m.can_edit_accounts });
+  const [side, setSide] = useState('');
+  const [busy, setBusy] = useState(false);
+  // 넘길 수 있는 계좌: 내가 관리하는 저장된 계좌만 (DB도 같은 규칙)
+  const mine = sides.filter((s) => s.id && !s.removed && s.orig_owner === uid);
+  async function save() {
+    if (demo) {
+      alert('미리보기라 저장되지 않아요.');
+      return onDone();
+    }
+    setBusy(true);
+    const { error } = await requireSupabase().rpc('approve_member', {
+      p_event_id: eventId, p_profile: m.profile_id,
+      p_info: p.can_edit_info, p_notify: p.can_notify, p_add_side: p.can_add_side, p_accounts: p.can_edit_accounts,
+      p_side: side || null,
+    });
+    setBusy(false);
+    if (error) return alert('저장하지 못했어요. 잠시 뒤 다시 해 주세요.');
+    onDone();
+  }
+  return (
+    <Sheet title={isNew ? `${m.name ?? '이 분'}님 수락` : `${m.name ?? '이 분'}님 권한`} onClose={onClose}>
+      <p className="small muted" style={{ marginTop: 0 }}>무엇을 함께 할지 골라 주세요. 나중에 바꿀 수 있어요. 받은 내역은 권한과 상관없이 각 계좌 관리자만 봐요.</p>
+      {PERM_ITEMS.map(([k, label, desc]) => (
+        <label key={k} className="check-row" style={{ alignItems: 'flex-start' }}>
+          <input type="checkbox" checked={p[k]} onChange={(e) => setP((s) => ({ ...s, [k]: e.target.checked }))} />
+          <span>
+            <b>{label}</b>
+            <br />
+            <span className="small muted">{desc}</span>
+          </span>
+        </label>
+      ))}
+      {p.can_edit_accounts && <p className="small" style={{ color: 'var(--status-warn)', marginTop: 0 }}>이 분이 계좌를 바꾸면 '계좌 변경 기록'에 남고, 함께 관리하는 모두가 볼 수 있어요.</p>}
+      {mine.length > 0 && (
+        <label className="field">
+          <span>계좌 맡기기 (선택)</span>
+          <select className="input" value={side} onChange={(e) => setSide(e.target.value)}>
+            <option value="">맡기지 않음</option>
+            {mine.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label} 계좌
+              </option>
+            ))}
+          </select>
+          <small className="muted">맡기면 그 계좌로 들어온 내역은 이 분만 보고 확인해요. 나는 볼 수 없어요.</small>
+        </label>
+      )}
+      <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => void save()}>
+        {busy ? '저장 중…' : isNew ? '수락하기' : '저장'}
+      </button>
+    </Sheet>
+  );
 }

@@ -71,13 +71,42 @@ select join_token as jt from events limit 1 \gset
 set role anon; select get_join_info(:'jt') ->> 'title' as join_title; reset role;
 set role authenticated; set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select count(*) as before_join_sees_events from events;
-select join_event(:'jt') is not null as joined;
+-- 참여는 요청만: 주인이 수락하기 전에는 아무것도 못 본다
+select join_event(:'jt') as join_status_pending;
+select count(*) as pending_sees_events_0 from events;
+select count(*) as pending_members_0 from get_event_members((select e.id from events e limit 1));
+reset role;
+-- 주인(11)이 수락 (기본 권한: 정보·알림·계좌 추가, 계좌 정보 수정은 꺼짐)
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select count(*) filter (where status = 'pending') as owner_sees_request_1 from get_event_members((select id from events limit 1));
+select approve_member((select id from events limit 1), '33333333-3333-3333-3333-333333333333');
+reset role;
+set role authenticated; set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select count(*) as after_join_sees_events, count(*) filter (where true) from events;
 insert into event_sides (event_id, label, bank_name, account_number, owner_profile_id)
   select id, '신부', '예시은행', '111', auth.uid() from events returning id as bride_side \gset
--- 수정은 모두 같이: 신부도 신랑 계좌 정보·행사 정보 수정 가능
+-- 계좌 정보 수정 권한이 없으면 남의 계좌(신랑)는 못 고친다
 update event_sides set account_holder = '김민수(수정)' where label = '신랑';
-select count(*) = 1 as cohost_can_edit_owner_side from event_sides where account_holder = '김민수(수정)';
+select count(*) as no_perm_cannot_edit_owner_side_0 from event_sides where account_holder = '김민수(수정)';
+-- 자기 계좌는 고칠 수 있다
+update event_sides set account_number = '112' where id = :'bride_side';
+reset role;
+-- 주인이 '계좌 정보 수정'을 켜 주면 고칠 수 있고, 바뀐 기록이 남는다
+set role authenticated; set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select approve_member((select id from events limit 1), '33333333-3333-3333-3333-333333333333', p_accounts => true);
+reset role;
+set role authenticated; set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+update event_sides set account_holder = '김민수(수정)' where label = '신랑';
+select count(*) = 1 as cohost_with_perm_can_edit_owner_side from event_sides where account_holder = '김민수(수정)';
+select string_agg(side_label, ',' order by side_label) as side_changes_logged from event_side_changes;
+do $$ begin
+  insert into public.event_side_changes (event_id, side_label) select id, '가짜' from public.events;
+  raise exception 'should fail';
+exception when insufficient_privilege then raise notice 'direct side change log blocked ok'; end $$;
+do $$ begin
+  update public.event_members set can_edit_accounts = true;
+  raise exception 'should fail';
+exception when insufficient_privilege then raise notice 'member cannot change own perms ok'; end $$;
 -- 하지만 신랑 계좌를 자기 것으로 가져올 수는 없음
 do $$ begin
   update public.event_sides set owner_profile_id = auth.uid() where label = '신랑';
@@ -131,7 +160,27 @@ do $$ begin
 exception when others then raise notice 'cannot hand over to non-member ok: %', sqlerrm; end $$;
 select count(*) as members from get_event_members((select id from events limit 1));
 select rotate_join_token((select id from events limit 1)) <> :'jt' as rotated;
+-- 신부의 알림 권한을 끄면 알림을 못 보낸다
+select approve_member((select id from events limit 1), '33333333-3333-3333-3333-333333333333', p_notify => false);
 reset role;
+set role authenticated; set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+do $$ begin
+  insert into public.notifications_sent (event_id, recipient_name) select id, '권한없음' from public.events;
+  raise exception 'should fail';
+exception when insufficient_privilege then raise notice 'notify without perm blocked ok'; end $$;
+reset role;
+-- 만료된 초대 링크로는 요청할 수 없다
+update events set join_token_expires_at = now() - interval '1 day';
+select join_token as jt2 from events limit 1 \gset
+set role authenticated; set request.jwt.claim.sub = '44444444-4444-4444-4444-444444444444';
+select (get_join_info(:'jt2') ->> 'expired')::boolean as link_expired;
+select set_config('test.jt2', :'jt2', false) is not null as jt2_set;
+do $$ begin
+  perform public.join_event(current_setting('test.jt2'));
+  raise exception 'should fail';
+exception when sqlstate '22023' then raise notice 'expired join blocked ok'; end $$;
+reset role;
+update events set join_token_expires_at = now() + interval '7 days';
 
 -- 다녀온 일정 → 장부 (하객 22…가 저장한 일정)
 set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
