@@ -428,11 +428,11 @@ function PhoneField({
       </label>
       {matchingOn ? (
         <small className="muted">
-          '번호로 서로 찾기'가 켜져 있어요. 그분도 켜 두었다면 <b>내 이름으로 '연동할까요?' 요청</b>이 가고, 그분이 허락하면 연동돼요. 번호가 틀리면 <b>모르는 사람에게 내 이름이 보일 수 있으니</b> 꼭 확인해 주세요.
+          보낸 마음에 적은 번호는, 그분이 온데이 회원이고 연동을 켜 두었다면 <b>내 이름으로 '연동할까요?' 요청</b>이 가요(그분이 '모두 연동'이면 바로 연동). 받은 마음에 적은 번호로는 요청이 가지 않아요. 번호가 틀리면 <b>모르는 사람에게 내 이름이 보일 수 있으니</b> 꼭 확인해 주세요.
         </small>
       ) : (
         <small className="muted">
-          번호는 내 장부에만 저장돼요. '번호로 서로 찾기'가 꺼져 있어 아무에게도 알려지지 않아요. <Link to="/me/links">설정</Link>
+          번호는 내 장부에만 저장돼요. 연동을 '알리지 않음'으로 해 두어 아무에게도 알려지지 않아요. <Link to="/me/links">설정</Link>
         </small>
       )}
       {conflictName && (
@@ -443,7 +443,7 @@ function PhoneField({
           <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} style={{ width: 24, height: 24, flex: 'none' }} />
           <span>
             <b style={{ fontSize: 'var(--text-lg)' }}>{formatPhone(phone)}</b> 번호 확인했어요
-            {matchingOn && <span className="small"> (이분이 켜 두었다면 내 이름이 보이는 요청이 가는 것에 동의해요)</span>}
+            {matchingOn && <span className="small"> (보낸 마음이면, 이분이 연동을 켜 두었을 때 내 이름이 보이는 요청이 가는 것에 동의해요)</span>}
           </span>
         </label>
       )}

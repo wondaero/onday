@@ -1,6 +1,6 @@
-import type { Invitation, PublicEvent } from '@onday/shared';
+import type { PublicEvent } from '@onday/shared';
 import { requireSupabase, supabase } from './supabase';
-import { DEMO_EVENTS, DEMO_INVITATIONS, isDemoSlug } from './demo';
+import { DEMO_EVENTS, isDemoSlug } from './demo';
 import { HAS_API } from './url';
 
 export async function fetchPublicEvent(slug: string): Promise<PublicEvent | null> {
@@ -9,13 +9,6 @@ export async function fetchPublicEvent(slug: string): Promise<PublicEvent | null
   const { data, error } = await requireSupabase().rpc('get_public_event', { p_slug: slug });
   if (error) throw error;
   return (data as PublicEvent | null) ?? null;
-}
-
-export async function fetchInvitation(token: string): Promise<Invitation | null> {
-  if (!supabase || token in DEMO_INVITATIONS) return DEMO_INVITATIONS[token] ?? null;
-  const { data, error } = await requireSupabase().rpc('get_invitation', { p_token: token });
-  if (error) throw error;
-  return (data as Invitation | null) ?? null;
 }
 
 export interface SubmitInput {

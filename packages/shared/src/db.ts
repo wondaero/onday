@@ -16,6 +16,8 @@ export interface Profile {
   phone_verified: boolean;
   /** 번호로 서로 찾기. null = 아직 안 정함(꺼짐과 같음). 양쪽 모두 true일 때만 연결 요청이 생긴다 */
   phone_matching: boolean | null;
+  /** 번호로 연동: none 알리지 않음 · all 모두 · pick 골라서. null = 아직 안 정함 */
+  link_scope?: 'none' | 'all' | 'pick' | null;
   created_at: string;
 }
 

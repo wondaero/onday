@@ -17,7 +17,6 @@ import { PhoneVerifyPage } from './pages/PhoneVerifyPage';
 import { ClaimPage } from './pages/ClaimPage';
 import { LinkRequestsPage } from './pages/LinkRequestsPage';
 import { GuestEventPage } from './pages/guest/GuestEventPage';
-import { InvitationPage } from './pages/invite/InvitationPage';
 import { HostLayout } from './components/HostLayout';
 import { DashboardPage } from './pages/host/DashboardPage';
 import { EventFormPage } from './pages/host/EventFormPage';
@@ -42,7 +41,6 @@ const router = createBrowserRouter([
   { path: '/', element: DEMO ? <DevPage /> : <HomePage /> },
   // 하객·받는 사람: 로그인 없이
   { path: '/e/:slug', element: <GuestEventPage /> },
-  { path: '/i/:token', element: <InvitationPage /> },
   { path: '/login', element: <LoginPage /> },
   { path: '/privacy', element: <PrivacyPage /> },
   { path: '/phone', element: <ServerGate><PhoneVerifyPage /></ServerGate> },

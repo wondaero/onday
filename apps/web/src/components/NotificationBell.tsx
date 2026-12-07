@@ -3,18 +3,21 @@ import { computeReminders, kstDateKey } from '@onday/shared';
 import { useQuery } from '../lib/useQuery';
 import { loadReminderData } from '../lib/reminders';
 import { fetchLinkRequests } from '../pages/LinkRequestsPage';
+import { fetchInboxUnread } from './Inbox';
 
 /**
- * 상단 오른쪽 종. 숫자 = 오늘 알림 + 금액 안 적은 다녀온 곳 + 장부 연결 요청 (예정된 알림은 세지 않음)
+ * 상단 오른쪽 종. 숫자 = 오늘 알림 + 금액 안 적은 다녀온 곳 + 장부 연결 요청 + 안 읽은 받은 소식 (예정된 알림은 세지 않음)
  * 화면을 옮길 때마다 다시 센다.
  */
 export function NotificationBell() {
   const today = kstDateKey(new Date());
   const { data: rem } = useQuery(loadReminderData, []);
   const { data: links } = useQuery(fetchLinkRequests, []);
+  const { data: inbox } = useQuery(fetchInboxUnread, []);
   const count =
     (rem ? computeReminders(rem.targets, rem.prefs, rem.overrides, today, today).length : 0) +
-    (links ?? []).filter((r) => r.status === 'pending').length;
+    (links ?? []).filter((r) => r.status === 'pending').length +
+    (inbox ?? 0);
 
   return (
     <NavLink to="/host/notifications" className="topbar-bell" aria-label={count ? `알림 ${count}건` : '알림'}>

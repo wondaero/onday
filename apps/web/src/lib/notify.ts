@@ -108,12 +108,13 @@ export async function resolveRecipients(sel: Selection): Promise<Recipient[]> {
     return s.contacts
       .filter((c) => !c.notify_excluded && isPicked(sel, c.id, groupKey(c.group_label)))
       .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
-      .map((c) => {
+      .map((c, i) => {
         const xs = (byContact.get(c.id) ?? []).sort((a, b) => dateOf(b).localeCompare(dateOf(a)));
         return {
           id: c.id, name: c.name, group_label: c.group_label,
           phone: xs.find((e) => e.counterpart_phone)?.counterpart_phone ?? null,
-          profile_id: xs.find((e) => e.counterpart_profile_id)?.counterpart_profile_id ?? null,
+          // 예시: 두 분 중 한 분은 연동된 회원으로 보여 준다
+          profile_id: xs.find((e) => e.counterpart_profile_id)?.counterpart_profile_id ?? (i % 2 === 0 ? `demo-p-${c.id}` : null),
           history: xs.slice(0, 3).map((e) => ({ direction: e.direction, amount: e.amount, gift_note: e.gift_note, event_type: e.event_type, event_date: e.event_date, date_precision: e.date_precision })),
         };
       });

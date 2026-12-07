@@ -4,7 +4,7 @@ import { toE164KR } from '@onday/shared';
 import { useAuth } from '../lib/auth';
 import { requireSupabase } from '../lib/supabase';
 import { fetchLinkRequests } from './LinkRequestsPage';
-import { MatchingChoice } from '../components/MatchingChoice';
+import { MatchingChoice, currentScope } from '../components/MatchingChoice';
 
 /**
  * 전화번호 + 문자 인증 (비밀번호 없음).
@@ -44,10 +44,10 @@ export function PhoneVerifyPage() {
     const { error } = await requireSupabase().auth.verifyOtp({ phone: e164!, token: code.trim(), type: 'phone_change' });
     setBusy(false);
     if (error) return setError('인증번호가 맞지 않습니다.');
-    // 아직 '번호로 서로 찾기'를 정하지 않았으면 여기서 고르게 한다 (미리 켜 두지 않음)
-    if (profile?.phone_matching == null) setAskMatching(true);
+    // 아직 연동 범위(알리지 않음·모두·골라서)를 정하지 않았으면 여기서 고르게 한다 (미리 켜 두지 않음)
+    if (currentScope(profile) == null) setAskMatching(true);
     await refreshProfile();
-    if (profile?.phone_matching != null) await afterMatching();
+    if (currentScope(profile) != null) await afterMatching();
   }
 
   async function afterMatching() {

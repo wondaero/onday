@@ -10,8 +10,6 @@ const DEMOS: Array<{ title: string; items: Array<[to: string, label: string, sub
       ['/e/demo?s=br', '신부 QR로 들어온 하객 화면'],
       ['/e/demo-after', '결혼식이 끝난 뒤 하객 화면', '대표 사진 · 감사 인사'],
       ['/e/demo-funeral', '조문객 화면', '장례식'],
-      ['/i/demo', '알림 받는 분 화면', '결혼식'],
-      ['/i/demo-funeral', '알림 받는 분 화면', '장례식'],
     ],
   },
   {

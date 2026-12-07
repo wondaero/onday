@@ -5,6 +5,7 @@ import { useQuery } from '../../lib/useQuery';
 import { loadReminderData } from '../../lib/reminders';
 import { fetchLinkRequests } from '../LinkRequestsPage';
 import { useFollowups } from '../../components/GiftFollowups';
+import { Inbox } from '../../components/Inbox';
 
 const PAST_DAYS = 14;
 const AHEAD_DAYS = 60;
@@ -64,12 +65,13 @@ export function NotificationsPage() {
           </Link>
         </div>
       )}
+      <Inbox />
       <Group title="오늘" list={todays} empty="오늘 알림은 없어요." onGift={onGift} />
       <Group title={`다가오는 알림 · ${AHEAD_DAYS}일`} list={upcoming} empty="다가오는 알림이 없어요." onGift={onGift} />
       {past.length > 0 && <Group title="지난 알림 · 2주" list={past} muted onGift={onGift} />}
 
       <p className="small muted" style={{ marginTop: 'var(--space-5)' }}>
-        내 경조사와 달력에 적어 둔 일정을 기준으로 알려 드려요. 휴대폰 알림(푸시)은 서버 연결 뒤에 켜져요.
+        내 경조사와 달력에 적어 둔 일정을 기준으로 알려 드려요. 받은 소식은 나와 연동된 지인이 보낸 것만 와요. 휴대폰 알림(푸시)은 서버 연결 뒤에 켜져요.
       </p>
     </main>
   );

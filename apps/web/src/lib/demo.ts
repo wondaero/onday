@@ -1,5 +1,5 @@
 import type { ReconcileData, Review } from '../pages/host/ReconcilePage';
-import { kstDateKey, type CalendarItem, type Contribution, type EventSide, type Invitation, type LedgerEntry, type PublicEvent } from '@onday/shared';
+import { kstDateKey, type CalendarItem, type Contribution, type EventSide, type LedgerEntry, type PublicEvent } from '@onday/shared';
 
 /**
  * 미리보기용 예시 데이터. Supabase가 연결되지 않은 배포(GitHub Pages 등)에서
@@ -49,24 +49,6 @@ const weddingAfter: PublicEvent = {
 };
 
 export const DEMO_EVENTS: Record<string, PublicEvent> = { demo: wedding, 'demo-funeral': funeral, 'demo-after': weddingAfter };
-
-export const DEMO_INVITATIONS: Record<string, Invitation> = {
-  demo: {
-    event: wedding,
-    sender_name: '김민수',
-    recipient_name: '박지훈',
-    history: [
-      { direction: 'received', amount: 100000, gift_note: null, event_type: 'wedding', event_date: '2023-05-01' },
-      { direction: 'given', amount: 50000, gift_note: null, event_type: 'first_birthday', event_date: '2021-03-01' },
-    ],
-  },
-  'demo-funeral': {
-    event: funeral,
-    sender_name: '김철수',
-    recipient_name: '박지훈',
-    history: [{ direction: 'received', amount: 50000, gift_note: null, event_type: 'funeral', event_date: '2022-09-10' }],
-  },
-};
 
 export const isDemoSlug = (slug: string) => slug in DEMO_EVENTS;
 

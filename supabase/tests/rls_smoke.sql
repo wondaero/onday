@@ -40,10 +40,22 @@ set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 select set_contribution_status(:'cid'::uuid, 'confirmed');
 do $$ begin update public.contributions set status='reported'; raise exception 'should fail'; exception when insufficient_privilege then raise notice 'direct status update blocked ok'; end $$;
 select direction, amount, event_date, counterpart_name from ledger_entries;
-insert into notifications_sent (event_id, recipient_name, history) select id, '김하객', '[{"direction":"received","amount":100000}]' from events returning token \gset
+-- 연동 안 된 회원에게는 앱 알림을 못 보낸다 (이름만 적은 기록은 된다)
+insert into notifications_sent (event_id, recipient_name) select id, '김하객' from events;
+do $$ begin
+  insert into public.notifications_sent (event_id, recipient_name, recipient_profile_id) select id, '김하객', '22222222-2222-2222-2222-222222222222' from public.events;
+  raise exception 'should fail';
+exception when insufficient_privilege then raise notice 'blocked ok: notify_unlinked_member'; end $$;
+reset role;
+select set_pair_link('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', true);
+select linked('22222222-2222-2222-2222-222222222222', '11111111-1111-1111-1111-111111111111') as pair_linked_both_ways;
+select set_config('request.jwt.claim.sub','11111111-1111-1111-1111-111111111111', false);
+set role authenticated;
+insert into notifications_sent (event_id, recipient_name, recipient_profile_id, side_id)
+  select e.id, '김하객', '22222222-2222-2222-2222-222222222222', (select s.id from event_sides s where s.event_id = e.id limit 1) from events e returning id as inbox_id \gset
 reset role;
 select owner_id, direction, counterpart_name, event_date from ledger_entries order by direction;
-set role anon; select get_invitation(:'token') ->> 'sender_name' as inv_sender; reset role;
+select count(*) as per_person_link_funcs_0 from pg_proc where proname in ('get_invitation', 'save_invitation_to_calendar');
 select set_config('request.jwt.claim.sub','11111111-1111-1111-1111-111111111111', false);
 set role authenticated; select set_contribution_status(:'cid'::uuid, 'reported'); reset role;
 select count(*) filter (where direction = 'received') as host_after_revert_0, count(*) filter (where direction = 'given') as guest_kept_after_revert_1 from ledger_entries;
@@ -53,12 +65,24 @@ do $$ declare i int; begin for i in 1..12 loop perform public.submit_contributio
 
 -- 달력: 받은 알림 저장 (가입한 하객 22…가 주최자 11…의 알림을 저장)
 set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
-select save_invitation_to_calendar(:'token') is not null as saved;
-select save_invitation_to_calendar(:'token') is not null as saved_again_idempotent;
+select inbox_unread_count() as unread_1;
+select sender_name is not null as inbox_has_sender, side_code is not null as inbox_has_side, saved as saved_before from get_my_inbox();
+select save_inbox_to_calendar(:'inbox_id') is not null as saved;
+select save_inbox_to_calendar(:'inbox_id') is not null as saved_again_idempotent;
+select saved as inbox_saved_after from get_my_inbox();
+select mark_inbox_read(); select inbox_unread_count() as unread_0;
 select count(*) as my_calendar_items, max(counterpart_name) as from_whom from calendar_items;
+do $$ begin perform 1 from public.notifications_sent; raise notice 'recipient direct rows: %', (select count(*) from public.notifications_sent); end $$;
 set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select count(*) as stranger_calendar_items from calendar_items;
+select count(*) as stranger_inbox_0 from get_my_inbox();
+do $$ begin
+  perform public.save_inbox_to_calendar((select id from public.notifications_sent limit 1));
+  raise exception 'should fail';
+exception when others then raise notice 'stranger cannot save inbox: %', sqlerrm; end $$;
 reset role;
+-- 아래 '번호로 서로 찾기' 시험을 위해 연동을 지운다
+delete from ledger_link_consents;
 
 -- 측별 코드: 공개 페이지에 code 노출, 행사 안에서 유일
 set role anon;
@@ -138,10 +162,8 @@ select count(*) as bride_sees_contribs from contributions;
 select set_contribution_status(:'bcid'::uuid, 'confirmed');
 select counterpart_name, direction, amount from ledger_entries;
 -- 신부도 알림 보내기 가능, 보낸 사람 이름은 신부
-insert into notifications_sent (event_id, recipient_name) select id, '신부지인' from events returning token as btok \gset
+insert into notifications_sent (event_id, recipient_name) select id, '신부지인' from events;
 reset role;
-update profiles set name = '이지은' where id = '33333333-3333-3333-3333-333333333333';
-set role anon; select get_invitation(:'btok') ->> 'sender_name' as bride_invite_sender; reset role;
 -- 신랑(최초 등록자)은 신부 계좌 내역·신부가 보낸 알림을 못 본다
 set role authenticated; set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 select count(*) as owner_sees_contribs_only_own_1 from contributions;
@@ -689,4 +711,42 @@ do $$ begin
   insert into ledger_entries (owner_id, counterpart_name, direction, amount, event_type, custom_type) values (auth.uid(), '잘못', 'given', 1, 'other', repeat('가', 21));
   raise exception 'custom_type too long should fail';
 exception when check_violation then raise notice 'blocked ok: custom_type_len'; end $$;
+reset role;
+
+-- 연동 범위: '모두'면 묻지 않고 연동, 받은 기록으로는 요청이 생기지 않는다, 연동은 두 사람 사이 한 번
+insert into auth.users (id, raw_user_meta_data) values ('66666666-6666-6666-6666-666666666666', '{"nickname":"모두"}'), ('77777777-7777-7777-7777-777777777777', '{"nickname":"골라"}');
+update auth.users set phone = '821066660000', phone_confirmed_at = now() where id = '66666666-6666-6666-6666-666666666666';
+update auth.users set phone = '821077770000', phone_confirmed_at = now() where id = '77777777-7777-7777-7777-777777777777';
+set role authenticated; set request.jwt.claim.sub = '77777777-7777-7777-7777-777777777777';
+select set_link_scope('pick', '골라');
+-- 받은 기록(내 경조사 하객)에 번호를 적어도 요청은 생기지 않는다
+insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount) values (auth.uid(), '모두', '01066660000', 'received', 10000);
+set request.jwt.claim.sub = '66666666-6666-6666-6666-666666666666';
+select set_link_scope('all', '모두');
+select count(*) as no_request_from_received_0 from get_my_link_requests();
+-- 보낸 기록이면: 받는 쪽이 '모두' → 바로 연동
+set request.jwt.claim.sub = '77777777-7777-7777-7777-777777777777';
+insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount) values (auth.uid(), '모두', '01066660000', 'given', 50000)
+  returning (counterpart_profile_id = '66666666-6666-6666-6666-666666666666')::text as auto_linked \gset
+select :'auto_linked' as all_scope_auto_linked;
+select count(*) filter (where counterpart_profile_id is not null) as received_row_linked_too from ledger_entries where counterpart_phone = '01066660000';
+-- 반대쪽(66이 77 번호를 적음)도 다시 묻지 않고 이어진다
+set request.jwt.claim.sub = '66666666-6666-6666-6666-666666666666';
+insert into ledger_entries (owner_id, counterpart_name, counterpart_phone, direction, amount) values (auth.uid(), '골라', '01077770000', 'given', 30000)
+  returning (counterpart_profile_id = '77777777-7777-7777-7777-777777777777')::text as rev \gset
+select :'rev' as reverse_linked_without_asking;
+set request.jwt.claim.sub = '77777777-7777-7777-7777-777777777777';
+select count(*) as pick_no_extra_request_0 from get_my_link_requests() where status = 'pending';
+-- 연동 해제(한 번)면 양쪽 모두 끊긴다
+set request.jwt.claim.sub = '66666666-6666-6666-6666-666666666666';
+select decide_link_request('77777777-7777-7777-7777-777777777777', false);
+reset role;
+select count(*) as unlinked_both_ways_0 from ledger_entries
+ where (owner_id = '66666666-6666-6666-6666-666666666666' and counterpart_profile_id = '77777777-7777-7777-7777-777777777777')
+    or (owner_id = '77777777-7777-7777-7777-777777777777' and counterpart_profile_id = '66666666-6666-6666-6666-666666666666');
+set role authenticated; set request.jwt.claim.sub = '66666666-6666-6666-6666-666666666666';
+do $$ begin perform public.set_link_scope('maybe'); raise exception 'should fail';
+exception when sqlstate '22023' then raise notice 'blocked ok: bad_scope'; end $$;
+do $$ begin perform public.set_pair_link(auth.uid(), '77777777-7777-7777-7777-777777777777', true); raise exception 'should fail';
+exception when insufficient_privilege then raise notice 'blocked ok: set_pair_link_internal'; end $$;
 reset role;

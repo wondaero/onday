@@ -261,7 +261,7 @@ function QrCard({ title, sub, url, fileName, eventTitle, caption }: { title: str
       </div>
       <div className="row" style={{ marginTop: 'var(--space-3)', flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
         <button type="button" className="btn btn-soft" style={btnStyle} disabled={busy} onClick={() => void save(false)}>
-          QR 저장 (PNG)
+          QR 저장
         </button>
         <button
           className="btn"
@@ -273,6 +273,11 @@ function QrCard({ title, sub, url, fileName, eventTitle, caption }: { title: str
         >
           {copied ? '복사했어요' : '링크 복사'}
         </button>
+        {'share' in navigator && (
+          <button type="button" className="btn" style={btnStyle} onClick={() => void navigator.share({ title: eventTitle, text: caption, url }).catch(() => {})}>
+            공유하기
+          </button>
+        )}
       </div>
       <div className="row" style={{ marginTop: 'var(--space-2)', flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
         <button type="button" className="btn btn-ghost" style={btnStyle} disabled={busy} onClick={() => void save(true)}>

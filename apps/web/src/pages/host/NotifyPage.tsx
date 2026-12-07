@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { describeHistoryForRecipient, formatPhone, formatWonShort, normalizePhone, type OndayEvent, type PublicEvent } from '@onday/shared';
+import { formatPhone, formatWonShort, normalizePhone, type OndayEvent } from '@onday/shared';
 import { useAuth } from '../../lib/auth';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
@@ -8,7 +8,6 @@ import { useEventMode } from '../../lib/theme';
 import { useDebounced } from '../../lib/useDebounced';
 import { usePaged } from '../../lib/usePaged';
 import { PagedStatus } from '../../components/PagedStatus';
-import { EventInfo } from '../../components/EventInfo';
 import { appUrl } from '../../lib/url';
 import { KakaoShareButton } from '../../components/KakaoShareButton';
 import { formatEventDate } from '../../components/EventInfo';
@@ -34,10 +33,11 @@ import {
 } from '../../lib/notify';
 
 type Step = 'select' | 'confirm' | 'sent';
-interface Sent {
-  name: string;
-  phone: string | null;
-  url: string;
+interface SideOpt {
+  id: string;
+  code: string;
+  label: string;
+  account_holder: string | null;
 }
 
 /** 예시 화면: 예시 행사 */
@@ -50,7 +50,11 @@ function demoEvent() {
 const INSERT_CHUNK = 500;
 
 /**
- * 알릴 분 고르기 → 미리보기·인원 재확인 → 공유 링크 발송.
+ * 알릴 분 고르기 → 계좌 고르기·인원 재확인 → 보내기.
+ * 보내기 = 연동된 회원에게 앱 알림(알림함). 연동 안 된 분은 행사 공유 링크(공통 또는 고른 계좌)로 직접 알린다.
+ * 사람마다 다른 링크는 만들지 않는다(링크가 새면 이력이 보이던 문제). 알림에 금액 이력은 싣지 않는다.
+ * 계좌: 기본은 [공통](받는 분이 고름). 이름이 같아 보여도 자동으로 고르지 않고 확인 문구를 띄운다.
+ *   고른 계좌가 받는 분 화면에서 먼저 골라져 있고, 받는 분이 다른 계좌로 바꿀 수 있다.
  * 관계(그룹)별로 묶어 보여 준다: 그룹 이름·인원만 먼저 받고, 펼친 그룹만 100명씩 (장부 전체를 받지 않는다).
  * 그룹 전체 선택 + 몇 분 빼기가 되고, 보내기 전에 서버가 최종 명단을 확정한다 (안 펼친 분까지 정확히).
  * 기본은 아무도 안 고름. 지인에서 '알림 제외'한 분은 나오지 않는다. 관계 없는 분은 맨 아래.
@@ -63,10 +67,13 @@ export function NotifyPage() {
   const navigate = useNavigate();
   const { profile } = useAuth();
   const { data } = useQuery(async () => {
-    if (!supabase) return { event: demoEvent() };
-    const ev = await supabase.from('events').select('*').eq('id', id).single();
+    if (!supabase) return { event: demoEvent(), sides: DEMO_EVENTS.demo!.sides.map((s) => ({ id: s.id, code: s.code, label: s.label, account_holder: s.account_holder })) };
+    const [ev, sd] = await Promise.all([
+      supabase.from('events').select('*').eq('id', id).single(),
+      supabase.from('event_sides').select('id, code, label, account_holder').eq('event_id', id).order('sort_order'),
+    ]);
     if (ev.error) throw ev.error;
-    return { event: ev.data as OndayEvent };
+    return { event: ev.data as OndayEvent, sides: (sd.data ?? []) as SideOpt[] };
   }, [id]);
   const groupsQ = useQuery(fetchNotifyGroups, []);
   useEventMode(data?.event.mode);
@@ -78,7 +85,8 @@ export function NotifyPage() {
   const dq = useDebounced(q.trim());
   const [step, setStep] = useState<Step>('select');
   const [list, setList] = useState<Recipient[]>([]); // 서버가 확정한 최종 명단
-  const [sent, setSent] = useState<Sent[]>([]);
+  const [sideId, setSideId] = useState<string>(''); // '' = 공통
+  const [sentN, setSentN] = useState(0);
   const [busy, setBusy] = useState(false);
 
   const groups = groupsQ.data?.groups ?? [];
@@ -111,81 +119,121 @@ export function NotifyPage() {
     }
   }
 
+  const sides = data.sides;
+  const linked = list.filter((r) => r.profile_id);
+  const unlinked = list.filter((r) => !r.profile_id);
+  const side = sides.find((s) => s.id === sideId) ?? null;
+  const shareUrl = side ? appUrl(`/e/${data.event.public_slug}?s=${side.code}`) : appUrl(`/e/${data.event.public_slug}`);
+  // 내 이름과 같은 예금주 계좌가 있으면 그쪽인지 한 번 더 확인하게 (자동으로 고르지는 않는다)
+  const myName = profile?.name?.replace(/\s/g, '') ?? (supabase ? '' : '이지은');
+  const sameNameSide = myName ? sides.find((s) => s.account_holder?.replace(/\s/g, '') === myName) : undefined;
+
+  /** 보낸 기록은 모두 남긴다(지난번 명단용). 앱 알림은 연동된 분만 받는다(DB가 다시 확인) */
   async function send() {
     if (!supabase) {
       alert('예시 화면이라 실제로 보내지 않아요.');
-      setSent(list.map((p) => ({ name: p.name, phone: p.phone, url: appUrl('/i/demo') })));
+      setSentN(linked.length);
       return setStep('sent');
     }
     setBusy(true);
-    const out: Sent[] = [];
+    let done = 0;
     try {
       for (let i = 0; i < list.length; i += INSERT_CHUNK) {
-        const rows = list.slice(i, i + INSERT_CHUNK).map((p) => ({
+        const chunk = list.slice(i, i + INSERT_CHUNK);
+        const rows = chunk.map((p) => ({
           event_id: id,
           recipient_name: p.name,
           recipient_phone: p.phone,
           recipient_profile_id: p.profile_id,
-          channel: 'share_link' as const,
-          history: p.history,
+          side_id: sideId || null,
+          channel: (p.profile_id ? 'in_app' : 'share_link') as 'in_app' | 'share_link',
         }));
-        const { data: inserted, error } = await requireSupabase().from('notifications_sent').insert(rows).select('recipient_name, recipient_phone, token');
-        if (error || !inserted) throw error;
-        out.push(...inserted.map((r) => ({ name: r.recipient_name as string, phone: r.recipient_phone as string | null, url: appUrl(`/i/${r.token}`) })));
+        const { error } = await requireSupabase().from('notifications_sent').insert(rows);
+        if (error) throw error;
+        done += chunk.filter((p) => p.profile_id).length;
       }
     } catch {
       setBusy(false);
-      if (out.length) {
-        // 일부만 준비됐으면 그만큼은 보여 준다 (다시 누르면 같은 분께 링크가 또 생기므로)
-        alert(`${out.length}명까지만 준비했어요. 나머지는 잠시 뒤 '명단 고치기'에서 다시 골라 주세요.`);
-        setSent(out);
+      if (done) {
+        alert(`${done}명까지만 보냈어요. 나머지는 잠시 뒤 '명단 고치기'에서 다시 골라 주세요.`);
+        setSentN(done);
         return setStep('sent');
       }
-      return alert('발송 준비에 실패했습니다.');
+      return alert('보내지 못했어요. 잠시 뒤 다시 해 주세요.');
     }
     setBusy(false);
-    setSent(out);
+    setSentN(done);
     setStep('sent');
   }
 
-  const senderName = profile?.name ?? '나';
-  const previewEvent: PublicEvent = { ...data.event, slug: data.event.public_slug, sides: [] };
-  const sample = list.find((r) => r.history.length > 0) ?? list[0];
+  const shareBox = (
+    <ShareLinkBox
+      url={shareUrl}
+      title={data.event.title}
+      description={[formatEventDate(data.event.starts_at), data.event.venue_name].filter(Boolean).join(' · ')}
+      buttonTitle={data.event.type === 'funeral' ? '부고 보기' : data.event.type === 'wedding' ? '청첩장 보기' : '초대장 보기'}
+      sideLabel={side?.label ?? null}
+      people={unlinked}
+    />
+  );
 
   if (step === 'confirm')
     return (
       <main className="page">
         <h1>보내기 전 확인</h1>
-        <p>
-          <b>{list.length}명</b>에게 보냅니다.
-        </p>
         {list.length !== count && <p className="small muted">고르는 사이 지인 목록이 바뀌어 {list.length}명으로 확정했어요.</p>}
-        <details className="card notify-final">
-          <summary>받는 분 {list.length}명 보기</summary>
-          <p className="small">{list.map((r) => r.name).join(', ')}</p>
-        </details>
-        <h2>받는 분이 보게 될 화면</h2>
-        <div style={{ border: '2px dashed var(--color-border)', borderRadius: 'var(--radius-lg)', padding: 'var(--space-3)' }}>
-          <p className="muted">{senderName}님이 소식을 전합니다.</p>
-          <EventInfo event={previewEvent} />
-          {sample && sample.history.length > 0 && (
-            <div className="card">
-              {condolence && <p className="small muted">(조의 모드: 받는 분이 눌러야 보입니다)</p>}
-              <ul>
-                {sample.history.map((h, i) => (
-                  <li key={i}>{describeHistoryForRecipient(h, senderName)}</li>
-                ))}
-              </ul>
-              <p className="small muted">예시: {sample.name}님 화면</p>
+
+        {sides.length > 0 && (
+          <section className="card stack">
+            <b>어느 계좌로 안내할까요?</b>
+            <div className="chips" role="group" aria-label="안내할 계좌">
+              <button type="button" className="chip chip-sm" aria-pressed={sideId === ''} onClick={() => setSideId('')}>
+                공통
+              </button>
+              {sides.map((s) => (
+                <button type="button" key={s.id} className="chip chip-sm" aria-pressed={sideId === s.id} onClick={() => setSideId(s.id)}>
+                  {s.label}
+                </button>
+              ))}
             </div>
+            <p className="small muted" style={{ margin: 0 }}>
+              {side ? `받는 분 화면에 ${side.label} 계좌가 먼저 보여요. 받는 분이 다른 계좌로 바꿀 수 있어요.` : '공통: 받는 분이 어느 계좌로 보낼지 직접 골라요.'}
+            </p>
+            <p className="small status-warn" style={{ margin: 0 }}>
+              ⚠ 보내기 전에 계좌를 확인해 주세요. 내 지인이 마음을 보낼 곳이 맞나요?
+              {sameNameSide && sideId !== sameNameSide.id && ` (예금주가 내 이름과 같은 계좌: ${sameNameSide.label})`}
+            </p>
+          </section>
+        )}
+
+        <section className="card stack">
+          <p style={{ margin: 0 }}>
+            <b>앱 알림 {linked.length}명</b> <span className="small muted">· 나와 연동된 분</span>
+          </p>
+          {linked.length > 0 && (
+            <details className="notify-final">
+              <summary className="small">이름 보기</summary>
+              <p className="small">{linked.map((r) => r.name).join(', ')}</p>
+            </details>
           )}
-        </div>
+          <p style={{ margin: 0 }}>
+            <b>링크로 알릴 분 {unlinked.length}명</b> <span className="small muted">· 연동 안 됐거나 가입 전</span>
+          </p>
+          {unlinked.length > 0 && (
+            <details className="notify-final">
+              <summary className="small">이름 보기</summary>
+              <p className="small">{unlinked.map((r) => r.name).join(', ')}</p>
+            </details>
+          )}
+          <p className="small muted" style={{ margin: 0 }}>앱 알림에는 행사 안내와 계좌만 가요. 주고받은 금액은 보이지 않아요.</p>
+        </section>
+
         <div className="row" style={{ marginTop: 'var(--space-4)' }}>
           <button className="btn" onClick={() => setStep('select')}>
             명단 고치기
           </button>
-          <button className="btn btn-primary" style={{ flex: 1 }} onClick={send} disabled={busy || list.length === 0}>
-            {busy ? '준비하는 중…' : `${list.length}명에게 보내기`}
+          <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => void send()} disabled={busy || list.length === 0}>
+            {busy ? '보내는 중…' : linked.length ? `${linked.length}명에게 앱 알림 보내기` : '링크로 알리기'}
           </button>
         </div>
       </main>
@@ -194,35 +242,19 @@ export function NotifyPage() {
   if (step === 'sent')
     return (
       <main className="page">
-        <h1>링크가 준비되었습니다</h1>
-        <p className="muted">한 분씩 눌러 카카오톡이나 문자로 보내 주세요.</p>
-        <ul className="list">
-          {sent.map((s) => (
-            <li key={s.url}>
-              <div style={{ flex: 1 }}>
-                <b>{s.name}</b>
-                {s.phone && <div className="small muted">{formatPhone(s.phone)}</div>}
-              </div>
-              <KakaoShareButton
-                label="카카오톡"
-                title={data.event.title}
-                description={[formatEventDate(data.event.starts_at), data.event.venue_name].filter(Boolean).join(' · ')}
-                url={s.url}
-                buttonTitle={data.event.type === 'funeral' ? '부고 보기' : data.event.type === 'wedding' ? '청첩장 보기' : '초대장 보기'}
-              />
-              {'share' in navigator && (
-                <button className="btn" onClick={() => void navigator.share({ title: data.event.title, url: s.url }).catch(() => {})}>
-                  공유
-                </button>
-              )}
-              {s.phone && (
-                <a className="btn" href={`sms:${normalizePhone(s.phone)}?&body=${encodeURIComponent(`${data.event.title} 안내드립니다.\n${s.url}`)}`}>
-                  문자
-                </a>
-              )}
-            </li>
-          ))}
-        </ul>
+        <h1>{sentN ? `${sentN}명에게 알림을 보냈어요` : '링크로 알려 주세요'}</h1>
+        {sentN > 0 && <p className="muted">연동된 분의 앱 알림함에 들어갔어요.</p>}
+        {unlinked.length > 0 ? (
+          <>
+            <h2>링크로 알릴 분 {unlinked.length}명</h2>
+            <p className="small muted">아래 링크를 카카오톡 단체방이나 문자로 보내 주세요. 모두 같은 링크예요.</p>
+            {shareBox}
+          </>
+        ) : (
+          <Link className="btn btn-block" to={`/host/events/${id}`}>
+            행사로 돌아가기
+          </Link>
+        )}
       </main>
     );
 
@@ -416,5 +448,59 @@ function AddPerson({ onAdd }: { onAdd: (r: Recipient) => void }) {
         추가
       </button>
     </details>
+  );
+}
+
+/** 연동 안 된 분께: 행사 공유 링크 하나(공통 또는 고른 계좌). 문자는 번호가 있는 분만 한 분씩 */
+function ShareLinkBox({ url, title, description, buttonTitle, sideLabel, people }: {
+  url: string; title: string; description: string; buttonTitle: string; sideLabel: string | null; people: Recipient[];
+}) {
+  const [copied, setCopied] = useState(false);
+  const text = `${title} 안내드립니다.`;
+  const withPhone = people.filter((p) => p.phone);
+  return (
+    <section className="card stack">
+      <div className="small">
+        <b>{sideLabel ? `${sideLabel} 계좌 링크` : '공통 링크'}</b>
+        <div style={{ wordBreak: 'break-all' }}>{url}</div>
+      </div>
+      <KakaoShareButton className="btn btn-block" title={title} description={description} url={url} buttonTitle={buttonTitle} />
+      <div className="row" style={{ flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
+        <button
+          type="button"
+          className="btn"
+          style={{ flex: 1 }}
+          onClick={async () => {
+            await navigator.clipboard.writeText(`${text}\n${url}`);
+            setCopied(true);
+          }}
+        >
+          {copied ? '복사했어요' : '링크 복사'}
+        </button>
+        {'share' in navigator && (
+          <button type="button" className="btn" style={{ flex: 1 }} onClick={() => void navigator.share({ title, text, url }).catch(() => {})}>
+            공유하기
+          </button>
+        )}
+      </div>
+      {withPhone.length > 0 && (
+        <details>
+          <summary className="small">문자로 한 분씩 ({withPhone.length}명)</summary>
+          <ul className="list">
+            {withPhone.map((p) => (
+              <li key={p.id}>
+                <span style={{ flex: 1 }}>
+                  <b>{p.name}</b>
+                  <div className="small muted">{formatPhone(p.phone!)}</div>
+                </span>
+                <a className="btn" href={`sms:${normalizePhone(p.phone!)}?&body=${encodeURIComponent(`${text}\n${url}`)}`}>
+                  문자
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
   );
 }
