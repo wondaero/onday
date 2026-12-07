@@ -10,7 +10,6 @@
 |---|---|---|---|
 | 1 | 알림 권한 없는 공동 관리자: 알림 보내기 화면에 안내 | AI | 5-2-1 |
 | 2 | 다녀온 곳 금액 적기: 장부를 알림 보낸 사람(연동된 경우만)과 잇기 | AI | 5-2-2 |
-| 3 | 노출된 예전 JWT secret 폐기(JWT Keys → Previous HS256 → Revoke)·접근 토큰 삭제. 새 서명 키·publishable 키 교체는 끝남 | **사용자** (AI는 답할 때마다 한 줄로 알림) | 5-1 |
 | 5 | Worker 배포 상태 확인, 안 됐으면 배포 방법 정리 | AI (배포는 사용자 확인 후) | 5-4-2 |
 | 6 | 카카오 로그인 설정 (공식 문서 확인 → 코드·설정 안내) | AI + 사용자(카카오 앱 정보) | 5-4-1 |
 | 7 | 휴대폰 푸시 발송 (Supabase Edge Function + DB 웹훅/pg_cron, 또는 Worker. 공식 문서 확인 후 결정) | AI | 5-4-3 |
@@ -169,7 +168,8 @@
 
 | 커밋 | 내용 |
 |---|---|
-| (이번) | 웹 빌드 키를 예전 anon(JWT)에서 publishable 키로 교체 (JWT secret 폐기 준비) |
+| (이번) | 예전 JWT secret 폐기·예전 API 키 끔 완료 기록 (사용자가 대시보드에서, AI가 API로 확인) |
+| `aa43b44` | 웹 빌드 키를 예전 anon(JWT)에서 publishable 키로 교체 (JWT secret 폐기 준비) |
 | `c2e6015` | 스테이징 이메일 로그인 끔 (`external_email_enabled: false`, 사용자 승인. 되돌리려면 true). 지금 켜진 로그인 수단 없음, 카카오 설정 전 |
 | `abe00bb` | 디자인 수정 6개(계좌 복사 주 버튼·경고 강조·보조 버튼 테두리·blur 제거·토큰화·달력 점), 화환 자리 삭제, 음력 기일 알림 (마이그레이션 `20261207020000_lunar_reminder.sql`, `packages/shared/src/lunar.ts`) |
 | `ea69541` | 알림함, 연동 범위, `/i` 링크 삭제, 계좌별 공유하기 (마이그레이션 `20261207010000_inbox_and_link_scope.sql`) |
@@ -181,12 +181,10 @@
 
 ## 5. 남은 일 (권하는 순서)
 
-### 5-1. 보안: 사용자가 직접 할 일 (가장 급함)
-- 예전 대화에서 Supabase **JWT secret**과 **개인 접근 토큰**이 노출됐다(스크린샷 포함).
-- 사용자에게 다음을 요청한다:
-  1. 대시보드에서 JWT secret을 교체한다(또는 새 JWT 서명 키로 옮긴다).
-  2. 노출된 접근 토큰을 폐기하고 새로 발급한다.
-- 교체 뒤에는 anon 키가 바뀌므로 Pages 빌드 변수도 갱신해야 할 수 있다. Pages 워크플로가 어디서 값을 읽는지 확인한다.
+### 5-1. 보안 (2026-12-07 끝남)
+- 노출됐던 예전 JWT secret(HS256)은 **폐기(revoked)**, 예전 anon·service_role 키는 **꺼짐**(관리 API로 확인). 새 서명 키 ES256 사용 중.
+- 웹 빌드는 publishable 키(`sb_publishable_…`, `pages.yml`)를 쓴다. 노출된 개인 접근 토큰은 사용자가 삭제했다고 함.
+- **Worker는 예전 service_role 키로는 더 이상 동작하지 않는다.** 배포할 때 새 secret 키(`sb_secret_…`)를 `wrangler secret put SUPABASE_SERVICE_ROLE_KEY`로 넣는다(사용자가 직접. 채팅에 붙이지 않는다). Worker 코드가 `apikey`·`authorization` 헤더에 같은 키를 넣는데, secret 키는 JWT가 아니므로 이 방식이 되는지 공식 문서로 확인하고 고칠 것.
 
 ### 5-2. 바로 고칠 작은 버그
 1. **알림 권한이 없는 공동 관리자의 알림 보내기 화면**
