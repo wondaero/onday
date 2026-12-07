@@ -49,7 +49,7 @@ export function HomePage() {
             <Link className="btn btn-primary btn-block" to="/host">
               시작하기
             </Link>
-            <Link className="btn btn-ghost btn-block" to="/e/demo">
+            <Link className="btn btn-block" to="/e/demo">
               하객 화면 미리 보기
             </Link>
           </div>

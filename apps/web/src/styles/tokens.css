@@ -44,7 +44,7 @@
   --text-lg: 1.125rem; /* 18px: 소제목 */
   --text-xl: 1.375rem; /* 22px: 페이지 제목 */
   --text-2xl: 1.875rem; /* 30px */
-  --leading: 1.6;
+  --leading: 1.65;
   /* 굵기는 두 단계만 (2026-12 '차분하게'): 강조가 많으면 눈이 쉴 곳이 없다 */
   --weight-strong: 600; /* 이름·라벨·버튼 */
   --weight-title: 700; /* 제목 */
@@ -58,34 +58,43 @@
   --space-4: 1rem;
   --space-5: 1.5rem;
   --space-6: 2rem;
-  --radius: 12px;
-  --radius-lg: 18px;
+  --radius: 14px;
+  --radius-lg: 22px;
   --radius-pill: 999px; /* 알약 모양 배지 */
   --touch-min: 48px;
   --chip-sm-h: 2.5rem; /* 보조 칩(빠른 금액 등) 보이는 높이. 누르는 범위는 --touch-min 유지 */
   --content-max: 560px;
   --tabbar-h: 64px;
-  --shadow-card: 0 1px 2px rgba(70, 52, 30, 0.04), 0 4px 16px rgba(70, 52, 30, 0.05);
+  --shadow-card: 0 2px 10px rgba(70, 52, 30, 0.035), 0 8px 24px rgba(70, 52, 30, 0.03);
 }
 
 /* ── 축하 모드 (기본) */
 :root,
 [data-mode='celebration'] {
   --color-bg: var(--brand-hanji-50);
+  --color-page-glow: radial-gradient(120% 420px at 50% 0%, rgba(240, 234, 222, 0.65) 0%, rgba(250, 247, 240, 0) 100%);
   --color-surface: var(--brand-hanji-0); /* 카드·입력칸·상단 바: 순백 대신 따뜻한 흰색 (한지 바탕과 어울리게) */
   --color-surface-muted: var(--brand-hanji-200);
+  --color-topbar: rgba(250, 247, 240, 0.94);
+  --color-tabbar: var(--brand-hanji-0);
   --color-text: var(--brand-ink-900);
   --color-text-muted: var(--brand-ink-600);
-  --color-border: #e2d8c6; /* 카드 등 장식선 */
+  --color-border: rgba(154, 139, 114, 0.22); /* 카드 등 장식선: 부드럽게 눌러 여백과 온기가 살게 */
   --color-border-strong: #9a8b72; /* 입력칸 경계: 차분하게 하되 WCAG 1.4.11 3:1은 지킨다 (따뜻한 흰색 3.3:1, 한지 3.1:1). 이보다 연하면 입력칸이 안 보인다 */
-  --color-border-chip: #c4b59b;
+  --color-border-chip: rgba(154, 139, 114, 0.42);
   /* 입력칸: 따뜻한 흰 바탕 + 3:1 회갈색 선. 면을 채우면 비활성처럼 보이고, 더 진하면 무거워진다 */
   --color-input-bg: var(--color-surface);
   --color-input-line: var(--color-border-strong);
+  --color-input-ring: rgba(24, 62, 50, 0.1);
+  --color-btn-secondary-bg: var(--brand-hanji-200);
+  --color-btn-secondary-hover: #e6dece;
+  --color-btn-secondary-text: var(--brand-ink-900);
   --color-primary-soft: var(--brand-forest-50);
+  --color-primary-soft-hover: #dce7e1;
   --color-primary: var(--brand-forest-700);
   --color-primary-hover: var(--brand-forest-900);
   --color-on-primary: var(--white);
+  --color-primary-shadow: 0 3px 10px rgba(24, 62, 50, 0.14);
   --color-accent: var(--brand-terracotta-600);
   --color-accent-soft: #f6e6da;
   --color-focus: var(--brand-coral-400);
@@ -98,19 +107,28 @@
 /* ── 조의 모드: 회색 톤만. 브랜드 색·포인트 색 사용 금지 */
 [data-mode='condolence'] {
   --color-bg: var(--gray-50);
+  --color-page-glow: none;
   --color-surface: var(--white);
   --color-surface-muted: var(--gray-100);
+  --color-topbar: var(--white);
+  --color-tabbar: var(--white);
   --color-text: var(--gray-900);
   --color-text-muted: var(--gray-600);
-  --color-border: var(--gray-200);
+  --color-border: rgba(61, 61, 61, 0.14);
   --color-border-strong: #8e8e8e; /* 흰 바탕 3.3:1, 회색 바탕 3.1:1 (gray-400은 2.8:1이라 기준 미달) */
   --color-border-chip: #c4c4c4;
   --color-input-bg: var(--color-surface);
   --color-input-line: var(--color-border-strong);
+  --color-input-ring: rgba(61, 61, 61, 0.12);
+  --color-btn-secondary-bg: var(--gray-100);
+  --color-btn-secondary-hover: #e4e4e4;
+  --color-btn-secondary-text: var(--gray-900);
   --color-primary-soft: var(--gray-100);
+  --color-primary-soft-hover: #e4e4e4;
   --color-primary: var(--gray-700);
   --color-primary-hover: var(--gray-900);
   --color-on-primary: var(--white);
+  --color-primary-shadow: none;
   --color-accent: var(--gray-700);
   --color-accent-soft: var(--gray-100);
   --color-focus: var(--gray-900);

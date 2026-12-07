@@ -251,7 +251,7 @@ function QrCard({ title, sub, url, fileName, eventTitle, caption }: { title: str
   return (
     <section className="card">
       <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
-        {qr && <img src={qr} alt={`${title} 코드`} style={{ width: 120, height: 120, flex: 'none', border: '1px solid var(--color-border)', borderRadius: 8 }} />}
+        {qr && <img src={qr} alt={`${title} 코드`} className="qr-thumb" />}
         <div style={{ flex: 1, minWidth: 0 }}>
           <b>{title}</b>
           <div className="small muted">{sub}</div>
@@ -259,7 +259,7 @@ function QrCard({ title, sub, url, fileName, eventTitle, caption }: { title: str
         </div>
       </div>
       <div className="row" style={{ marginTop: 'var(--space-3)', flexWrap: 'nowrap', gap: 'var(--space-2)' }}>
-        <button type="button" className="btn btn-primary" style={btnStyle} disabled={busy} onClick={() => void save(false)}>
+        <button type="button" className="btn btn-soft" style={btnStyle} disabled={busy} onClick={() => void save(false)}>
           QR 저장 (PNG)
         </button>
         <button

@@ -119,12 +119,12 @@ function AccountBox({ side, slug }: { side: Side; slug: string }) {
   return (
     <div className="stack">
       {side.account_number ? (
-        <div className="notice" style={{ margin: 0 }}>
-          <p style={{ margin: 0, fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-strong)' }}>{side.account_number}</p>
-          <p style={{ margin: 0 }}>
+        <div className="account-box">
+          <p className="account-number">{side.account_number}</p>
+          <p className="small muted" style={{ margin: 0 }}>
             {side.bank_name} {side.account_holder && `· 예금주 ${side.account_holder}`}
           </p>
-          <button type="button" className="btn btn-primary btn-block" style={{ marginTop: 'var(--space-3)' }} onClick={copy}>
+          <button type="button" className="btn btn-soft btn-block" style={{ marginTop: 'var(--space-3)' }} onClick={copy}>
             {copied ? '복사했어요' : '계좌번호 복사'}
           </button>
         </div>
