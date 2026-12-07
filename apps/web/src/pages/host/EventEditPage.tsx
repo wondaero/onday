@@ -422,7 +422,12 @@ function PermSheet({ eventId, uid, demo, member: m, sides, onClose, onDone }: {
       <p className="small muted" style={{ marginTop: 0 }}>무엇을 함께 할지 골라 주세요. 나중에 바꿀 수 있어요. 받은 내역은 권한과 상관없이 각 계좌 관리자만 봐요.</p>
       {PERM_ITEMS.map(([k, label, desc]) => (
         <label key={k} className="check-row" style={{ alignItems: 'flex-start' }}>
-          <input type="checkbox" checked={p[k]} onChange={(e) => setP((s) => ({ ...s, [k]: e.target.checked }))} />
+          <input type="checkbox" checked={p[k]} onChange={(e) => {
+              const on = e.target.checked;
+              // 돈이 걸린 권한: 켤 때만 한 번 더 묻는다
+              if (k === 'can_edit_accounts' && on && !confirm(`${m.name ?? '이 분'}님이 다른 사람 계좌의 은행·계좌번호·예금주까지 바꿀 수 있게 돼요.\n바뀌면 기록이 남지만, 하객이 바뀐 계좌로 보낼 수 있어요. 켤까요?`)) return;
+              setP((s) => ({ ...s, [k]: on }));
+            }} />
           <span>
             <b>{label}</b>
             <br />
