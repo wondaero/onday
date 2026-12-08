@@ -31,6 +31,7 @@ jobs:
       - run: pnpm --filter @onday/web build
         env:
           VITE_BASE: /onday/
+          VITE_SITE_ORIGIN: https://wondaero.github.io
           VITE_STATIC_PREVIEW: 'true'
           # Supabase: 스테이징(onday-staging, 서울). 주소와 publishable 키(예전 anon 키 대신)는 브라우저에 공개되는 값이다 (권한은 RLS가 막는다).
           # 저장소 Variables에 값을 넣으면 그쪽이 우선. 비밀 키(sb_secret_·service_role)는 절대 여기 넣지 않는다.

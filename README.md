@@ -104,14 +104,15 @@ PGHOST=/tmp PGPORT=5432 PGUSER=postgres ./supabase/tests/run.sh   # 마이그레
 | 이름 | 위치 | 설명 |
 |---|---|---|
 | `VITE_SUPABASE_URL` | `apps/web/.env.local` / 빌드 환경 | Supabase 프로젝트 URL |
-| `VITE_SUPABASE_ANON_KEY` | 〃 | anon(public) 키. RLS를 전제로 공개되어도 되는 키 |
+| `VITE_SUPABASE_ANON_KEY` | 〃 | publishable 키(`sb_publishable_…`, 예전 anon 키 대신). RLS를 전제로 공개되어도 되는 키 |
+| `VITE_SITE_ORIGIN` | 〃 | 링크 미리보기 이미지의 절대 주소용 (예: `https://onday.example`). 없으면 미리보기 이미지가 빠진다 |
 | `VITE_KAKAO_JS_KEY` | 〃 | 카카오톡 공유용 JavaScript 키 (공개돼도 되는 키). 카카오 콘솔 [플랫폼 > Web]에 배포 도메인 등록 필요 |
 | `VITE_KAKAO_SDK_INTEGRITY` | 〃 | 카카오 JS SDK의 integrity(SRI) 값. 공식 다운로드 페이지에서 그 버전 값을 복사. 키와 이 값이 둘 다 있어야 공유 버튼이 보인다 |
 | `VITE_KAKAO_SDK_VERSION` | 〃 | 선택. 기본 `2.8.3` |
 | `VITE_REQUIRE_PHONE` | 〃 | `true`면 전화번호 문자 인증을 마쳐야 주최자 화면에 들어간다. 기본은 선택 (문자 공급자 없이도 카카오 로그인만으로 사용) |
 | `VITE_VAPID_PUBLIC_KEY` | 〃 | 웹 푸시 공개키 (선택, 푸시 발송 구현 시) |
 | `SUPABASE_URL` | Worker (`wrangler.jsonc` vars 또는 secret) | Worker가 RPC를 호출할 주소 |
-| `SUPABASE_SERVICE_ROLE_KEY` | Worker **secret** | 하객 신고 RPC 호출용. 절대 프런트에 넣지 않는다 |
+| `SUPABASE_SECRET_KEY` | Worker **secret** | 하객 신고 RPC 호출용 비밀 키(`sb_secret_…`, 예전 service_role 대신). 절대 프런트에 넣지 않는다 |
 | `IP_HASH_SALT` | Worker **secret** | 요청 횟수 제한용 IP 해시 솔트 (임의 문자열) |
 
 `VITE_*` 값은 **빌드할 때** 번들에 박히므로, 배포 환경의 빌드 변수로 넣어야 한다.
@@ -128,7 +129,7 @@ PGHOST=/tmp PGPORT=5432 PGUSER=postgres ./supabase/tests/run.sh   # 마이그레
 ```bash
 cd apps/web
 pnpm exec wrangler login
-pnpm exec wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+pnpm exec wrangler secret put SUPABASE_SECRET_KEY
 pnpm exec wrangler secret put IP_HASH_SALT
 # wrangler.jsonc 의 vars.SUPABASE_URL 을 채우거나 secret 으로 넣는다
 VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... pnpm run deploy   # `pnpm deploy`는 pnpm 내장 명령이라 run을 붙인다
@@ -138,7 +139,7 @@ GitHub 연결 자동 배포 (Cloudflare 대시보드 → Workers & Pages → 저
 - Root directory: `apps/web`
 - Build command: `pnpm install --frozen-lockfile && pnpm build`
 - Deploy command: `pnpm exec wrangler deploy`
-- 빌드 변수: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+- 빌드 변수: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SITE_ORIGIN`
 - 대시보드 메뉴 이름과 필드 이름은 바뀔 수 있다. 연결할 때 Cloudflare 문서(Workers Builds)를 기준으로 맞출 것.
 
 ## 미리보기 (GitHub Pages)

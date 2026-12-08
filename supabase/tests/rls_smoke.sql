@@ -208,7 +208,8 @@ update events set join_token_expires_at = now() + interval '7 days';
 set role authenticated; set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 select record_calendar_gift((select id from calendar_items limit 1), 100000) is not null as gift_recorded;
 select record_calendar_gift((select id from calendar_items limit 1), 999) = (select ledger_entry_id from calendar_items limit 1) as gift_idempotent;
-select counterpart_profile_id = '11111111-1111-1111-1111-111111111111' as linked_to_host, amount, direction, event_date is not null as has_date
+-- 위에서 연동을 지웠으므로(84줄) 보낸 사람(11)과 잇지 않는다: 연동된 사이일 때만 잇는다 (20261208000000)
+select counterpart_profile_id is null as unlinked_sender_not_linked, amount, direction, event_date is not null as has_date
   from ledger_entries where id = (select ledger_entry_id from calendar_items limit 1);
 set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 do $$ begin
@@ -753,4 +754,27 @@ do $$ begin perform public.set_link_scope('maybe'); raise exception 'should fail
 exception when sqlstate '22023' then raise notice 'blocked ok: bad_scope'; end $$;
 do $$ begin perform public.set_pair_link(auth.uid(), '77777777-7777-7777-7777-777777777777', true); raise exception 'should fail';
 exception when insufficient_privilege then raise notice 'blocked ok: set_pair_link_internal'; end $$;
+reset role;
+
+-- 다녀온 곳 금액: 장부는 '알림 보낸 사람'(공동 관리자 포함)과, 연동된 사이일 때만 잇는다
+reset role;
+insert into auth.users (id, raw_user_meta_data) values
+ ('88888888-8888-8888-8888-888888888888', '{"nickname":"등록자"}'),
+ ('99999999-9999-9999-9999-999999999999', '{"nickname":"공동관리"}'),
+ ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '{"nickname":"받는분"}');
+insert into events (owner_id, type, mode, title, starts_at) values ('88888888-8888-8888-8888-888888888888', 'wedding', 'celebration', '보낸 사람 시험', '2027-01-01 12:00+09') returning id as gs_ev \gset
+select set_pair_link('99999999-9999-9999-9999-999999999999', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', true);
+insert into notifications_sent (event_id, recipient_name, recipient_profile_id, created_by) values
+ (:'gs_ev', '받는분', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '99999999-9999-9999-9999-999999999999') returning id as gs_n1 \gset
+insert into notifications_sent (event_id, recipient_name, recipient_profile_id, created_by) values
+ (:'gs_ev', '받는분', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '88888888-8888-8888-8888-888888888888') returning id as gs_n2 \gset
+insert into calendar_items (owner_id, title, starts_at, notification_id) values
+ ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '공동관리자가 보낸 알림', '2027-01-01 12:00+09', :'gs_n1') returning id as gs_i1 \gset
+insert into calendar_items (owner_id, title, starts_at, notification_id) values
+ ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '연동 안 된 사람이 보낸 알림', '2027-01-01 12:00+09', :'gs_n2') returning id as gs_i2 \gset
+set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+select record_calendar_gift(:'gs_i1'::uuid, 50000) as gs_l1 \gset
+select record_calendar_gift(:'gs_i2'::uuid, 30000) as gs_l2 \gset
+select counterpart_profile_id = '99999999-9999-9999-9999-999999999999' as gift_linked_to_sender_cohost from ledger_entries where id = :'gs_l1';
+select counterpart_profile_id is null as gift_not_linked_when_unlinked from ledger_entries where id = :'gs_l2';
 reset role;

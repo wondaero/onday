@@ -6,16 +6,26 @@
 
 ## ▶ 다음 할 일 (위에서부터. 끝나면 지우고 4번 '최근 커밋'에 적는다)
 
+2026-12-08 사용자와 정한 MVP 기준: **'MVP 출시 전 필수'를 끝내면 실제 사용자를 받는다.** 나머지는 출시 뒤.
+
+**MVP 출시 전 필수**
+
 | # | 할 일 | 누가 | 자세히 |
 |---|---|---|---|
-| 1 | 알림 권한 없는 공동 관리자: 알림 보내기 화면에 안내 | AI | 5-2-1 |
-| 2 | 다녀온 곳 금액 적기: 장부를 알림 보낸 사람(연동된 경우만)과 잇기 | AI | 5-2-2 |
-| 5 | Worker 배포 상태 확인, 안 됐으면 배포 방법 정리 | AI (배포는 사용자 확인 후) | 5-4-2 |
-| 6 | 카카오 로그인 설정 (공식 문서 확인 → 코드·설정 안내) | AI + 사용자(카카오 앱 정보) | 5-4-1 |
-| 7 | 휴대폰 푸시 발송 (Supabase Edge Function + DB 웹훅/pg_cron, 또는 Worker. 공식 문서 확인 후 결정) | AI | 5-4-3 |
-| 8 | 로그인 생긴 뒤 스테이징 실흐름 확인 | AI | 5-4-4 |
-| 9 | 애매한 기능 3가지: 하나씩 사용자에게 의견 묻고 정한 뒤 진행 | AI가 먼저 제안 | 5-5 |
-| 10 | 개인정보처리방침 법률 검토 권고 | 사용자 | 5-4-5 |
+| 1 | 카카오 개발자 앱 만들기 → 카카오 로그인 + 카톡 공유 버튼 (공식 문서 확인 → 단계별 안내) | **사용자**(앱 생성·키 전달) + AI | 5-4-1 |
+| 2 | Worker 배포: Cloudflare 계정에서 배포하고 비밀 키 넣기 (코드는 새 키 방식으로 고쳐 둠) | **사용자**(Cloudflare·키) + AI(안내) | 5-4-2 |
+| 3 | 실제 흐름 점검: 행사 만들기 → 공유 → 하객 기록 → 대조 확인 (1·2 뒤) | AI, 마지막에 사용자가 휴대폰으로 | 5-4-4 |
+| 4 | 개인정보처리방침 빈칸(운영자명·보호책임자·연락처·시행일) 채우기 + 만 14세 미만 가입 막기(카카오 연령대 동의항목, 1과 함께) | **사용자**(정보) + AI | 5-4-5 |
+
+**출시 뒤**
+
+| # | 할 일 | 누가 | 자세히 |
+|---|---|---|---|
+| 5 | 휴대폰 푸시 발송 (Supabase Edge Function + DB 웹훅/pg_cron, 또는 Worker. 공식 문서 확인 후 결정) | AI | 5-4-3 |
+| 6 | 행사별 링크 미리보기(행사 이름·사진): Worker가 `/e/` 응답에 OG 태그를 넣는다 (2 뒤) | AI | 5-4-6 |
+| 7 | 애매한 기능 3가지: 하나씩 사용자에게 의견 묻고 정한 뒤 진행 | AI가 먼저 제안 | 5-5 |
+| 8 | 개인정보처리방침 법률 검토 (첫 실제 사용자 전 권장) | 사용자 | 5-4-5 |
+| 9 | 토스 송금 링크 허용 도메인을 실기기로 확인 (`remit.ts`) | 사용자(토스 앱) + AI | `verification.md` 1 |
 
 ---
 
@@ -23,7 +33,7 @@
 
 - 사용자는 한국어로 짧게 말한다. 결론부터 답하고, 사실·추정·의견을 나눈다. 작업을 마치면 답 끝에 `/dev` 미리보기 링크를 준다.
 - 사용자가 "진행해줘", "올려줘"라고 하면 커밋 후 작업 브랜치와 `main`에 같은 커밋을 push하고, Pages 워크플로가 끝날 때까지 기다린다(`CLAUDE.md`의 배포 흐름).
-- 비밀값(service_role 키, JWT secret, Supabase 접근 토큰)은 **절대 앱·워크플로·출력·커밋에 넣지 않는다.** 스테이징에는 테스트 데이터만 둔다.
+- 비밀값(비밀 키 `sb_secret_…`, Supabase 접근 토큰)은 **절대 앱·워크플로·출력·커밋에 넣지 않는다.** 스테이징에는 테스트 데이터만 둔다.
 - 클라우드 세션에서만 작업했다. 사용자 컴퓨터에는 연결하지 않았다.
 
 ## 1. 개발 환경 (새 세션에서 다시 준비할 것)
@@ -50,7 +60,7 @@
     2. 각 파일을 `begin; <파일>; insert into schema_migrations ...; commit;`으로 하나씩 실행한다.
     3. 실패하면 멈춘다.
 - 적용 뒤에는 `notify pgrst, 'reload schema';`를 실행한다.
-- 마지막으로 적용한 것: `20261207020000_lunar_reminder`.
+- 마지막으로 적용한 것: `20261208000000_gift_link_sender`.
 
 ## 2. 구조 한눈에
 
@@ -61,7 +71,7 @@
 - `apps/web/src/pages/guest/GuestEventPage.tsx`: 하객 화면 `/e/:slug?s=<측 코드>`. 측 코드가 있으면 그 계좌가 먼저 골라져 있고, '다른 계좌 보기'로 바꿀 수 있다.
 - `apps/web/src/pages/LinkRequestsPage.tsx` (`/me/links`), `components/MatchingChoice.tsx`: 연동 요청과 연동 범위.
 - `apps/web/src/components/Inbox.tsx`: 받은 소식(앱 알림함).
-- `apps/web/worker`: Cloudflare Worker. 하객 쓰기(`/api/guest/contributions`)를 service_role로 처리한다.
+- `apps/web/worker`: Cloudflare Worker. 하객 쓰기(`/api/guest/contributions`)를 비밀 키(`SUPABASE_SECRET_KEY`, service_role 권한)로 처리한다.
 - `packages/shared/src`: 타입(`db.ts`), 문구(`terms.ts`), 엑셀(`ledgerSheet.ts`), 알림 계산 등.
 - 예시 화면: Supabase가 없거나 `/dev` 아래이면 `lib/demo.ts`의 예시 데이터로 돈다. 새 화면에도 예시 데이터를 넣어야 `/dev`에서 보인다.
 
@@ -168,7 +178,8 @@
 
 | 커밋 | 내용 |
 |---|---|
-| (이번) | 예전 JWT secret 폐기·예전 API 키 끔 완료 기록 (사용자가 대시보드에서, AI가 API로 확인) |
+| (이번) | 알림 권한 안내, 다녀온 곳 장부를 보낸 사람과 잇기(`20261208000000_gift_link_sender.sql`), 공통 링크 미리보기(OG), Worker 새 비밀 키 방식, 할 일을 MVP 기준으로 재정리 |
+| `c262e5e` | 예전 JWT secret 폐기·예전 API 키 끔 완료 기록 (사용자가 대시보드에서, AI가 API로 확인) |
 | `aa43b44` | 웹 빌드 키를 예전 anon(JWT)에서 publishable 키로 교체 (JWT secret 폐기 준비) |
 | `c2e6015` | 스테이징 이메일 로그인 끔 (`external_email_enabled: false`, 사용자 승인. 되돌리려면 true). 지금 켜진 로그인 수단 없음, 카카오 설정 전 |
 | `abe00bb` | 디자인 수정 6개(계좌 복사 주 버튼·경고 강조·보조 버튼 테두리·blur 제거·토큰화·달력 점), 화환 자리 삭제, 음력 기일 알림 (마이그레이션 `20261207020000_lunar_reminder.sql`, `packages/shared/src/lunar.ts`) |
@@ -186,15 +197,9 @@
 - 웹 빌드는 publishable 키(`sb_publishable_…`, `pages.yml`)를 쓴다. 노출된 개인 접근 토큰은 사용자가 삭제했다고 함.
 - **Worker는 예전 service_role 키로는 더 이상 동작하지 않는다.** 배포할 때 새 secret 키(`sb_secret_…`)를 `wrangler secret put SUPABASE_SERVICE_ROLE_KEY`로 넣는다(사용자가 직접. 채팅에 붙이지 않는다). Worker 코드가 `apikey`·`authorization` 헤더에 같은 키를 넣는데, secret 키는 JWT가 아니므로 이 방식이 되는지 공식 문서로 확인하고 고칠 것.
 
-### 5-2. 바로 고칠 작은 버그
-1. **알림 권한이 없는 공동 관리자의 알림 보내기 화면**
-   - 지금은 보내기를 누르면 실패 알림만 뜬다. DB는 막고 있다.
-   - `NotifyPage`에서 `get_event_members`로 내 `can_notify`를 확인하고, 권한이 없으면 안내만 보여 준다. 최초 등록자는 늘 가능하다.
-2. **다녀온 곳 금액을 적을 때 장부가 엉뚱한 사람으로 이어짐**
-   - `record_calendar_gift`(`20261205050000_ledger_followup.sql` 이후 정의)는 `counterpart_profile_id`를 **행사 최초 등록자**(`e.owner_id`)로 넣는다.
-   - 공동 관리자가 보낸 알림이면 **보낸 사람**(`notifications_sent.created_by`)으로 이어야 한다.
-   - 그 사람과 연동된 사이일 때만 잇는 것이 원칙에 맞다(`public.linked`).
-   - 새 마이그레이션으로 함수를 다시 만들고, `rls_smoke.sql`에 테스트를 추가한다.
+### 5-2. 작은 버그 (2026-12-08 끝남)
+- 알림 권한 없는 공동 관리자: `NotifyPage`가 `member_can(id,'notify')`로 확인해 안내 + 공유 링크만 보여 준다. 예시는 `?perm=none`.
+- 다녀온 곳 장부: `record_calendar_gift`가 알림 **보낸 사람**(`notifications_sent.created_by`)과, **연동된 사이일 때만** 잇는다(`20261208000000_gift_link_sender.sql`). 기존 테스트의 `linked_to_host`는 그 시점에 연동이 지워진 상태라 `unlinked_sender_not_linked`로 바꿨다(결정 변경에 따른 수정, 사용자 승인된 할 일).
 
 ### 5-3. 디자인
 - Antigravity 디자인 수정 6개는 사용자 승인 후 반영했다(3-2 마지막 줄).
@@ -204,7 +209,9 @@
    - 아직 설정 전이다. 실제 사용자는 로그인, 참여 요청, 연동, 받은 소식을 하나도 못 쓴다.
    - Supabase Auth의 Kakao provider 설정, 리디렉션 URL, 동의 항목은 공식 문서로 확인하고 진행한다. 사용자에게 카카오 개발자 앱 정보가 필요하다.
 2. **Worker 배포**
-   - 배포됐는지 확인하지 못했다. 하객의 마음 남기기(`/api/guest/contributions`)가 실서비스에서 동작하는지 확인한다.
+   - 배포됐는지 확인하지 못했다(이 작업 환경은 Cloudflare에 접근할 수 없다). 사용자가 Cloudflare 대시보드에서 확인한다.
+   - 코드는 새 비밀 키에 맞췄다: 환경 변수 `SUPABASE_SECRET_KEY`(`sb_secret_…`), **`apikey` 헤더에만** 넣는다(새 키는 JWT가 아니라 `Authorization: Bearer`로 보내면 거절될 수 있음. 공식 문서 api-keys).
+   - 배포 순서는 `README.md` '배포': `wrangler secret put SUPABASE_SECRET_KEY`·`IP_HASH_SALT`, `vars.SUPABASE_URL`, 빌드 변수 `VITE_SUPABASE_URL`·`VITE_SUPABASE_ANON_KEY`(publishable)·`VITE_SITE_ORIGIN`. 비밀 키는 사용자가 직접 넣고 채팅에 붙이지 않는다.
    - 정적 미리보기에서는 `VITE_STATIC_PREVIEW`로 저장하지 않고 성공 처리한다.
 3. **휴대폰 푸시 알림**
    - 서비스 워커에 받는 코드는 있지만 보내는 서버가 없다(`docs/verification.md` 10번).
@@ -215,8 +222,13 @@
      - 참여 요청 → 수락
      - 엑셀 겹침 → 신고 확인 처리
      - 연동 → 앱 알림 → 하객 화면 → 마음 남기기
-5. **개인정보처리방침 검토**
-   - 연동 범위와 앱 알림 내용을 반영해 문구를 고쳤다(`PrivacyPage.tsx`). 출시 전에 법률 검토를 권한다.
+5. **개인정보처리방침**
+   - 연동 범위와 앱 알림 내용을 반영해 문구를 고쳤다(`PrivacyPage.tsx`). [대괄호] 자리는 사용자 정보가 필요하다. 만 14세 미만 가입 막기는 카카오 연령대 동의항목으로 할지 카카오 설정 때 정한다(`verification.md` 9).
+   - 법률 검토는 첫 실제 사용자 전에 권한다.
+6. **링크 미리보기 (Open Graph)**
+   - 2026-12-08: 공통 미리보기를 넣었다(`vite.config.ts`의 `ogTags`, `public/og.png`). 부고일 수 있어 문구는 중립, 이미지는 회색 로고만. 이미지 절대 주소는 빌드 변수 `VITE_SITE_ORIGIN`(Pages: `https://wondaero.github.io`).
+   - 주의(추정): GitHub Pages는 `/e/...`를 404.html로 내보내 **HTTP 404**로 응답한다. 카톡·인스타 크롤러가 404 응답의 미리보기를 무시할 수 있다. Cloudflare(SPA 200 응답)에서는 문제없다. 실제 공유로 확인 못 함.
+   - 다음: Worker 배포 뒤 `/e/:slug` 응답에 그 행사의 제목·날짜·대표 사진을 넣는다(`run_worker_first`에 `/e/*` 추가, `get_public_event` 1회 조회). 조의 행사는 회색 기본 이미지.
 
 ### 5-5. 애매한 기능: 사용자와 정한 뒤 진행
 (하객 메모·화환은 정했다: 메모는 이미 동작해서 유지, 화환 자리는 뺐다.)
