@@ -182,7 +182,8 @@
 
 | 커밋 | 내용 |
 |---|---|
-| (이번) | 카카오 로그인 첫 시험 KOE205. 원인: Supabase Auth가 Kakao scope에 `account_email`·`profile_image`·`profile_nickname`을 늘 넣는다(소스 `internal/api/provider/kakao.go`, 앱에서 뺄 수 없음). 해결: 카카오 앱을 개인 개발자 비즈 앱으로 전환(본인인증) → 동의항목에서 이메일(선택)·닉네임·프로필 사진 켜기. 전화번호 권한도 비즈 앱이 전제라 같이 진행 |
+| (이번) | 카카오 앱 개인 개발자 비즈 앱 전환 완료(사용자, 사업자번호 없이 본인인증+카카오비즈니스 약관). 동의항목: 닉네임 필수, 프로필 사진·이메일 선택. 전화번호·연령대·이름 등은 '권한 없음' → '추가 기능 신청'(검수) 필요. 재시험 대기 |
+| `cfa57d6` | 카카오 로그인 첫 시험 KOE205. 원인: Supabase Auth가 Kakao scope에 `account_email`·`profile_image`·`profile_nickname`을 늘 넣는다(소스 `internal/api/provider/kakao.go`, 앱에서 뺄 수 없음). 해결: 카카오 앱을 개인 개발자 비즈 앱으로 전환(본인인증) → 동의항목에서 이메일(선택)·닉네임·프로필 사진 켜기. 전화번호 권한도 비즈 앱이 전제라 같이 진행 |
 | `c6ed021` | 카카오 로그인 설정 완료(사용자): 카카오 Redirect URI·JS SDK 도메인·웹 도메인·Client Secret, Supabase Kakao provider(이메일 없이 허용) — API로 확인. 실제 로그인 시험 대기 |
 | `2097eb7` | 카카오 앱 생성(ID 1687290, 사용자). JS 키를 Pages 빌드에, SDK 무결성 값은 빌드 때 계산. REST 키 `30b915cc63c7f999c72d7be5396203fd`(공개 가능)는 Supabase Kakao Client ID로 |
 | `ed71fb5` | 출시 방식(웹+PWA, 앱 없음)·수익(후원) 결정 기록 |
