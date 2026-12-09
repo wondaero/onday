@@ -28,6 +28,19 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # 카카오 JS SDK 무결성(SRI) 값: 저장소 변수가 없으면 빌드할 때 그 버전 파일을 받아 sha384로 계산한다.
+      # (공식 페이지 값을 복사하는 것과 같은 결과. 이후 CDN 파일이 바뀌면 브라우저가 불러오기를 거부한다)
+      # 받지 못하면 비워 둔다 → 카톡 공유 버튼만 숨겨지고 빌드는 계속된다.
+      - name: Kakao SDK integrity
+        run: |
+          V="${{ vars.VITE_KAKAO_SDK_VERSION || '2.8.3' }}"
+          SRI="${{ vars.VITE_KAKAO_SDK_INTEGRITY }}"
+          if [ -z "$SRI" ] && curl -fsSL "https://t1.kakaocdn.net/kakao_js_sdk/$V/kakao.min.js" -o /tmp/kakao.js; then
+            SRI="sha384-$(openssl dgst -sha384 -binary /tmp/kakao.js | openssl base64 -A)"
+          fi
+          echo "KAKAO_SDK_VERSION=$V" >> "$GITHUB_ENV"
+          echo "KAKAO_SDK_INTEGRITY=$SRI" >> "$GITHUB_ENV"
+          echo "Kakao SDK $V integrity: ${SRI:-(없음, 공유 버튼 숨김)}"
       - run: pnpm --filter @onday/web build
         env:
           VITE_BASE: /onday/
@@ -39,9 +52,10 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_CIi_g-yAlxvZuUWxRw8VzQ_aIzL57wM' }}
           # 서버를 붙여도 예시 화면(/dev)은 계속 연다
           VITE_SHOW_DEV: 'true'
-          VITE_KAKAO_JS_KEY: ${{ vars.VITE_KAKAO_JS_KEY }}
-          VITE_KAKAO_SDK_INTEGRITY: ${{ vars.VITE_KAKAO_SDK_INTEGRITY }}
-          VITE_KAKAO_SDK_VERSION: ${{ vars.VITE_KAKAO_SDK_VERSION }}
+          # 카카오 JavaScript 키: 공개돼도 되는 키 (카카오 콘솔에 등록한 도메인에서만 동작)
+          VITE_KAKAO_JS_KEY: ${{ vars.VITE_KAKAO_JS_KEY || '9a5a2fa71e868c59440382803fe0eb57' }}
+          VITE_KAKAO_SDK_INTEGRITY: ${{ env.KAKAO_SDK_INTEGRITY }}
+          VITE_KAKAO_SDK_VERSION: ${{ env.KAKAO_SDK_VERSION }}
       # GitHub Pages는 SPA fallback이 없으므로 404.html로 index.html을 내보낸다
       - run: cp apps/web/dist/index.html apps/web/dist/404.html
       - uses: actions/upload-pages-artifact@v3
