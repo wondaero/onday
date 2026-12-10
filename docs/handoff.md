@@ -1,4 +1,4 @@
-# 인수인계 메모 (2026-12-07 기준)
+# 인수인계 메모 (2026-12-10 기준)
 
 다른 AI·개발자가 이 문서와 `CLAUDE.md`만 읽고 바로 이어서 작업할 수 있게 정리했다.
 **작업 규칙(의견 먼저, 배포 흐름, 검증, 디자인·개인정보 원칙)은 `CLAUDE.md`가 기준이다.** 여기에는 지금 상태, 정해진 제품 결정, 남은 일을 적는다.
@@ -10,9 +10,9 @@
 |---|---|---|---|
 | 1 | 알림 권한 없는 공동 관리자: 알림 보내기 화면에 안내 | AI | 5-2-1 |
 | 2 | 다녀온 곳 금액 적기: 장부를 알림 보낸 사람(연동된 경우만)과 잇기 | AI | 5-2-2 |
-| 3 | 노출된 JWT secret 교체·접근 토큰 폐기 | **사용자** (AI는 답할 때마다 한 줄로 알림) | 5-1 |
+| 3 | 예전 Supabase 개인 접근 토큰이 폐기됐는지 대시보드에서 확인 (JWT secret은 폐기 확인됨) | **사용자** (AI는 답할 때마다 한 줄로 알림) | 5-1 |
 | 4 | Antigravity 디자인 의견 받기 → 반영 | **사용자 답 대기** | 5-3 |
-| 5 | Worker 배포 상태 확인, 안 됐으면 배포 방법 정리 | AI (배포는 사용자 확인 후) | 5-4-2 |
+| 5 | Worker 배포 상태 확인, 안 됐으면 배포 방법 정리. 배포돼 있으면 secret을 새 `sb_secret_` 키로 교체(사용자) | AI + 사용자 | 5-4-2 |
 | 6 | 카카오 로그인 설정 (공식 문서 확인 → 코드·설정 안내) | AI + 사용자(카카오 앱 정보) | 5-4-1 |
 | 7 | 휴대폰 푸시 발송 (Worker + VAPID) | AI | 5-4-3 |
 | 8 | 로그인 생긴 뒤 스테이징 실흐름 확인 | AI | 5-4-4 |
@@ -53,6 +53,7 @@
     3. 실패하면 멈춘다.
 - 적용 뒤에는 `notify pgrst, 'reload schema';`를 실행한다.
 - 마지막으로 적용한 것: `20261207010000_inbox_and_link_scope`.
+- 클라우드 환경 `onday`의 허용 호스트: `api.supabase.com`, `supabase.com`(문서), `apaxlwlqhlcziblnyvbs.supabase.co`(스테이징 직접 요청), `wondaero.github.io`(배포 확인).
 
 ## 2. 구조 한눈에
 
@@ -164,6 +165,7 @@
 
 | 커밋 | 내용 |
 |---|---|
+| (키 전환) | Supabase 키 전환 확인: Pages 기본 키를 publishable로, README·예시·verification 12번 정리 |
 | `ea69541` | 알림함, 연동 범위, `/i` 링크 삭제, 계좌별 공유하기 (마이그레이션 `20261207010000_inbox_and_link_scope.sql`) |
 | `a3b96b6` | 계좌 정보 수정 권한을 켤 때만 확인창 |
 | `7e94c31` | 공동 관리 참여 승인·권한·변경 기록·7일 (마이그레이션 `20261207000000_member_approval.sql`) |
@@ -175,10 +177,10 @@
 
 ### 5-1. 보안: 사용자가 직접 할 일 (가장 급함)
 - 예전 대화에서 Supabase **JWT secret**과 **개인 접근 토큰**이 노출됐다(스크린샷 포함).
-- 사용자에게 다음을 요청한다:
-  1. 대시보드에서 JWT secret을 교체한다(또는 새 JWT 서명 키로 옮긴다).
-  2. 노출된 접근 토큰을 폐기하고 새로 발급한다.
-- 교체 뒤에는 anon 키가 바뀌므로 Pages 빌드 변수도 갱신해야 할 수 있다. Pages 워크플로가 어디서 값을 읽는지 확인한다.
+- **JWT secret: 끝남 (2026-12-10 관리 API로 확인).** 예전 HS256 secret `revoked`, 예전 anon·service_role 키도 꺼짐. 지금은 ES256 서명 키 + publishable·secret 키.
+  - 앱은 publishable 키(`sb_publishable_…`), Worker는 secret 키(`sb_secret_…`)를 쓴다. 변수 이름(`VITE_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`)은 그대로다.
+  - Pages 워크플로 기본값도 publishable 키로 바꿨다. 실제 요청 결과는 `docs/verification.md` 12번.
+- **남은 것: 개인 접근 토큰.** 관리 API에 토큰 목록 조회가 없어 AI가 확인할 수 없다. 사용자가 대시보드 → Account → Access Tokens에서 예전 토큰이 없는지 본다.
 
 ### 5-2. 바로 고칠 작은 버그
 1. **알림 권한이 없는 공동 관리자의 알림 보내기 화면**
@@ -207,6 +209,7 @@
    - Supabase Auth의 Kakao provider 설정, 리디렉션 URL, 동의 항목은 공식 문서로 확인하고 진행한다. 사용자에게 카카오 개발자 앱 정보가 필요하다.
 2. **Worker 배포**
    - 배포됐는지 확인하지 못했다. 하객의 마음 남기기(`/api/guest/contributions`)가 실서비스에서 동작하는지 확인한다.
+   - 배포돼 있다면 Worker secret `SUPABASE_SERVICE_ROLE_KEY`가 예전 service_role 키일 것이므로 지금은 401로 실패한다. 새 `sb_secret_` 키로 `wrangler secret put` 해야 한다(사용자).
    - 정적 미리보기에서는 `VITE_STATIC_PREVIEW`로 저장하지 않고 성공 처리한다.
 3. **휴대폰 푸시 알림**
    - 서비스 워커에 받는 코드는 있지만 보내는 서버가 없다(`docs/verification.md` 10번).

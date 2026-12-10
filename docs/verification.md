@@ -183,3 +183,13 @@
 - 웹앱에서 휴대폰 주소록을 읽는 방법은 Contact Picker API(`navigator.contacts.select`)뿐인 것으로 알고 있다: 사용자가 연락처를 직접 골라야 하고, 주소록 전체를 몰래 읽을 수 없으며, Android Chrome 위주이고 iOS Safari는 지원하지 않는다고 알려져 있음.
   이 세션에서 MDN·caniuse에 접속하지 못해 **공식 문서로 확인 못 함** → 만들기 전에 확인할 것.
 - 주소록의 번호를 서버로 올려 가입자와 맞춰 보는 방식은 번호 주인(제3자)의 개인정보를 그 사람 동의 없이 처리하는 것이라 개인정보 보호법상 근거 검토가 필요하다 → **법률 검토 필요**.
+
+## 12. Supabase 키 전환 — 직접 확인한 결과 (2026-12-10)
+
+공식 문서(supabase.com/docs/guides/api/api-keys)는 이 세션에서 접속이 막혀 읽지 못했다. 아래는 스테이징에 실제 요청을 보내 확인한 사실이다.
+- 관리 API: 예전 HS256 JWT secret은 `revoked`(2026-12-07 13:41 UTC), 지금 서명 키는 ES256 하나. 예전 API 키(anon·service_role)는 `enabled: false`.
+- 예전 anon·service_role 키: REST·Auth 모두 401 `Legacy API keys are disabled`.
+- publishable 키: `apikey`만, `apikey`+`Authorization: Bearer 같은 값` 모두 200 (supabase-js가 보내는 방식). Auth `/settings` 200.
+- secret 키: `apikey`+`Authorization: Bearer 같은 값`(Worker `rpc()` 방식) 200 → Worker 코드는 그대로 두고 secret 값만 바꾸면 된다.
+- 배포된 Pages 번들(2026-12-10)은 이미 publishable 키를 쓴다(저장소 Variables로 추정).
+- **확인 못 함**: secret 키를 브라우저 요청에서 막는 규칙의 정확한 조건, Supabase 개인 접근 토큰 폐기 여부(관리 API에 목록 조회가 없음).

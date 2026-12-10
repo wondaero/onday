@@ -32,10 +32,11 @@ jobs:
         env:
           VITE_BASE: /onday/
           VITE_STATIC_PREVIEW: 'true'
-          # Supabase: 스테이징(onday-staging, 서울). 주소와 anon 키는 브라우저에 공개되는 값이다 (권한은 RLS가 막는다).
-          # 저장소 Variables에 값을 넣으면 그쪽이 우선. 비밀 키(service_role)는 절대 여기 넣지 않는다.
+          # Supabase: 스테이징(onday-staging, 서울). 주소와 publishable 키(sb_publishable_…)는 브라우저에 공개되는 값이다 (권한은 RLS가 막는다).
+          # 예전 anon 키(eyJ…)는 2026-12-07에 꺼졌다. 변수 이름은 그대로 두고 publishable 키를 넣는다.
+          # 저장소 Variables에 값을 넣으면 그쪽이 우선. 비밀 키(sb_secret_… / service_role)는 절대 여기 넣지 않는다.
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://apaxlwlqhlcziblnyvbs.supabase.co' }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFwYXhsd2xxaGxjemlibG55dmJzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1NTAyNjIsImV4cCI6MjExMjEyNjI2Mn0.Av21fOOTRZgMV_fLN3UWDJb1e7VxJDFQWgBBjBu2QrU' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_CIi_g-yAlxvZuUWxRw8VzQ_aIzL57wM' }}
           # 서버를 붙여도 예시 화면(/dev)은 계속 연다
           VITE_SHOW_DEV: 'true'
           VITE_KAKAO_JS_KEY: ${{ vars.VITE_KAKAO_JS_KEY }}

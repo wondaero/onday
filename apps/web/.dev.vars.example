@@ -1,4 +1,5 @@
 # `wrangler dev`용 로컬 비밀값. 운영은 `wrangler secret put <NAME>`.
 SUPABASE_URL=https://<project-ref>.supabase.co
+# secret 키(sb_secret_…). 예전 service_role 키(eyJ…)는 꺼져 있다.
 SUPABASE_SERVICE_ROLE_KEY=
 IP_HASH_SALT=change-me-random-string
