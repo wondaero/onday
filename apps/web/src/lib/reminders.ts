@@ -11,6 +11,7 @@ import {
   type ReminderTarget,
 } from '@onday/shared';
 import { requireSupabase, supabase } from './supabase';
+import { fetchAllPages } from './ledgerAll';
 
 export interface ReminderData {
   targets: ReminderTarget[];
@@ -38,14 +39,27 @@ function demoTargets(): ReminderTarget[] {
 
 export async function loadReminderData(): Promise<ReminderData> {
   if (!supabase) return { targets: demoTargets(), prefs: demoPrefs, overrides: { ...demoOverrides } };
-  const [ev, items, prefs, ov] = await Promise.all([
-    supabase.from('events').select('id, title, type, mode, starts_at'),
-    supabase.from('calendar_items').select('*'),
-    supabase.from('reminder_prefs').select('dday_offsets, annual_offsets').maybeSingle(),
-    supabase.from('reminder_overrides').select('target_kind, target_id, dday_offsets, annual_offsets, lunar'),
+  const sb = supabase;
+  // 한 요청은 최대 1000행이라 넘으면 조용히 잘린다 → 1000건씩 나눠 받는다. 실패하면 예전처럼 빈 목록.
+  // 나눠 받을 때 순서가 흔들리지 않게 키 열로 정렬한다 (reminder_overrides는 id 열이 없다).
+  const all = <T,>(table: string, cols: string, keys: string[] = ['id']) =>
+    fetchAllPages<T>((from, to) => {
+      let q = sb.from(table).select(cols);
+      for (const k of keys) q = q.order(k);
+      return q.range(from, to) as unknown as PromiseLike<{ data: T[] | null; error: unknown }>;
+    }).catch(() => [] as T[]);
+  const [evRows, itemRows, prefs, ovRows] = await Promise.all([
+    all<{ id: string; title: string; type: EventType; mode: EventMode; starts_at: string }>('events', 'id, title, type, mode, starts_at'),
+    all<CalendarItem>('calendar_items', 'id, title, starts_at, event_type, mode'),
+    sb.from('reminder_prefs').select('dday_offsets, annual_offsets').maybeSingle(),
+    all<{ target_kind: 'event' | 'item'; target_id: string; dday_offsets: number[] | null; annual_offsets: number[] | null; lunar: boolean }>(
+      'reminder_overrides',
+      'target_kind, target_id, dday_offsets, annual_offsets, lunar',
+      ['target_kind', 'target_id'],
+    ),
   ]);
   const targets: ReminderTarget[] = [
-    ...((ev.data ?? []) as Array<{ id: string; title: string; type: EventType; mode: EventMode; starts_at: string }>).map((e) => ({
+    ...evRows.map((e) => ({
       kind: 'event' as const,
       id: e.id,
       title: e.title,
@@ -54,7 +68,7 @@ export async function loadReminderData(): Promise<ReminderData> {
       mode: e.mode,
       to: `/host/events/${e.id}`,
     })),
-    ...((items.data ?? []) as CalendarItem[]).map((c) => ({
+    ...itemRows.map((c) => ({
       kind: 'item' as const,
       id: c.id,
       title: c.title,
@@ -65,7 +79,7 @@ export async function loadReminderData(): Promise<ReminderData> {
     })),
   ];
   const overrides: Record<string, ReminderOverride> = {};
-  for (const o of (ov.data ?? []) as Array<{ target_kind: 'event' | 'item'; target_id: string; dday_offsets: number[] | null; annual_offsets: number[] | null; lunar: boolean }>) {
+  for (const o of ovRows) {
     overrides[`${o.target_kind}:${o.target_id}`] = { dday: o.dday_offsets, annual: o.annual_offsets, lunar: o.lunar };
   }
   return {
