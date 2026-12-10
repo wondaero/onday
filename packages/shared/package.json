@@ -13,5 +13,8 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "korean-lunar-calendar": "0.4.0"
   }
 }

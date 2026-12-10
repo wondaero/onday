@@ -62,7 +62,7 @@ export function EventDetailPage() {
   const isOwner = !supabase || ev.owner_id === session?.user.id;
   const started = Date.parse(ev.starts_at) <= Date.now();
   const photo = ev.mode === 'celebration' && <CoverPhotoCard ev={ev} started={started} />;
-  const reminderTarget = { kind: 'event' as const, id: ev.id, title: ev.title, date: kstDateKey(ev.starts_at) };
+  const reminderTarget = { kind: 'event' as const, id: ev.id, title: ev.title, date: kstDateKey(ev.starts_at), eventType: ev.type };
   const recordEvent: RecordEvent = { id: ev.id, type: ev.type, date: kstDateKey(ev.starts_at), title: ev.title };
   // 계좌가 하나도 없으면 기록용(지난 행사): 하객 링크·QR 없이 받은 기록만
   if (ev.sides.length === 0)

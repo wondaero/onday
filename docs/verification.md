@@ -141,6 +141,15 @@
 - 달력이 내 경조사에서 받은 기록을 날짜에 한 건씩 띄우던 문제도 함께 없앰 (실제 서버 데이터에서만 드러났을 문제).
 - 확인 못 함: PostgREST `or=(direction.eq.given,event_id.is.null)` 필터를 실제 서버에서 브라우저로 호출해 보지 못함(이 작업 환경은 *.supabase.co 접속 불가). PostgREST 문서의 문법대로 썼다. 로그인 연결 뒤 확인.
 
+## 17. Supabase 새 API 키 — 실제 요청으로 확인 (2026-12-10)
+
+공식 문서(supabase.com/docs/guides/api/api-keys)는 이 세션에서 처음에 접속이 막혀 읽지 못했다. 아래는 스테이징에 직접 보낸 요청 결과(사실)다.
+- 관리 API: 예전 HS256 JWT secret `revoked`(2026-12-07 13:41 UTC), 서명 키는 ES256 하나. 예전 API 키 `enabled: false`.
+- 예전 anon·service_role 키: `/rest/v1/rpc/ping`, `/auth/v1/settings` 모두 401 `Legacy API keys are disabled`.
+- publishable 키: `apikey`만 / `apikey`+`Authorization: Bearer 같은 값` 모두 200.
+- secret 키: `apikey`만(지금 Worker 방식) 200, `apikey`+`Bearer 같은 값`도 200.
+- 확인 못 함: secret 키를 브라우저 요청에서 막는 조건(문서상 규칙). 개인 접근 토큰 폐기 여부는 관리 API에 목록이 없어 확인 불가(사용자가 삭제했다고 함).
+
 ## 출처
 - 토스 송금 딥링크 (비공식): https://github.com/nemokoala/TossMe , https://github.com/orca-svg/agent-settlement/pull/13
 - 토스 QR 송금 링크 예시: https://techchat.tosspayments.com/m/1331065347226206320
@@ -176,20 +185,14 @@
 - 지금은 앱 안 알림 목록만 있다. 휴대폰 푸시는 Worker cron이 `packages/shared/src/reminders.ts`의 `computeReminders`로 그날 알림을 계산해 보내도록 붙여야 한다 (VAPID 키, push_subscriptions 사용).
 - iOS Safari 웹 푸시는 홈 화면에 추가한 웹앱에서만 된다고 알려져 있음(iOS 16.4+). Apple·WebKit 공식 문서로 다시 확인 필요.
 - (2026-12-07) 연동된 지인이 보낸 '받은 소식'(앱 알림함, `get_my_inbox`)도 지금은 앱을 열어야 보인다. 푸시 발송 서버가 붙으면 `notifications_sent`에 `recipient_profile_id`가 있는 새 행을 보내도록 한다.
-- 음력 기일: 미지원. 장례 일정에 '음력으로 기억' 옵션을 붙이려면 음력↔양력 변환(한국천문연구원 기준 데이터) 라이브러리 검토 필요.
+- 음력 기일 (2026-12-07 구현): `korean-lunar-calendar` 0.4.0 (MIT, 의존성 없음, 한국천문연구원 기준 표 내장, 양력 1000-02-13 ~ 2050-12-31).
+  - 확인됨: 2026 설날 2026-02-17, 2026 추석 2026-09-25, 2025 추석 2025-10-06, 2025 윤6월 1일 = 2025-07-25 와 일치 (`lunar.test.ts`).
+  - 관례(추정·의견): 윤달 기일은 평달 같은 날, 없는 30일은 29일로. 집안마다 다를 수 있다.
+  - 주의: 기일 기준 날짜는 '장례 일정의 날짜'다. 실제 돌아가신 날과 하루 이틀 다를 수 있다 (양력 알림도 같다).
+  - 2050년 뒤 기일은 계산하지 못해 알림이 빠진다. 그 전에 라이브러리 표 갱신을 확인할 것.
 
 ## 11. 연락처 동기화(알 수도 있는 지인) — 확인 못 한 항목 (2026-12-06)
 
 - 웹앱에서 휴대폰 주소록을 읽는 방법은 Contact Picker API(`navigator.contacts.select`)뿐인 것으로 알고 있다: 사용자가 연락처를 직접 골라야 하고, 주소록 전체를 몰래 읽을 수 없으며, Android Chrome 위주이고 iOS Safari는 지원하지 않는다고 알려져 있음.
   이 세션에서 MDN·caniuse에 접속하지 못해 **공식 문서로 확인 못 함** → 만들기 전에 확인할 것.
 - 주소록의 번호를 서버로 올려 가입자와 맞춰 보는 방식은 번호 주인(제3자)의 개인정보를 그 사람 동의 없이 처리하는 것이라 개인정보 보호법상 근거 검토가 필요하다 → **법률 검토 필요**.
-
-## 12. Supabase 키 전환 — 직접 확인한 결과 (2026-12-10)
-
-공식 문서(supabase.com/docs/guides/api/api-keys)는 이 세션에서 접속이 막혀 읽지 못했다. 아래는 스테이징에 실제 요청을 보내 확인한 사실이다.
-- 관리 API: 예전 HS256 JWT secret은 `revoked`(2026-12-07 13:41 UTC), 지금 서명 키는 ES256 하나. 예전 API 키(anon·service_role)는 `enabled: false`.
-- 예전 anon·service_role 키: REST·Auth 모두 401 `Legacy API keys are disabled`.
-- publishable 키: `apikey`만, `apikey`+`Authorization: Bearer 같은 값` 모두 200 (supabase-js가 보내는 방식). Auth `/settings` 200.
-- secret 키: `apikey`+`Authorization: Bearer 같은 값`(Worker `rpc()` 방식) 200 → Worker 코드는 그대로 두고 secret 값만 바꾸면 된다.
-- 배포된 Pages 번들(2026-12-10)은 이미 publishable 키를 쓴다(저장소 Variables로 추정).
-- **확인 못 함**: secret 키를 브라우저 요청에서 막는 규칙의 정확한 조건, Supabase 개인 접근 토큰 폐기 여부(관리 API에 목록 조회가 없음).

@@ -13,7 +13,7 @@
   "vars": {
     "SUPABASE_URL": ""
   },
-  // 비밀값은 `wrangler secret put SUPABASE_SERVICE_ROLE_KEY` 등으로 넣는다 (README 참고).
+  // 비밀값은 `wrangler secret put SUPABASE_SECRET_KEY`(sb_secret_…) 등으로 넣는다 (README 참고).
   "triggers": {
     // Supabase 무료 플랜 일시정지 방지: 매일 1회 가벼운 요청 (UTC 03:17)
     "crons": ["17 3 * * *"]

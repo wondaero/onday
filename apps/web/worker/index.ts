@@ -8,7 +8,8 @@ import { parseAmount } from '@onday/shared';
 
 export interface Env {
   SUPABASE_URL: string;
-  SUPABASE_SERVICE_ROLE_KEY: string;
+  /** Supabase 비밀 키(sb_secret_…). RLS를 건너뛰는 서버 전용 키 */
+  SUPABASE_SECRET_KEY: string;
   IP_HASH_SALT: string;
 }
 
@@ -41,8 +42,9 @@ async function rpc(env: Env, fn: string, args: Record<string, unknown>): Promise
   return fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
     method: 'POST',
     headers: {
-      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-      authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      // 새 비밀 키는 JWT가 아니라 apikey 헤더에만 넣는다 (Authorization: Bearer로 보내면 Invalid JWT로 거절될 수 있음).
+      // Supabase가 이 키를 service_role 권한으로 바꿔 준다. 공식 문서: getting-started/api-keys
+      apikey: env.SUPABASE_SECRET_KEY,
       'content-type': 'application/json',
     },
     body: JSON.stringify(args),

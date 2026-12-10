@@ -61,11 +61,16 @@
   --radius: 14px;
   --radius-lg: 22px;
   --radius-pill: 999px; /* 알약 모양 배지 */
+  --radius-box: 16px; /* 안내 상자·계좌 상자·QR 틀 */
   --touch-min: 48px;
   --chip-sm-h: 2.5rem; /* 보조 칩(빠른 금액 등) 보이는 높이. 누르는 범위는 --touch-min 유지 */
   --content-max: 560px;
   --tabbar-h: 64px;
+  --text-tab: 0.8125rem; /* 13px: 탭바 아이콘 아래 글자 */
+  --qr-thumb: 112px;
+  --cal-dot: 8px; /* 달력 점: 6px은 부모 세대가 알아보기 어렵다 */
   --shadow-card: 0 2px 10px rgba(70, 52, 30, 0.035), 0 8px 24px rgba(70, 52, 30, 0.03);
+  --shadow-tabbar: 0 -2px 14px rgba(70, 52, 30, 0.05);
 }
 
 /* ── 축하 모드 (기본) */
@@ -75,7 +80,7 @@
   --color-page-glow: radial-gradient(120% 420px at 50% 0%, rgba(240, 234, 222, 0.65) 0%, rgba(250, 247, 240, 0) 100%);
   --color-surface: var(--brand-hanji-0); /* 카드·입력칸·상단 바: 순백 대신 따뜻한 흰색 (한지 바탕과 어울리게) */
   --color-surface-muted: var(--brand-hanji-200);
-  --color-topbar: rgba(250, 247, 240, 0.94);
+  --color-topbar: var(--brand-hanji-50);
   --color-tabbar: var(--brand-hanji-0);
   --color-text: var(--brand-ink-900);
   --color-text-muted: var(--brand-ink-600);
@@ -106,6 +111,10 @@
 
 /* ── 조의 모드: 회색 톤만. 브랜드 색·포인트 색 사용 금지 */
 [data-mode='condolence'] {
+  --radius-lg: 16px;
+  --radius-box: 12px;
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.03);
+  --shadow-tabbar: 0 -2px 14px rgba(0, 0, 0, 0.05);
   --color-bg: var(--gray-50);
   --color-page-glow: none;
   --color-surface: var(--white);
@@ -153,4 +162,6 @@ html[data-text='large'] {
   --text-2xl: 2.125rem; /* 34px */
   --touch-min: 52px;
   --chip-sm-h: 2.75rem;
+  --text-tab: 0.9375rem;
+  --cal-dot: 9px;
 }

@@ -90,10 +90,6 @@ a {
   padding: var(--space-5);
   margin-bottom: var(--space-4);
 }
-[data-mode='condolence'] .card {
-  border-radius: 16px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
-}
 .card > :last-child {
   margin-bottom: 0;
 }
@@ -140,7 +136,7 @@ a {
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius);
   /* 보조 버튼: 짙은 테두리 대신 따뜻한 한지 면 + 먹색 글자. 조의 모드는 옅은 회색 면 */
-  border: var(--line) solid transparent;
+  border: var(--line) solid var(--color-border-chip);
   background: var(--color-btn-secondary-bg);
   color: var(--color-btn-secondary-text);
   font: inherit;
@@ -213,7 +209,6 @@ a {
 /* 옅은 면(.notice, .account-box) 안의 일반 보조 버튼은 따뜻한 흰색으로 구분 */
 .notice .btn:not(.btn-primary):not(.btn-ghost):not(.btn-soft):not(.btn-danger) {
   background: var(--color-surface);
-  border-color: var(--color-border);
 }
 
 /* 소셜 로그인 버튼은 각 서비스 가이드 색을 쓰고, 브랜드 버튼과 섞이지 않게 별도 클래스로 둔다 */
@@ -441,8 +436,6 @@ textarea.input {
   justify-content: space-between;
   padding: var(--space-3) var(--space-4);
   background: var(--color-topbar);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--color-border);
 }
 .topbar .brand {
@@ -467,10 +460,8 @@ textarea.input {
   display: flex;
   gap: var(--space-1);
   padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
-  box-shadow: 0 -2px 14px rgba(70, 52, 30, 0.05);
+  box-shadow: var(--shadow-tabbar);
   background: var(--color-tabbar);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   border-top: 1px solid var(--color-border);
 }
 .tabbar a {
@@ -485,13 +476,10 @@ textarea.input {
   border-radius: var(--radius);
   text-decoration: none;
   color: var(--color-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-tab);
   font-weight: 500;
   line-height: 1.2;
   transition: background-color 0.15s, color 0.15s;
-}
-html[data-text='large'] .tabbar a {
-  font-size: 0.9375rem;
 }
 .tabbar .tab-icon {
   flex: none;
@@ -516,27 +504,20 @@ html[data-text='large'] .tabbar a {
 /* 안내 상자: 경고판 같은 좌측 굵은 막대 대신 부드러운 둥근 면 */
 .notice {
   padding: var(--space-4);
-  border-radius: 16px;
+  border-radius: var(--radius-box);
   background: var(--color-accent-soft);
   margin-bottom: var(--space-4);
 }
-[data-mode='condolence'] .notice {
-  border-radius: 12px;
+/* 꼭 읽어야 하는 경고: 일반 안내와 구분되게 왼쪽 포인트 선 (조의 모드는 accent가 회색이라 자동으로 회색) */
+.notice-warn {
+  border-left: 4px solid var(--color-accent);
 }
 
 /* 하객 계좌 상자: 안내 박스와 구분되는 포근한 한지 면 */
 .account-box {
   padding: var(--space-4);
-  border-radius: 16px;
+  border-radius: var(--radius-box);
   background: var(--color-surface-muted);
-}
-[data-mode='condolence'] .account-box {
-  border-radius: 12px;
-}
-[data-mode='condolence'] .account-box .btn-soft {
-  background: var(--color-surface);
-  border-color: var(--color-border-chip);
-  color: var(--color-text);
 }
 .account-number {
   margin: 0 0 var(--space-1);
@@ -548,11 +529,11 @@ html[data-text='large'] .tabbar a {
 
 /* QR 미리보기 프레임 */
 .qr-thumb {
-  width: 112px;
-  height: 112px;
+  width: var(--qr-thumb);
+  height: var(--qr-thumb);
   flex: none;
-  padding: 6px;
-  border-radius: 16px;
+  padding: var(--space-1);
+  border-radius: var(--radius-box);
   background: var(--color-surface-muted);
   border: 1px solid var(--color-border);
 }
@@ -641,18 +622,18 @@ html[data-text='large'] .tabbar a {
   color: inherit !important;
 }
 .cal-cell[aria-pressed='true'] .cal-dots i {
-  background: var(--color-on-primary) !important;
+  box-shadow: 0 0 0 1.5px var(--color-on-primary);
 }
 .cal-dots {
   display: flex;
   gap: 3px;
-  min-height: 7px;
+  min-height: var(--cal-dot);
 }
 .cal-dots i,
 .cal-legend {
   display: inline-block;
-  width: 6px;
-  height: 6px;
+  width: var(--cal-dot);
+  height: var(--cal-dot);
   border-radius: 50%;
 }
 

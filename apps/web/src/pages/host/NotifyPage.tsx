@@ -76,6 +76,12 @@ export function NotifyPage() {
     return { event: ev.data as OndayEvent, sides: (sd.data ?? []) as SideOpt[] };
   }, [id]);
   const groupsQ = useQuery(fetchNotifyGroups, []);
+  // 알림 보내기 권한: 최초 등록자는 늘, 공동 관리자는 수락 때 받은 경우만 (DB도 같은 함수로 막는다). 예시는 ?perm=none으로 권한 없는 화면
+  const permQ = useQuery(async () => {
+    if (!supabase) return params.get('perm') !== 'none';
+    const { data: ok, error } = await supabase.rpc('member_can', { p_event_id: id, p_perm: 'notify' });
+    return error ? true : !!ok; // 확인하지 못하면 막지 않는다 (보낼 때 DB가 막는다)
+  }, [id]);
   useEventMode(data?.event.mode);
 
   const [sel, setSel] = useState<Selection>(emptySelection);
@@ -92,7 +98,7 @@ export function NotifyPage() {
   const groups = groupsQ.data?.groups ?? [];
   const count = pickedCount(sel, groups) + extra.length;
 
-  if (!data || !groupsQ.data) return <p className="page muted">불러오는 중…</p>;
+  if (!data || !groupsQ.data || permQ.data === undefined) return <p className="page muted">불러오는 중…</p>;
   const condolence = data.event.mode === 'condolence';
 
   async function selectPreviousList() {
@@ -176,6 +182,18 @@ export function NotifyPage() {
       people={unlinked}
     />
   );
+
+  if (!permQ.data)
+    return (
+      <main className="page">
+        <h1>알리기</h1>
+        <p className="notice">
+          이 행사의 <b>알림 보내기 권한</b>이 없어요. 앱 알림은 최초 등록자나 권한을 받은 분만 보낼 수 있어요. 필요하면 최초 등록자께 권한을 부탁해 주세요.
+        </p>
+        <p className="small muted">아래 링크는 누구나 보낼 수 있어요. 카카오톡 단체방이나 문자로 보내 주세요.</p>
+        {shareBox}
+      </main>
+    );
 
   if (step === 'confirm')
     return (

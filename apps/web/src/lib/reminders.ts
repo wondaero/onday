@@ -42,7 +42,7 @@ export async function loadReminderData(): Promise<ReminderData> {
     supabase.from('events').select('id, title, type, mode, starts_at'),
     supabase.from('calendar_items').select('*'),
     supabase.from('reminder_prefs').select('dday_offsets, annual_offsets').maybeSingle(),
-    supabase.from('reminder_overrides').select('target_kind, target_id, dday_offsets, annual_offsets'),
+    supabase.from('reminder_overrides').select('target_kind, target_id, dday_offsets, annual_offsets, lunar'),
   ]);
   const targets: ReminderTarget[] = [
     ...((ev.data ?? []) as Array<{ id: string; title: string; type: EventType; mode: EventMode; starts_at: string }>).map((e) => ({
@@ -65,8 +65,8 @@ export async function loadReminderData(): Promise<ReminderData> {
     })),
   ];
   const overrides: Record<string, ReminderOverride> = {};
-  for (const o of (ov.data ?? []) as Array<{ target_kind: 'event' | 'item'; target_id: string; dday_offsets: number[] | null; annual_offsets: number[] | null }>) {
-    overrides[`${o.target_kind}:${o.target_id}`] = { dday: o.dday_offsets, annual: o.annual_offsets };
+  for (const o of (ov.data ?? []) as Array<{ target_kind: 'event' | 'item'; target_id: string; dday_offsets: number[] | null; annual_offsets: number[] | null; lunar: boolean }>) {
+    overrides[`${o.target_kind}:${o.target_id}`] = { dday: o.dday_offsets, annual: o.annual_offsets, lunar: o.lunar };
   }
   return {
     targets,
@@ -89,9 +89,10 @@ export async function savePrefs(p: ReminderPrefs): Promise<boolean> {
   return !error;
 }
 
-/** o가 null이면 따로 설정을 지워 기본값을 따르게 한다 */
+/** o가 null이면(또는 칸이 모두 기본값이고 음력도 아니면) 따로 설정을 지워 기본값을 따르게 한다 */
 export async function saveOverride(t: Pick<ReminderTarget, 'kind' | 'id'>, o: ReminderOverride | null): Promise<boolean> {
   const key = targetKey(t);
+  if (o && o.dday === null && o.annual === null && !o.lunar) o = null;
   if (!supabase) {
     if (o) demoOverrides[key] = o;
     else delete demoOverrides[key];
@@ -110,6 +111,7 @@ export async function saveOverride(t: Pick<ReminderTarget, 'kind' | 'id'>, o: Re
     target_id: t.id,
     dday_offsets: o.dday,
     annual_offsets: o.annual,
+    lunar: !!o.lunar,
     updated_at: new Date().toISOString(),
   });
   return !error;
@@ -127,10 +129,12 @@ export async function loadTargetReminder(t: Pick<ReminderTarget, 'kind' | 'id'>)
   if (!supabase) return { prefs: demoPrefs, override: demoOverrides[targetKey(t)] ?? null };
   const [prefs, ov] = await Promise.all([
     supabase.from('reminder_prefs').select('dday_offsets, annual_offsets').maybeSingle(),
-    supabase.from('reminder_overrides').select('dday_offsets, annual_offsets').match({ target_kind: t.kind, target_id: t.id }).maybeSingle(),
+    supabase.from('reminder_overrides').select('dday_offsets, annual_offsets, lunar').match({ target_kind: t.kind, target_id: t.id }).maybeSingle(),
   ]);
   return {
     prefs: prefs.data ? { dday: prefs.data.dday_offsets as number[], annual: prefs.data.annual_offsets as number[] } : { ...DEFAULT_REMINDER_PREFS },
-    override: ov.data ? { dday: ov.data.dday_offsets as number[] | null, annual: ov.data.annual_offsets as number[] | null } : null,
+    override: ov.data
+      ? { dday: ov.data.dday_offsets as number[] | null, annual: ov.data.annual_offsets as number[] | null, lunar: !!ov.data.lunar }
+      : null,
   };
 }
