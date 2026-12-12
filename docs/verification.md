@@ -150,6 +150,18 @@
 - secret 키: `apikey`만(지금 Worker 방식) 200, `apikey`+`Bearer 같은 값`도 200.
 - 확인 못 함: secret 키를 브라우저 요청에서 막는 조건(문서상 규칙). 개인 접근 토큰 폐기 여부는 관리 API에 목록이 없어 확인 불가(사용자가 삭제했다고 함).
 
+## 18. 카카오 전화번호·연령대 동의항목 권한 신청 (2026-12-12, 공식 문서 확인)
+
+출처: developers.kakao.com/docs/ko/kakaologin/prerequisite('개인정보 동의항목 추가 기능 신청', '심사 체크리스트'), /docs/ko/app-setting/app('추가 기능 신청', '개인 개발자 비즈 앱 전환'), /docs/ko/kakaologin/utilize(동의항목 목록).
+- 경로: [앱] > [추가 기능 신청] → [신청 자격 확인](오너/에디터, 본인인증, 비즈 앱) → [비즈니스 정보] 심사 → [개인정보 동의항목] [신청].
+- 입력: 항목별 동의 단계(필수/선택), 회원가입 링크, 개인정보 처리방침 URL, 회원가입 화면 자료(JPG·PNG·PDF 1개, 20MB, 가입→로그인→탈퇴 전체 동선, 개인정보가 보이면 즉시 반려), 항목별 수집 사유.
+- 처리방침에 수집 목적·항목·필수/선택을 적어야 하고 신청 내용과 일치해야 한다. 소셜 로그인만 있는 서비스는 처리방침 기준으로 심사. 심사 영업일 3~5일, 반려 시 보완 후 재신청.
+- phone_number: '카카오톡에 등록된 전화번호', '카카오계정으로 수집 후 제공' 설정 불가(카카오톡 미사용자는 못 받음). age_range: 한국 나이 기준 '14세 미만, 14세 이상, 20대…'.
+- **확인 못 함**: 개인 개발자 비즈 앱(사업자 정보 없음)이 [비즈니스 정보] 심사와 전화번호 권한을 받을 수 있는지. 문서에 '비즈니스 정보가 필요한 추가 기능'이라는 말은 있으나 전화번호가 해당하는지 명시가 없다 → 콘솔 [신청 자격 확인]에서 실제로 확인.
+- **Supabase 쪽 (supabase/auth `internal/api/provider/kakao.go` 확인)**: 기본 scope는 `account_email, profile_image, profile_nickname`, 추가 scope는 뒤에 붙는다. 사용자 정보는 id·닉네임·프로필 사진·이메일만 읽고 `phone_number`·`age_range`는 버린다(원본 응답을 저장하지 않음).
+  → 권한을 받아도 지금 코드로는 번호가 들어오지 않는다. 로그인 직후 `session.provider_token`(DB에 저장되지 않음, Supabase가 갱신하지 않음)으로 서버(Worker 등)가 `kapi.kakao.com/v2/user/me`를 불러 번호를 확인해 저장해야 한다.
+  클라이언트 `signInWithOAuth({ options: { scopes } })`가 이 추가 scope로 전달되는지는 공유 코드를 읽지 못해 **확인 못 함**(추정: 전달됨).
+
 ## 출처
 - 토스 송금 딥링크 (비공식): https://github.com/nemokoala/TossMe , https://github.com/orca-svg/agent-settlement/pull/13
 - 토스 QR 송금 링크 예시: https://techchat.tosspayments.com/m/1331065347226206320
