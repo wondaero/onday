@@ -6,6 +6,7 @@ import { useAuth } from '../../lib/auth';
 import { useQuery } from '../../lib/useQuery';
 import { GroupSelect } from '../../components/GroupSelect';
 import { ContactPickerSheet, fetchMyGroups, findSameName, type ContactLite } from '../../components/ContactPicker';
+import { AmountInput } from '../../components/AmountInput';
 
 /** 어떻게 냈는지. 앞으로 있을 일정은 미리 보내는 것이므로 계좌 이체뿐 */
 export type GiveMethod = 'transfer' | 'in_person' | 'other';
@@ -17,7 +18,6 @@ const GIVE_METHODS: Array<{ value: GiveMethod; label: string }> = [
 ];
 /** 입력칸 표시: 숫자만 남겨 세 자리마다 쉼표 (최대 10억 미만) */
 const digitsOnly = (v: string) => v.replace(/\D/g, '').replace(/^0+/, '').slice(0, 9);
-const withCommas = (d: string) => (d ? Number(d).toLocaleString('ko-KR') : '');
 
 /**
  * 지인 경조사 적기 (별도 화면, /host/calendar/new?date=YYYY-MM-DD)
@@ -328,12 +328,10 @@ export function GoingFormPage() {
                     </button>
                   )}
                 </div>
-                <input
+                <AmountInput
                   id="give-amount"
-                  className="input"
-                  inputMode="numeric"
-                  value={withCommas(amountText)}
-                  onChange={(e) => (setAmountText(digitsOnly(e.target.value)), setError(null))}
+                  value={amountText}
+                  onChange={(v) => (setAmountText(digitsOnly(v)), setError(null))}
                   placeholder="100,000"
                 />
                 <div className="chips give-quick">

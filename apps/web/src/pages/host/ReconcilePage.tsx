@@ -6,6 +6,7 @@ import { useQuery } from '../../lib/useQuery';
 import { useAuth } from '../../lib/auth';
 import { useEventMode } from '../../lib/theme';
 import { demoReconcile } from '../../lib/demo';
+import { AmountInput } from '../../components/AmountInput';
 
 /**
  * 받은 기록 확인 (온데이는 계좌와 연결돼 있지 않다 → 통장 입금 내역과 눈으로 맞춰 본다)
@@ -378,7 +379,7 @@ function ManualAdd({ sides, onAdd }: { sides: EventSide[]; onAdd: (row: ManualRo
       </label>
       <label className="field">
         <span>금액</span>
-        <input className="input" inputMode="numeric" value={amountText} onChange={(e) => setAmountText(e.target.value)} />
+        <AmountInput value={amountText} onChange={setAmountText} />
       </label>
       {sides.length > 1 && (
         <label className="field">

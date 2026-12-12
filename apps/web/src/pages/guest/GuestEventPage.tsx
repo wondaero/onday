@@ -8,6 +8,7 @@ import { useEventMode } from '../../lib/theme';
 import { useAuth } from '../../lib/auth';
 import { EventInfo } from '../../components/EventInfo';
 import { photoUrl } from '../../lib/photo';
+import { AmountInput } from '../../components/AmountInput';
 
 type Side = PublicEvent['sides'][number];
 
@@ -251,11 +252,9 @@ function RecordSection({ event, slug, side, terms }: { event: PublicEvent; slug:
         <span>
           {method === 'in_person' ? '봉투에 넣은 금액' : '보내신 금액'}<b className="req">*</b>
         </span>
-        <input
-          className="input"
-          inputMode="numeric"
-          value={amount ? amount.toLocaleString('ko-KR') : ''}
-          onChange={(e) => setAmountText(e.target.value)}
+        <AmountInput
+          value={amountText}
+          onChange={setAmountText}
           placeholder="예: 100,000"
         />
         {amount ? <small className="muted">{formatWon(amount)}</small> : null}

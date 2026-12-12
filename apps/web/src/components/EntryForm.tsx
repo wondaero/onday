@@ -8,6 +8,7 @@ import { MERGE_NOTE_MAX, MERGE_NOTE_SAME_PHONE, fillPhone, findPersonByPhone, se
 import { useDebounced } from '../lib/useDebounced';
 import { useQuery } from '../lib/useQuery';
 import { Sheet } from './Sheet';
+import { AmountInput } from './AmountInput';
 
 /** 번호는 같은데 이름이 다를 때: 같은 분(그 지인에 합치기 + 메모) / 다른 분(따로 저장) */
 type SamePhoneChoice = { same: true; note: string } | { same: false };
@@ -247,12 +248,10 @@ export function EntryForm({
 
       <label className="field">
         <span>금액</span>
-        <input
-          className="input"
-          inputMode="numeric"
+        <AmountInput
           value={amountUnknown ? '' : amountText}
           disabled={amountUnknown}
-          onChange={(e) => setAmountText(e.target.value)}
+          onChange={setAmountText}
           placeholder={amountUnknown ? '금액 모름' : '예: 10만'}
         />
         <div className="chips" style={{ marginTop: 'var(--space-2)' }}>
