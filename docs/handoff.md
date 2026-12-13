@@ -226,6 +226,8 @@
 2. **Worker 배포**
    - 배포됐는지 확인하지 못했다(이 작업 환경은 Cloudflare에 접근할 수 없다). 사용자가 Cloudflare 대시보드에서 확인한다.
    - 코드는 새 비밀 키에 맞췄다: 환경 변수 `SUPABASE_SECRET_KEY`(`sb_secret_…`), **`apikey` 헤더에만** 넣는다(새 키는 JWT가 아니라 `Authorization: Bearer`로 보내면 거절될 수 있음. 공식 문서 api-keys).
+   - (2026-12-13) Cloudflare 계정 생성, Worker `onday`를 GitHub에 연결함(Workers Builds). 설정: Production branch `main`, Root directory `/apps/web`, Build `pnpm install --frozen-lockfile && pnpm run build:cf`, Deploy `npx wrangler deploy`, Preview builds 끔. GitHub 앱 권한은 onday 저장소만.
+   - 주의: GitHub 저장소의 기본 브랜치가 옛 `claude/onday-repository-p82qnu`(12-07)다. Cloudflare가 처음에 그 브랜치를 잡아 빌드가 실패했다. 새 세션도 그 브랜치에서 시작할 수 있으니 `main`을 먼저 받는다(기본 브랜치 변경은 사용자 결정 대기).
    - 배포 순서는 `README.md` '배포': `wrangler secret put SUPABASE_SECRET_KEY`·`IP_HASH_SALT`, `vars.SUPABASE_URL`, 빌드 변수 `VITE_SUPABASE_URL`·`VITE_SUPABASE_ANON_KEY`(publishable)·`VITE_SITE_ORIGIN`. 비밀 키는 사용자가 직접 넣고 채팅에 붙이지 않는다.
    - 정적 미리보기에서는 `VITE_STATIC_PREVIEW`로 저장하지 않고 성공 처리한다.
 3. **휴대폰 푸시 알림**
