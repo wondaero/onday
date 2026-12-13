@@ -2,6 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "onday",
   "main": "worker/index.ts",
+  // onday.eofhdnjs.workers.dev 주소를 켠다 (사용자 도메인을 붙이기 전까지 이 주소가 실제 서비스 주소)
+  "workers_dev": true,
   "compatibility_date": "2026-12-01",
   "assets": {
     // vite build 결과물. 매칭되는 파일이 없으면 index.html을 200으로 돌려준다 (SPA 라우팅).

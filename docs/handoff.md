@@ -183,6 +183,7 @@
 
 | 커밋 | 내용 |
 |---|---|
+| (CF 주소) | Cloudflare 첫 배포 성공(main). 주소 `https://onday.eofhdnjs.workers.dev`: `workers_dev: true`로 켬, `VITE_SITE_ORIGIN`을 `build:cf`에 넣음. 남은 것: Worker 비밀값 2개(사용자), Supabase·카카오에 새 주소 등록 |
 | (CF 준비) | Cloudflare 배포 준비: `wrangler.jsonc` `SUPABASE_URL` 채움, `build:cf` 스크립트(공개 값 내장). 로컬에서 `build:cf`+`wrangler deploy --dry-run` 통과. 사용자 Cloudflare 가입(2026-12-13), 이메일 인증 대기 |
 | (금액 콤마) | 금액 입력칸 공통 부품 `components/AmountInput.tsx`: 적는 동안 천 단위 콤마, 중간 수정 시 커서 유지, '10만'처럼 한글 단위는 그대로. 기록·받은 내역 확인·다녀온 곳·하객 화면 4곳 |
 | (카카오 권한) | 카카오 동의항목 권한 신청 절차·Supabase가 전화번호를 넘기지 않는 문제 확인 (`verification.md` 18) |
