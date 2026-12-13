@@ -137,9 +137,10 @@ VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... pnpm run deploy   # `pnpm deplo
 
 GitHub 연결 자동 배포 (Cloudflare 대시보드 → Workers & Pages → 저장소 가져오기):
 - Root directory: `apps/web`
-- Build command: `pnpm install --frozen-lockfile && pnpm build`
+- Build command: `pnpm install --frozen-lockfile && pnpm run build:cf` (`build:cf`가 공개 값(Supabase 주소·publishable 키·카카오 JS 키)을 넣는다. 비밀값은 넣지 않는다)
 - Deploy command: `pnpm exec wrangler deploy`
-- 빌드 변수: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SITE_ORIGIN`
+- 빌드 변수: `VITE_SITE_ORIGIN`(배포 주소, 링크 미리보기 이미지용)만. Worker 이름은 `wrangler.jsonc`의 `name`(`onday`)과 같아야 빌드가 된다(Cloudflare 문서)
+- Worker 비밀값(Settings → Variables and Secrets): `SUPABASE_SECRET_KEY`(`sb_secret_…`), `IP_HASH_SALT`. `SUPABASE_URL`은 `wrangler.jsonc`에 있다
 - 대시보드 메뉴 이름과 필드 이름은 바뀔 수 있다. 연결할 때 Cloudflare 문서(Workers Builds)를 기준으로 맞출 것.
 
 ## 미리보기 (GitHub Pages)

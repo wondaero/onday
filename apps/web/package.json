@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "pnpm build && wrangler dev",
     "deploy": "pnpm build && wrangler deploy",
+    "build:cf": "VITE_SUPABASE_URL=https://apaxlwlqhlcziblnyvbs.supabase.co VITE_SUPABASE_ANON_KEY=sb_publishable_CIi_g-yAlxvZuUWxRw8VzQ_aIzL57wM VITE_KAKAO_JS_KEY=9a5a2fa71e868c59440382803fe0eb57 VITE_SHOW_DEV=true pnpm build",
     "typecheck": "tsc -b",
     "cf-typegen": "wrangler types worker/worker-configuration.d.ts"
   },

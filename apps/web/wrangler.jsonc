@@ -11,7 +11,7 @@
     "run_worker_first": ["/api/*"]
   },
   "vars": {
-    "SUPABASE_URL": ""
+    "SUPABASE_URL": "https://apaxlwlqhlcziblnyvbs.supabase.co"
   },
   // 비밀값은 `wrangler secret put SUPABASE_SECRET_KEY`(sb_secret_…) 등으로 넣는다 (README 참고).
   "triggers": {
