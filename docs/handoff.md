@@ -12,7 +12,6 @@
 
 | # | 할 일 | 누가 | 자세히 |
 |---|---|---|---|
-| 0 | **스테이징에 마이그레이션 `20261215000000_thanks_and_yearly` 적용 후 `main` 반영**. 2026-12-15 관리 API가 401(접근 토큰 무효)이라 못 함. 사용자가 Supabase 대시보드 SQL 편집기에서 파일 내용 + `insert into supabase_migrations.schema_migrations(version,name) values ('20261215000000','thanks_and_yearly');` 실행, 또는 Supabase 연결을 다시 해 주면 AI가 적용. 적용 전에 main에 올리면 받은 내역 목록·한 해 정리가 깨진다 | **사용자**(대시보드 또는 연결) + AI(main push) | 아래 최근 커밋 (벤치마킹) |
 | 1 | 카카오 로그인은 **완료**(2026-12-09 휴대폰 시험 성공). 남은 것: [추가 기능 신청]으로 **전화번호·연령대 동의항목 권한** 신청. 절차·제출물은 `verification.md` 18. **처리방침 빈칸(4번)을 먼저 채워야 한다**(처리방침 URL 기준 심사). 승인돼도 Supabase가 번호를 넘기지 않아 `provider_token`으로 서버가 받아 오는 코드가 필요(AI, Worker 배포 뒤). 카톡 공유 버튼은 실제 공유 시험만 남음 | **사용자**(신청) + AI(신청 문구·코드) | 5-4-1 |
 | 2 | Worker 배포: Cloudflare 계정에서 배포하고 비밀 키 넣기 (코드는 새 키 방식으로 고쳐 둠) | **사용자**(Cloudflare·키) + AI(안내) | 5-4-2 |
 | 3 | 실제 흐름 점검: 행사 만들기 → 공유 → 하객 기록 → 대조 확인 (1·2 뒤) | AI, 마지막에 사용자가 휴대폰으로 | 5-4-4 |
@@ -184,7 +183,7 @@
 
 | 커밋 | 내용 |
 |---|---|
-| (벤치마킹) | 경조사노트 벤치마킹 3가지: ① 받은 내역 '감사 인사' 체크(`ledger_entries.thanked_at`, '인사 안 한 분만' 거르기, 남은 수) ② 지인 시트 '보낸/받은 마음' 차이 카드(사실만, 추천·평가 없음) ③ 메뉴 '한 해 정리'(`/host/stats`, RPC `my_ledger_yearly`, 본인 장부만, 해·종류별). 금액 추천·앱 잠금·N년 전은 넣지 않음 |
+| (벤치마킹) | 경조사노트 벤치마킹 3가지: ① 받은 내역 '감사 인사' 체크(`ledger_entries.thanked_at`, '인사 안 한 분만' 거르기, 남은 수) ② 지인 시트 '보낸/받은 마음' 차이 카드(사실만, 추천·평가 없음) ③ 메뉴 '한 해 정리'(`/host/stats`, RPC `my_ledger_yearly`, 본인 장부만, 해·종류별). 금액 추천·앱 잠금·N년 전은 넣지 않음. 스테이징 적용 완료(2026-12-15, Supabase 커넥터) |
 | (CF 비밀값) | Supabase Auth 허용 주소에 `https://onday.eofhdnjs.workers.dev/**` 추가(관리 API). Worker 비밀값 `SUPABASE_SECRET_KEY`·`IP_HASH_SALT`는 사용자가 대시보드에서 넣음. **빌드용(Build) 칸이 아니라 위쪽 Variables and Secrets(런타임)에 넣어야 한다.** 확인: 없는 slug로 `/api/guest/contributions` → `not_found`(404)면 정상, `server_error`(502)면 비밀값 미적용 |
 | (CF 주소) | Cloudflare 첫 배포 성공(main). 주소 `https://onday.eofhdnjs.workers.dev`: `workers_dev: true`로 켬, `VITE_SITE_ORIGIN`을 `build:cf`에 넣음. 남은 것: Worker 비밀값 2개(사용자), Supabase·카카오에 새 주소 등록 |
 | (CF 준비) | Cloudflare 배포 준비: `wrangler.jsonc` `SUPABASE_URL` 채움, `build:cf` 스크립트(공개 값 내장). 로컬에서 `build:cf`+`wrangler deploy --dry-run` 통과. 사용자 Cloudflare 가입(2026-12-13), 이메일 인증 대기 |
