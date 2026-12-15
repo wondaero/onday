@@ -375,7 +375,7 @@ textarea.input {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: var(--space-1);
   padding: 0;
   border: 0;
   background: none;
@@ -582,7 +582,7 @@ textarea.input {
 .cal-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 2px;
+  gap: var(--space-1);
 }
 .cal-dow {
   text-align: center;
@@ -1044,7 +1044,7 @@ textarea.input {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-1);
 }
 /* 지난 알림은 흐리게. 할 일(마음 적기)이 남은 줄은 또렷하게 */
 .reminder-list.is-past li:not(:has(.badge-todo)) {
@@ -1804,4 +1804,71 @@ a.row-main {
   border: var(--line) solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-surface);
+}
+
+/* 받은 마음: 감사 인사 체크 (사람마다) */
+.thanks-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin: var(--space-3) 0 var(--space-2);
+}
+.thanks-toggle {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.thanks-box {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-weight: 700;
+  line-height: 1;
+}
+.thanks-label {
+  font-size: var(--text-tab);
+}
+.thanks-toggle[aria-pressed='true'] {
+  color: var(--color-primary);
+}
+.thanks-toggle[aria-pressed='true'] .thanks-box {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary, var(--color-surface));
+}
+
+/* 한 해 정리: 종류별 줄 (이름 / 보냄 / 받음) */
+.stats-types > li {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-1);
+  align-items: start;
+}
+/* 해가 많아도 한 줄: 옆으로 밀어 본다 */
+.stats-years {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  margin: 0 calc(-1 * var(--space-4)) var(--space-3);
+  padding: 0 var(--space-4) var(--space-1);
+  scrollbar-width: none;
+}
+.stats-years .chip {
+  flex: none;
 }

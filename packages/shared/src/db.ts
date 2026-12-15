@@ -105,6 +105,8 @@ export interface LedgerEntry {
   contact_id: string | null;
   /** 받은 기록이 속한 내 경조사. 낸 기록은 null (사람이 단위) */
   event_id: string | null;
+  /** 받은 기록에 감사 인사를 한 때. null = 아직 (내 장부라 나만 본다) */
+  thanked_at?: string | null;
   created_at: string;
 }
 

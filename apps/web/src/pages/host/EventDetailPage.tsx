@@ -158,23 +158,30 @@ export function EventDetailPage() {
  * 이 내 경조사에서 받은 기록 (내 장부). 한 명씩 적기 · 하객 명단 엑셀 올리기.
  * 온데이 하객 신고는 확인하면 여기에 자동으로 들어온다.
  * 합계는 보여 주지 않는다 (행사 전체 합계를 만들지 않는 원칙). 공동 관리자의 기록은 그분 장부에만 있다.
+ * 감사 인사: 사람마다 '인사' 체크 (thanked_at), '인사 안 한 분만' 보기와 남은 인원.
  * 불러오기: 이 행사 기록만 (event_id 인덱스).
  */
 function ReceivedSection({ event }: { event: RecordEvent }) {
   const [q, setQ] = useState('');
   const dq = useDebounced(q.trim());
-  // 'N명'은 찾기 전 첫 쪽 요청에 같이 받는다 (요청을 따로 보내지 않는다. event_id 인덱스로 세서 0.3ms 안팎)
+  const [onlyLeft, setOnlyLeft] = useState(false); // 감사 인사 안 한 분만
+  // 'N명'과 '인사 남은 N명'은 찾기 전 첫 쪽 요청 때 같이 센다 (event_id 인덱스)
   const [total, setTotal] = useState<number>();
+  const [left, setLeft] = useState<number>();
+  const [saveError, setSaveError] = useState(false);
   // 목록은 30건씩 (큰 결혼식은 수백 건). 찾기도 서버에서 (이름·관계·메모)
   const list = usePaged(
     async (from): Promise<LedgerEntry[]> => {
       const term = searchTerm(dq);
       if (!supabase) {
-        const all = DEMO_RECEIVED.filter((e) => !term || `${e.counterpart_name} ${e.group_label ?? ''} ${e.memo ?? ''}`.includes(term));
-        if (from === 0 && !term) setTotal(all.length);
+        const all = DEMO_RECEIVED.filter((e) => (!term || `${e.counterpart_name} ${e.group_label ?? ''} ${e.memo ?? ''}`.includes(term)) && (!onlyLeft || !e.thanked_at));
+        if (from === 0 && !term) {
+          setTotal(DEMO_RECEIVED.length);
+          setLeft(DEMO_RECEIVED.filter((e) => !e.thanked_at).length);
+        }
         return all.slice(from, from + 30);
       }
-      const withCount = from === 0 && !term;
+      const withCount = from === 0 && !term && !onlyLeft;
       let query = supabase
         .from('ledger_entries')
         .select('*', withCount ? { count: 'exact' } : undefined)
@@ -183,14 +190,43 @@ function ReceivedSection({ event }: { event: RecordEvent }) {
         .order('id')
         .range(from, from + 29);
       if (term) query = query.or(`counterpart_name.ilike.*${term}*,group_label.ilike.*${term}*,memo.ilike.*${term}*`);
-      const { data, error, count } = await query;
+      if (onlyLeft) query = query.is('thanked_at', null);
+      const [{ data, error, count }, leftRes] = await Promise.all([
+        query,
+        from === 0 && !term
+          ? supabase.from('ledger_entries').select('id', { count: 'exact', head: true }).eq('event_id', event.id).is('thanked_at', null)
+          : Promise.resolve(null),
+      ]);
       if (error) throw error;
       if (withCount) setTotal(count ?? 0);
+      if (leftRes && !leftRes.error) setLeft(leftRes.count ?? 0);
       return data as LedgerEntry[];
     },
-    [event.id, dq],
+    [event.id, dq, onlyLeft],
   );
   const refresh = () => list.reset(); // 다시 받으면 'N명'도 같이 바뀐다
+
+  /** 감사 인사 했음 ↔ 아직: 화면을 먼저 바꾸고 저장, 실패하면 되돌린다 */
+  async function toggleThanks(e: LedgerEntry) {
+    const next = e.thanked_at ? null : new Date().toISOString();
+    const apply = (v: string | null) => {
+      list.setItems((items) => (onlyLeft && v ? items.filter((x) => x.id !== e.id) : items.map((x) => (x.id === e.id ? { ...x, thanked_at: v } : x))));
+      setLeft((n) => (n === undefined ? n : n + (v ? -1 : 1)));
+    };
+    setSaveError(false);
+    apply(next);
+    if (!supabase) {
+      const d = DEMO_RECEIVED.find((x) => x.id === e.id);
+      if (d) d.thanked_at = next;
+      return;
+    }
+    const { error } = await supabase.from('ledger_entries').update({ thanked_at: next }).eq('id', e.id);
+    if (error) {
+      apply(e.thanked_at ?? null);
+      if (onlyLeft && next) list.reset();
+      setSaveError(true);
+    }
+  }
 
   return (
     <section className="received">
@@ -202,9 +238,20 @@ function ReceivedSection({ event }: { event: RecordEvent }) {
         + 한 명 기록
       </Link>
       <LedgerSheetTools event={event} onImported={refresh} />
+      {!!total && (
+        <div className="thanks-bar">
+          <span className="small">
+            감사 인사 {left === 0 ? <b className="status-ok">모두 마쳤어요</b> : left !== undefined && <><b>{left}명</b> 남았어요</>}
+          </span>
+          <button type="button" className="chip chip-sm" aria-pressed={onlyLeft} onClick={() => setOnlyLeft((v) => !v)}>
+            인사 안 한 분만
+          </button>
+        </div>
+      )}
       {(total ?? 0) > 10 && <input className="input" type="search" placeholder="이름·관계·메모로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />}
+      {saveError && <p role="alert" className="small" style={{ color: 'var(--danger)' }}>감사 인사 표시를 저장하지 못했어요. 다시 눌러 주세요.</p>}
       {total === 0 && <p className="muted">아직 받은 마음이 없어요.</p>}
-      {!!total && !list.busy && !list.failed && list.items.length === 0 && <p className="muted">찾는 분이 없어요.</p>}
+      {!!total && !list.busy && !list.failed && list.items.length === 0 && <p className="muted">{onlyLeft && !dq ? '모든 분께 인사를 마쳤어요.' : '찾는 분이 없어요.'}</p>}
       <ul className="list">
         {list.items.map((e) => (
           <li key={e.id}>
@@ -217,7 +264,16 @@ function ReceivedSection({ event }: { event: RecordEvent }) {
               <span className="small">{e.amount != null ? formatWon(e.amount) : (e.gift_note ?? '금액 모름')}</span>
               {e.memo && <span className="small muted">{e.memo}</span>}
             </Link>
-            <span className="row-chevron" aria-hidden="true">›</span>
+            <button
+              type="button"
+              className="thanks-toggle"
+              aria-pressed={!!e.thanked_at}
+              aria-label={`${e.counterpart_name}님께 감사 인사 ${e.thanked_at ? '함 (누르면 취소)' : '안 함 (누르면 했음으로)'}`}
+              onClick={() => void toggleThanks(e)}
+            >
+              <span className="thanks-box" aria-hidden="true">{e.thanked_at ? '✓' : ''}</span>
+              <span className="thanks-label">인사</span>
+            </button>
           </li>
         ))}
         <li ref={list.endRef} aria-hidden="true" className="list-end" />

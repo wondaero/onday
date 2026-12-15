@@ -55,7 +55,7 @@ export const isDemoSlug = (slug: string) => slug in DEMO_EVENTS;
 const daysAgo = (n: number) => new Date(Date.now() - n * 86400000);
 const L = (id: string, name: string, group: string | null, direction: 'given' | 'received', amount: number, type: LedgerEntry['event_type'], years: number): LedgerEntry => ({
   id, owner_id: 'demo-owner', counterpart_name: name, counterpart_phone: null, counterpart_profile_id: null, direction, amount, gift_note: null,
-  event_type: type, event_date: kstDateKey(daysAgo(years * 365)), date_precision: 'day', needs_check: false, memo: null, contribution_id: null, group_label: group, method: null, method_note: null, contact_id: null, event_id: null, created_at: '',
+  event_type: type, event_date: kstDateKey(daysAgo(years * 365)), date_precision: 'day', needs_check: false, memo: null, contribution_id: null, group_label: group, method: null, method_note: null, contact_id: null, event_id: null, thanked_at: null, created_at: '',
 });
 
 /** 예시 장부: 이름 고르기·동명이인 구분을 보여 주기 위한 데이터 */
@@ -111,6 +111,10 @@ DEMO_GUESTS.push(
   SAME('s6', '박지호', '친척', 50000, 6),
   SAME('s7', '박지호', '친척', 50000, 7),
 );
+// 예시: 하객 3명 중 1명꼴로 감사 인사를 마친 상태
+DEMO_GUESTS.forEach((g, i) => {
+  if (i % 3 === 0) g.thanked_at = '2027-05-03T01:00:00.000Z';
+});
 DEMO_LEDGER.push(...DEMO_GUESTS);
 /** 예시: 받은 기록 (내 경조사 화면) */
 export const DEMO_RECEIVED: LedgerEntry[] = DEMO_LEDGER.filter((e) => e.direction === 'received');

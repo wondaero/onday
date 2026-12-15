@@ -27,6 +27,16 @@ export function MenuPage() {
         </p>
       )}
 
+      <h2>장부</h2>
+      <ul className="link-list">
+        <li>
+          <Link to="/host/stats">
+            한 해 정리
+            <small>해마다 보낸·받은 마음 모아 보기</small>
+          </Link>
+        </li>
+      </ul>
+
       <h2>설정</h2>
       <ul className="link-list">
         <li>

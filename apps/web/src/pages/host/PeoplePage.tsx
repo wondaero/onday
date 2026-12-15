@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { describeHistoryForOwner, formatPhone, formatWon, type Contact } from '@onday/shared';
+import { describeHistoryForOwner, formatPhone, formatWon, formatWonShort, type Contact, type LedgerEntry } from '@onday/shared';
 import { GroupSelect } from '../../components/GroupSelect';
 import { MaybeKnownCard } from '../../components/MaybeKnownCard';
 import { Sheet } from '../../components/Sheet';
@@ -56,7 +56,7 @@ export function PeoplePage() {
         {c && <span className="muted small">{c.total}명</span>}
       </div>
       <p className="small muted" style={{ marginTop: 0 }}>
-        장부에 적은 분이 자동으로 모여요. 나만 볼 수 있어요.
+        장부에 적은 분이 자동으로 모여요. 나만 볼 수 있어요. <Link to="/host/stats">한 해 정리 보기</Link>
       </p>
       <MaybeKnownCard />
 
@@ -107,6 +107,42 @@ export function PeoplePage() {
 }
 
 const dateOf = (e: { event_date: string | null; created_at: string }) => e.event_date ?? e.created_at;
+
+/**
+ * 이분과 주고받은 합계를 나란히, 차이는 사실로만 ("받은 마음이 5만 원 더 많아요").
+ * '갚아야 함' 같은 판정은 하지 않는다: 화환·금액 모름 기록도 있고, 관계마다 기준이 다르다.
+ * 합계는 서버 요약(person), 금액 모름 건수는 불러온 기록(최근 PERSON_ENTRIES건)으로 센다.
+ */
+function GiveTakeSummary({ person, entries }: { person: PersonRow; entries?: Pick<LedgerEntry, 'direction' | 'amount'>[] | null }) {
+  const g = person.given_sum;
+  const r = person.received_sum;
+  if (!person.given_count && !person.received_count) return <p className="small muted">아직 기록이 없어요.</p>;
+  const unknown = entries?.filter((e) => e.amount == null).length ?? 0;
+  const diff = Math.abs(g - r);
+  const line = !person.given_count
+    ? '아직 보낸 마음은 없어요.'
+    : !person.received_count
+      ? '아직 받은 마음은 없어요.'
+      : g === r
+        ? '주고받은 금액이 같아요.'
+        : `${r > g ? '받은' : '보낸'} 마음이 ${formatWonShort(diff)} 더 많아요.`;
+  return (
+    <div className="card give-take">
+      <div className="stat-pair">
+        <div>
+          <span className="small muted">보낸 마음 · {person.given_count}번</span>
+          <strong>{g ? formatWon(g) : '-'}</strong>
+        </div>
+        <div>
+          <span className="small muted">받은 마음 · {person.received_count}번</span>
+          <strong>{r ? formatWon(r) : '-'}</strong>
+        </div>
+        <p className="small">{line}</p>
+        {unknown > 0 && <p className="small muted">금액 모름·선물 {unknown}건은 합계에서 빠져 있어요.</p>}
+      </div>
+    </div>
+  );
+}
 
 /**
  * 한 지인 관리: 이름·관계 고치기, 알림 받기 켜고 끄기, 합치기, 삭제.
@@ -323,10 +359,8 @@ function ContactSheet({
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
 
       <h3 className="people-sub">주고받은 마음</h3>
-      <p className="small" style={{ margin: '0 0 var(--space-2)' }}>
-        {personRowSummary(person)}
-        {person.phone && <span className="muted"> · {formatPhone(person.phone)}</span>}
-      </p>
+      <GiveTakeSummary person={person} entries={history.data} />
+      {person.phone && <p className="small muted" style={{ margin: '0 0 var(--space-2)' }}>{formatPhone(person.phone)}</p>}
       {!history.data ? (
         <p className="small muted">불러오는 중…</p>
       ) : (

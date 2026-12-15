@@ -58,6 +58,7 @@
   --space-4: 1rem;
   --space-5: 1.5rem;
   --space-6: 2rem;
+  --radius-sm: 6px; /* 체크 상자 */
   --radius: 14px;
   --radius-lg: 22px;
   --radius-pill: 999px; /* 알약 모양 배지 */

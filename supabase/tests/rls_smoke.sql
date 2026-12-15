@@ -778,3 +778,20 @@ select record_calendar_gift(:'gs_i2'::uuid, 30000) as gs_l2 \gset
 select counterpart_profile_id = '99999999-9999-9999-9999-999999999999' as gift_linked_to_sender_cohost from ledger_entries where id = :'gs_l1';
 select counterpart_profile_id is null as gift_not_linked_when_unlinked from ledger_entries where id = :'gs_l2';
 reset role;
+
+-- 한 해 정리: 내 장부만 요약 (남의 기록은 안 섞임), anon은 못 부른다 / 감사 인사 체크는 내 기록만
+reset role;
+insert into ledger_entries (owner_id, counterpart_name, direction, amount, event_type, event_date, gift_note) values
+ ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '해정리', 'given', 70000, 'wedding', '2025-03-01', null),
+ ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '해정리', 'given', null, 'wedding', '2025-04-01', '화환'),
+ ('99999999-9999-9999-9999-999999999999', '남의기록', 'given', 999999, 'wedding', '2025-03-01', null);
+set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+select amount_sum as yearly_sum_70000, n as yearly_n_2, unknown_n as yearly_unknown_1
+  from my_ledger_yearly() where year = 2025 and direction = 'given' and event_type = 'wedding';
+update ledger_entries set thanked_at = now() where counterpart_name = '남의기록';
+reset role;
+select count(*) as thanked_others_blocked_0 from ledger_entries where counterpart_name = '남의기록' and thanked_at is not null;
+set role anon;
+do $$ begin perform public.my_ledger_yearly(); raise exception 'should fail';
+exception when insufficient_privilege then raise notice 'blocked ok: anon_yearly'; end $$;
+reset role;
