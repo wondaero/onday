@@ -542,7 +542,7 @@ function TimelineView({ entries, today }: { entries: CalEntry[]; today: string }
       <div key={e.id} className="tl-item" data-side={i % 2 ? 'right' : 'left'} data-mode={e.mode === 'condolence' ? 'condolence' : undefined}>
         <i
           className="tl-dot"
-          data-future={e.date > today || undefined}
+          data-when={e.date < today ? 'past' : e.date === today ? 'today' : 'future'}
           style={{ '--dot': e.mode === 'condolence' ? 'var(--gray-400)' : KIND_COLOR[e.kind] } as CSSProperties}
           aria-hidden="true"
         />
