@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type TouchEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Sheet } from '../../components/Sheet';
 import {
@@ -33,7 +33,10 @@ export interface CalEntry {
   mode: EventMode;
   to?: string; // 누르면 이동할 앱 내부 경로
   guestTo?: string; // 예시: 온데이 초대장 주소 (실제는 calendar_items.event_slug)
+  /** 연대기에서 어느 쪽: 내가 간 일(보냄) / 내 일(받음). 없으면 종류로 정한다 */
+  side?: 'given' | 'received';
 }
+const sideOf = (e: CalEntry) => e.side ?? (e.kind === 'mine' ? 'received' : 'given');
 
 const KIND_LABEL: Record<Kind, string> = { mine: '내 경조사', going: '지인 경조사', ledger: '기록' };
 const KIND_COLOR: Record<Kind, string> = {
@@ -43,6 +46,7 @@ const KIND_COLOR: Record<Kind, string> = {
 };
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const VIEW_KEY = 'onday.calendarView';
+type View = 'month' | 'list' | 'timeline';
 const SORT_KEY = 'onday.feedSort';
 
 const timeFmt = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' });
@@ -103,6 +107,7 @@ export function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: L
         kind: 'ledger',
         title: `${l.counterpart_name}${l.event_type ? ` ${eventTypeLabel(l.event_type, l.custom_type)}` : ''}`,
         sub: giftLine(l),
+        side: l.direction,
         mode: l.event_type === 'funeral' ? 'condolence' : 'celebration',
         to: `/host/records/${l.id}`,
       })),
@@ -166,9 +171,12 @@ export function CalendarPage() {
   const [selected, setSelected] = useState(todayKey);
   const [choosing, setChoosing] = useState(false);
   const [slide, setSlide] = useState<'prev' | 'next' | null>(null);
-  // 보기 방식: 달력 / 목록. 마지막 선택을 기억한다
-  const [view, setViewState] = useState<'month' | 'list'>(() => (localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'month'));
-  const setView = (v: 'month' | 'list') => {
+  // 보기 방식: 달력 / 목록 / 연대기. 마지막 선택을 기억한다
+  const [view, setViewState] = useState<View>(() => {
+    const v = localStorage.getItem(VIEW_KEY);
+    return v === 'list' || v === 'timeline' ? v : 'month';
+  });
+  const setView = (v: View) => {
     setViewState(v);
     localStorage.setItem(VIEW_KEY, v);
   };
@@ -231,7 +239,7 @@ export function CalendarPage() {
   return (
     <main className="page">
       <div className="page-head">
-        <h1 className="sr-only">달력</h1>
+        <h1 className="sr-only">홈</h1>
         <div className="seg" role="group" aria-label="보기 방식">
           <button type="button" aria-pressed={view === 'month'} onClick={() => setView('month')}>
             달력
@@ -239,12 +247,17 @@ export function CalendarPage() {
           <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>
             목록
           </button>
+          <button type="button" aria-pressed={view === 'timeline'} onClick={() => setView('timeline')}>
+            연대기
+          </button>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => setChoosing(true)}>
           + 일정 추가
         </button>
       </div>
-      {view === 'list' ? (
+      {view === 'timeline' ? (
+        <TimelineView entries={entries ?? []} today={todayKey} />
+      ) : view === 'list' ? (
         <>
           <FeedView
             entries={entries ?? []}
@@ -491,6 +504,76 @@ function FeedGroups({ list, today, onPick }: { list: CalEntry[]; today: string; 
         </div>
       ))}
     </>
+  );
+}
+
+/**
+ * 연대기: 가운데 세로줄 하나에 모든 경조사를 시간순(위가 오래된 것)으로.
+ * 왼쪽 = 내가 간 일(지인 경조사·보낸 마음), 오른쪽 = 내 일(내 경조사·받은 마음). 해마다 표시, 오늘 위치로 처음 스크롤.
+ * 달력·목록과 같은 데이터를 쓴다 (요청 추가 없음).
+ */
+function TimelineView({ entries, today }: { entries: CalEntry[]; today: string }) {
+  const todayRef = useRef<HTMLDivElement>(null);
+  const sorted = useMemo(() => [...entries].sort((a, b) => a.date.localeCompare(b.date)), [entries]);
+  useEffect(() => {
+    todayRef.current?.scrollIntoView({ block: 'center' });
+  }, [sorted.length]);
+  if (sorted.length === 0) return <p className="muted" style={{ marginTop: 'var(--space-4)' }}>아직 일정이 없어요.</p>;
+
+  const rows: ReactNode[] = [];
+  let year = '';
+  let todayShown = false;
+  const todayMark = (
+    <div key="today" className="tl-today" ref={todayRef}>
+      <span>오늘</span>
+    </div>
+  );
+  for (const e of sorted) {
+    if (!todayShown && e.date >= today) {
+      rows.push(todayMark);
+      todayShown = true;
+    }
+    if (e.date.slice(0, 4) !== year) {
+      year = e.date.slice(0, 4);
+      rows.push(
+        <div key={`y${year}`} className="tl-year">
+          <span>{year}년</span>
+        </div>,
+      );
+    }
+    const side = sideOf(e);
+    const card = (
+      <>
+        <span className="small muted">
+          {Number(e.date.slice(5, 7))}.{Number(e.date.slice(8))} · {KIND_LABEL[e.kind]}
+        </span>
+        <b className="tl-title">{e.title}</b>
+        {e.sub && <span className="small muted tl-sub">{e.sub}</span>}
+      </>
+    );
+    rows.push(
+      <div key={e.id} className="tl-item" data-side={side} data-mode={e.mode === 'condolence' ? 'condolence' : undefined}>
+        <i className="tl-dot" style={{ background: e.mode === 'condolence' ? 'var(--gray-400)' : KIND_COLOR[e.kind] }} aria-hidden="true" />
+        {e.to ? (
+          <Link className="tl-card" to={e.to}>
+            {card}
+          </Link>
+        ) : (
+          <div className="tl-card">{card}</div>
+        )}
+      </div>,
+    );
+  }
+  if (!todayShown) rows.push(todayMark);
+
+  return (
+    <section className="tl-wrap" aria-label="연대기">
+      <div className="tl-legend small muted" aria-hidden="true">
+        <span>← 내가 간 일 · 보냄</span>
+        <span>내 경조사 · 받음 →</span>
+      </div>
+      <div className="tl">{rows}</div>
+    </section>
   );
 }
 

@@ -1908,3 +1908,103 @@ a.row-main {
 .btn-pair > .btn {
   flex: 1 1 0;
 }
+
+/* 연대기: 가운데 세로줄. 왼쪽 = 내가 간 일(보냄), 오른쪽 = 내 일(받음) */
+.tl-wrap {
+  margin-top: var(--space-4);
+}
+.tl-legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  margin-bottom: var(--space-2);
+}
+.tl-legend span:first-child {
+  text-align: right;
+}
+.tl {
+  position: relative;
+  padding: var(--space-2) 0;
+}
+.tl::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-border-strong);
+}
+.tl-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-5);
+  margin: var(--space-3) 0;
+}
+.tl-dot {
+  position: absolute;
+  top: var(--space-4);
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 999px;
+  border: 2px solid var(--color-bg);
+}
+.tl-item[data-side='given'] .tl-card {
+  grid-column: 1;
+  text-align: right;
+}
+.tl-item[data-side='received'] .tl-card {
+  grid-column: 2;
+}
+.tl-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-3);
+  border: var(--line) solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: inherit;
+  text-decoration: none;
+}
+.tl-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-weight: var(--weight-strong);
+}
+.tl-sub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tl-year,
+.tl-today {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin: var(--space-4) 0;
+}
+.tl-year span,
+.tl-today span {
+  position: relative;
+  padding: 2px var(--space-3);
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+.tl-year span {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+.tl-today span {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}

@@ -30,10 +30,10 @@ export function HostLayout() {
       <nav className="tabbar" aria-label="주요 메뉴">
         <NavLink to="/host" end>
           <svg className="tab-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="3" y="4" width="18" height="18" rx="3" />
-            <path d="M16 2v4M8 2v4M3 10h18" />
+            <path d="M3 10.5 12 3l9 7.5" />
+            <path d="M5 9v11a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9" />
           </svg>
-          <span>달력</span>
+          <span>홈</span>
         </NavLink>
         <NavLink to="/host/events">
           <svg className="tab-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
