@@ -2085,3 +2085,14 @@ a.row-main {
 .tl-todaybox .tl-item:last-child {
   margin-bottom: var(--space-2);
 }
+/* 달력·연대기 아래: 날짜가 정확하지 않은 기록은 경조사 탭 목록에서 */
+.inexact-link {
+  margin: var(--space-5) 0 0;
+  text-align: center;
+}
+.inexact-link a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  color: var(--color-text-muted);
+}

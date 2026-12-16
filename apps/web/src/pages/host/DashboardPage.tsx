@@ -1,16 +1,16 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { eventTypeLabel, formatWon, kstDateKey, type CalendarItem, type LedgerEntry, type OndayEvent } from '@onday/shared';
+import { describeWhen, eventTypeLabel, formatWon, kstDateKey, type CalendarItem, type LedgerEntry, type OndayEvent } from '@onday/shared';
 import { Sheet } from '../../components/Sheet';
 import { DEMO_LEDGER } from '../../lib/demo';
 import { supabase } from '../../lib/supabase';
 import { fetchAllPages, fetchGivenAndLoose } from '../../lib/ledgerAll';
 import { useQuery } from '../../lib/useQuery';
-import { AddChooser, demoEntries, EntryRow, giftLine, toEntries, type CalEntry, type LedgerLite } from './CalendarPage';
+import { AddChooser, demoEntries, EntryRow, exactDate, giftLine, toEntries, type CalEntry, type LedgerLite } from './CalendarPage';
 
 type Filter = 'all' | 'mine' | 'going' | 'nodate' | 'check';
 type Rec = LedgerLite & Pick<LedgerEntry, 'needs_check' | 'event_id'>;
-const REC_COLS = 'id, counterpart_name, direction, amount, gift_note, event_type, custom_type, event_date, method, method_note, needs_check, event_id';
+const REC_COLS = 'id, counterpart_name, direction, amount, gift_note, event_type, custom_type, event_date, date_precision, method, method_note, needs_check, event_id';
 /** 경조사 탭의 한 줄. 날짜 없는 기록은 date '' */
 type Row = CalEntry & { check?: boolean };
 
@@ -24,10 +24,11 @@ function recordRows(recs: Rec[], linked: Set<string>): { rows: Row[]; loose: Rec
     .filter((l) => l.direction === 'given' && !linked.has(l.id))
     .map<Row>((l) => ({
       id: `l:${l.id}`,
-      date: l.event_date ?? '',
+      // 그해쯤·그달쯤은 '날짜 미정'으로 (달력·연대기에도 안 나온다). 대략 날짜는 요약에
+      date: exactDate(l) ? l.event_date! : '',
       kind: 'going',
       title: `${l.counterpart_name}님 ${l.event_type ? eventTypeLabel(l.event_type, l.custom_type) : '경조사'}`,
-      sub: giftLine(l).trim() || '금액 모름',
+      sub: [exactDate(l) ? null : describeWhen(l) || null, giftLine(l).trim() || '금액 모름'].filter(Boolean).join(' · '),
       mode: l.event_type === 'funeral' ? 'condolence' : 'celebration',
       to: `/host/records/${l.id}`,
       check: l.needs_check,
@@ -41,7 +42,7 @@ const FILTERS: Array<[Filter, string]> = [
   ['all', '전체'],
   ['mine', '내 경조사'],
   ['going', '지인 경조사'],
-  ['nodate', '날짜 미정'],
+  ['nodate', '날짜 모름·대략'],
   ['check', '확인 필요'],
 ];
 
@@ -98,7 +99,7 @@ export function DashboardPage() {
   const { upcoming, past, undated } = useMemo(() => {
     const shown = (entries ?? []).filter((e) => matchFilter(e, filter));
     return {
-      // 다가오는 일정은 가까운 순, 지난 일정은 최근 순, 날짜 미정은 맨 아래
+      // 다가오는 일정은 가까운 순, 지난 일정은 최근 순, 날짜 모름·대략은 맨 아래
       upcoming: shown.filter((e) => e.date && e.date >= today).sort((a, b) => a.date.localeCompare(b.date)),
       past: shown.filter((e) => e.date && e.date < today).sort((a, b) => b.date.localeCompare(a.date)),
       undated: shown.filter((e) => !e.date),
@@ -131,7 +132,7 @@ export function DashboardPage() {
       {entries && empty && (
         <div className="card">
           {filter === 'nodate' || filter === 'check' ? (
-            <p>{filter === 'nodate' ? '날짜 미정인 기록이 없어요.' : '확인할 기록이 없어요.'}</p>
+            <p>{filter === 'nodate' ? '날짜를 모르거나 대략인 기록이 없어요.' : '확인할 기록이 없어요.'}</p>
           ) : filter === 'going' ? (
             <p>아직 적어 둔 지인 경조사가 없어요. 다녀온 곳·다녀올 곳을 적어 두면 달력에도 나와요.</p>
           ) : (
@@ -164,7 +165,7 @@ export function DashboardPage() {
       )}
       {undated.length > 0 && (
         <>
-          <h2 className="events-sub">날짜 미정</h2>
+          <h2 className="events-sub">날짜 모름·대략</h2>
           <ul className="list">
             {undated.map((e) => (
               <EntryRow key={e.id} e={e} label={label(e)} />

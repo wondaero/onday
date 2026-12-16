@@ -15,6 +15,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import { fetchAllPages, fetchGivenAndLoose } from '../../lib/ledgerAll';
 import { useQuery } from '../../lib/useQuery';
+import { DEMO_LEDGER } from '../../lib/demo';
 
 /**
  * 달력: 한 화면에서 경조사 일정을 본다.
@@ -62,8 +63,10 @@ export const giftLine = (l: LedgerLite) =>
   `${l.amount != null ? formatWonShort(l.amount) : (l.gift_note ?? '')} ${l.direction === 'given' ? '보냄' : '받음'}${giveMethodLabel(l) ? ` · ${giveMethodLabel(l)}` : ''}`;
 
 /** 달력에 필요한 장부 열만 (장부는 한 행사에 수백 줄이 될 수 있다) */
-export type LedgerLite = Pick<LedgerEntry, 'id' | 'counterpart_name' | 'direction' | 'amount' | 'gift_note' | 'event_type' | 'custom_type' | 'event_date' | 'method' | 'method_note'>;
-export const LEDGER_COLS = 'id, counterpart_name, direction, amount, gift_note, event_type, custom_type, event_date, method, method_note';
+export type LedgerLite = Pick<LedgerEntry, 'id' | 'counterpart_name' | 'direction' | 'amount' | 'gift_note' | 'event_type' | 'custom_type' | 'event_date' | 'date_precision' | 'method' | 'method_note'>;
+export const LEDGER_COLS = 'id, counterpart_name, direction, amount, gift_note, event_type, custom_type, event_date, date_precision, method, method_note';
+/** 정확한 날짜가 있는 기록만 달력·연대기에 (날짜 모름·그해쯤·그달쯤은 1일에 찍으면 그날 일처럼 보여서 뺀다) */
+export const exactDate = (l: Pick<LedgerLite, 'event_date' | 'date_precision'>) => !!l.event_date && (l.date_precision ?? 'day') === 'day';
 
 /**
  * 지인 경조사 일정 제목. 마음 기록과 이어져 있으면 기록의 이름을 쓴다
@@ -106,7 +109,7 @@ export function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: L
       to: `/host/calendar/${c.id}`, // 지인 경조사 상세 (온데이 초대장은 그 안에서)
     })),
     ...ledger
-      .filter((l) => l.event_date && !linked.has(l.id))
+      .filter((l) => exactDate(l) && !linked.has(l.id))
       .map<CalEntry>((l) => ({
         id: `l:${l.id}`,
         date: l.event_date!,
@@ -187,17 +190,27 @@ export function CalendarPage() {
   };
   const navigate = useNavigate();
 
-  const { data: entries } = useQuery(async () => {
-    if (!supabase) return demoEntries();
+  const { data } = useQuery(async (): Promise<{ entries: CalEntry[]; inexact: number }> => {
+    if (!supabase) return { entries: demoEntries(), inexact: DEMO_LEDGER.filter((l) => l.direction === 'given' && !exactDate(l)).length };
     // 1000건 넘어도 빠지지 않게 이어 받는다. 장부는 낸 기록·행사 없는 옛 받은 기록만 (내 경조사의 받은 기록은 행사 한 줄 안에)
     const sb = supabase;
     const [ev, items, ledger] = await Promise.all([
       fetchAllPages<OndayEvent>((f, t) => sb.from('events').select('*').order('starts_at').order('id').range(f, t)),
       fetchAllPages<CalendarItem>((f, t) => sb.from('calendar_items').select('*').order('starts_at').order('id').range(f, t)),
-      fetchGivenAndLoose<LedgerLite>(LEDGER_COLS, { datedOnly: true }),
+      fetchGivenAndLoose<LedgerLite>(LEDGER_COLS),
     ]);
-    return toEntries(ev, items, ledger);
+    // 날짜가 정확하지 않은 낸 기록 수 (경조사 탭 '날짜 미정'에 나오는 것과 같은 기준)
+    const linked = new Set(items.map((c) => c.ledger_entry_id).filter((x): x is string => !!x));
+    const inexact = ledger.filter((l) => l.direction === 'given' && !linked.has(l.id) && !exactDate(l)).length;
+    return { entries: toEntries(ev, items, ledger), inexact };
   }, []);
+  const entries = data?.entries;
+  const inexactLink =
+    data && data.inexact > 0 ? (
+      <p className="inexact-link">
+        <Link to="/host/events?view=nodate">날짜가 정확하지 않은 기록 {data.inexact}건 보기 ›</Link>
+      </p>
+    ) : null;
 
   const byDate = useMemo(() => {
     const m = new Map<string, CalEntry[]>();
@@ -261,7 +274,7 @@ export function CalendarPage() {
         </button>
       </div>
       {view === 'timeline' ? (
-        <TimelineView entries={entries ?? []} today={todayKey} />
+        <TimelineView entries={entries ?? []} today={todayKey} footer={inexactLink} />
       ) : view === 'list' ? (
         <>
           <FeedView
@@ -371,6 +384,7 @@ export function CalendarPage() {
             + 이 날 일정 추가
           </button>
         </section>
+        {inexactLink}
         </>
       )}
       {choosing && (
@@ -518,7 +532,7 @@ function FeedGroups({ list, today, onPick }: { list: CalEntry[]; today: string; 
  * 해마다 표시, 오늘 위치로 처음 스크롤. 오늘 위는 실선, 아래는 점선(아직 오지 않은 일).
  * 오늘 일정이 있으면 '오늘'과 오늘 일정을 상자 하나로 묶는다. 달력·목록과 같은 데이터를 쓴다 (요청 추가 없음).
  */
-function TimelineView({ entries, today }: { entries: CalEntry[]; today: string }) {
+function TimelineView({ entries, today, footer }: { entries: CalEntry[]; today: string; footer?: ReactNode }) {
   const todayRef = useRef<HTMLDivElement>(null);
   const lineRef = useRef<HTMLDivElement>(null);
   const sorted = useMemo(() => [...entries].sort((a, b) => a.date.localeCompare(b.date)), [entries]);
@@ -530,7 +544,9 @@ function TimelineView({ entries, today }: { entries: CalEntry[]; today: string }
       const page = el.closest('.page');
       const bottomPad = page ? parseFloat(getComputedStyle(page).paddingBottom) : 0;
       const top = el.getBoundingClientRect().top + window.scrollY;
-      el.style.minHeight = `${Math.max(0, window.innerHeight - top - bottomPad)}px`;
+      const after = el.nextElementSibling as HTMLElement | null; // 아래 '날짜가 정확하지 않은 기록' 링크 자리
+      const afterH = after ? after.offsetHeight + parseFloat(getComputedStyle(after).marginTop) : 0;
+      el.style.minHeight = `${Math.max(0, window.innerHeight - top - bottomPad - afterH)}px`;
       // '오늘' 아래로는 점선 (아직 오지 않은 일). 오늘 상자가 있으면 상자 아래부터
       const t = todayRef.current;
       if (t) el.style.setProperty('--tl-today', `${t.offsetTop + (t.classList.contains('tl-todaybox') ? t.offsetHeight : t.offsetHeight / 2)}px`);
@@ -542,7 +558,15 @@ function TimelineView({ entries, today }: { entries: CalEntry[]; today: string }
   useEffect(() => {
     todayRef.current?.scrollIntoView({ block: 'center' });
   }, [sorted.length]);
-  if (sorted.length === 0) return <p className="muted" style={{ marginTop: 'var(--space-4)' }}>아직 일정이 없어요.</p>;
+  if (sorted.length === 0)
+    return (
+      <>
+        <p className="muted" style={{ marginTop: 'var(--space-4)' }}>
+          아직 일정이 없어요.
+        </p>
+        {footer}
+      </>
+    );
 
   const item = (e: CalEntry, i: number) => {
     const label = `${Number(e.date.slice(5, 7))}.${Number(e.date.slice(8))}`;
@@ -619,6 +643,7 @@ function TimelineView({ entries, today }: { entries: CalEntry[]; today: string }
       <div className="tl" ref={lineRef}>
         {rows}
       </div>
+      {footer}
     </section>
   );
 }
