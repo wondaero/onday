@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Sheet } from '../../components/Sheet';
 import {
@@ -559,7 +559,12 @@ function TimelineView({ entries, today }: { entries: CalEntry[]; today: string }
     const title = <b className="tl-title">{e.title}</b>;
     rows.push(
       <div key={e.id} className="tl-item" data-side={i % 2 ? 'right' : 'left'} data-mode={e.mode === 'condolence' ? 'condolence' : undefined}>
-        <i className="tl-dot" style={{ background: e.mode === 'condolence' ? 'var(--gray-400)' : KIND_COLOR[e.kind] }} aria-hidden="true" />
+        <i
+          className="tl-dot"
+          data-future={e.date >= today || undefined}
+          style={{ '--dot': e.mode === 'condolence' ? 'var(--gray-400)' : KIND_COLOR[e.kind] } as CSSProperties}
+          aria-hidden="true"
+        />
         {e.to ? (
           <Link className="tl-card" to={e.to} aria-label={`${label} ${KIND_LABEL[e.kind]} ${e.title}`}>
             {title}

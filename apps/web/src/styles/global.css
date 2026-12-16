@@ -1921,6 +1921,7 @@ a.row-main {
 .tl::after {
   content: '';
   position: absolute;
+  z-index: 0; /* 선은 가장 아래: 점·연도·오늘 표시가 선을 덮는다 */
   left: 50%;
   width: 2px;
   margin-left: -1px;
@@ -1939,6 +1940,7 @@ a.row-main {
 }
 .tl-item {
   position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: center;
@@ -1947,13 +1949,24 @@ a.row-main {
 }
 .tl-dot {
   position: absolute;
+  z-index: 1;
   top: 50%;
   left: 50%;
   width: 12px;
   height: 12px;
   margin: -6px 0 0 -6px;
   border-radius: 999px;
-  border: 2px solid var(--color-bg);
+  /* 지난 일: 꽉 찬 점 + 바탕색 틈 + 옅은 바깥 고리 */
+  background: var(--dot);
+  box-shadow:
+    0 0 0 3px var(--color-bg),
+    0 0 0 5px color-mix(in srgb, var(--dot) 30%, transparent);
+}
+/* 앞으로의 일: 속이 빈 고리 */
+.tl-dot[data-future] {
+  background: var(--color-bg);
+  border: 2.5px solid var(--dot);
+  box-shadow: 0 0 0 3px var(--color-bg);
 }
 .tl-item[data-side='left'] .tl-card {
   grid-column: 1;
@@ -2001,6 +2014,7 @@ a.row-main {
 .tl-year span,
 .tl-today span {
   position: relative;
+  z-index: 1;
   padding: 2px var(--space-3);
   border-radius: 999px;
   font-size: var(--text-sm);
