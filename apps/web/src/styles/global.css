@@ -1909,18 +1909,9 @@ a.row-main {
   flex: 1 1 0;
 }
 
-/* 연대기: 가운데 세로줄. 왼쪽 = 내가 간 일(보냄), 오른쪽 = 내 일(받음) */
+/* 연대기: 가운데 세로줄, 카드는 왼쪽·오른쪽 번갈아(이름만), 날짜는 맞은편 줄 옆 */
 .tl-wrap {
   margin-top: var(--space-4);
-}
-.tl-legend {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-4);
-  margin-bottom: var(--space-2);
-}
-.tl-legend span:first-child {
-  text-align: right;
 }
 .tl {
   position: relative;
@@ -1940,30 +1931,43 @@ a.row-main {
   position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--space-5);
+  align-items: center;
+  column-gap: var(--space-5);
   margin: var(--space-3) 0;
 }
 .tl-dot {
   position: absolute;
-  top: var(--space-4);
+  top: 50%;
   left: 50%;
   width: 12px;
   height: 12px;
-  margin-left: -6px;
+  margin: -6px 0 0 -6px;
   border-radius: 999px;
   border: 2px solid var(--color-bg);
 }
-.tl-item[data-side='given'] .tl-card {
+.tl-item[data-side='left'] .tl-card {
   grid-column: 1;
+  grid-row: 1;
   text-align: right;
 }
-.tl-item[data-side='received'] .tl-card {
+.tl-item[data-side='left'] .tl-date {
   grid-column: 2;
+  grid-row: 1;
+}
+.tl-item[data-side='right'] .tl-card {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: left;
+}
+.tl-item[data-side='right'] .tl-date {
+  grid-column: 1;
+  grid-row: 1;
+  text-align: right;
 }
 .tl-card {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  justify-content: center;
   min-width: 0;
   min-height: var(--touch-min);
   padding: var(--space-2) var(--space-3);
@@ -1979,11 +1983,6 @@ a.row-main {
   -webkit-box-orient: vertical;
   overflow: hidden;
   font-weight: var(--weight-strong);
-}
-.tl-sub {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 .tl-year,
 .tl-today {

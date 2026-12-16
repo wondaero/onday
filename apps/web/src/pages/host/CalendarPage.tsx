@@ -33,10 +33,7 @@ export interface CalEntry {
   mode: EventMode;
   to?: string; // 누르면 이동할 앱 내부 경로
   guestTo?: string; // 예시: 온데이 초대장 주소 (실제는 calendar_items.event_slug)
-  /** 연대기에서 어느 쪽: 내가 간 일(보냄) / 내 일(받음). 없으면 종류로 정한다 */
-  side?: 'given' | 'received';
 }
-const sideOf = (e: CalEntry) => e.side ?? (e.kind === 'mine' ? 'received' : 'given');
 
 const KIND_LABEL: Record<Kind, string> = { mine: '내 경조사', going: '지인 경조사', ledger: '기록' };
 const KIND_COLOR: Record<Kind, string> = {
@@ -107,7 +104,6 @@ export function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: L
         kind: 'ledger',
         title: `${l.counterpart_name}${l.event_type ? ` ${eventTypeLabel(l.event_type, l.custom_type)}` : ''}`,
         sub: giftLine(l),
-        side: l.direction,
         mode: l.event_type === 'funeral' ? 'condolence' : 'celebration',
         to: `/host/records/${l.id}`,
       })),
@@ -508,9 +504,9 @@ function FeedGroups({ list, today, onPick }: { list: CalEntry[]; today: string; 
 }
 
 /**
- * 연대기: 가운데 세로줄 하나에 모든 경조사를 시간순(위가 오래된 것)으로.
- * 왼쪽 = 내가 간 일(지인 경조사·보낸 마음), 오른쪽 = 내 일(내 경조사·받은 마음). 해마다 표시, 오늘 위치로 처음 스크롤.
- * 달력·목록과 같은 데이터를 쓴다 (요청 추가 없음).
+ * 연대기: 가운데 세로줄 하나에 모든 경조사를 시간순(위가 오래된 것)으로, 왼쪽·오른쪽 번갈아.
+ * 카드에는 경조사 이름만, 날짜는 카드 맞은편 줄 옆에. 종류는 점 색으로(달력과 같은 색).
+ * 해마다 표시, 오늘 위치로 처음 스크롤. 달력·목록과 같은 데이터를 쓴다 (요청 추가 없음).
  */
 function TimelineView({ entries, today }: { entries: CalEntry[]; today: string }) {
   const todayRef = useRef<HTMLDivElement>(null);
@@ -528,7 +524,7 @@ function TimelineView({ entries, today }: { entries: CalEntry[]; today: string }
       <span>오늘</span>
     </div>
   );
-  for (const e of sorted) {
+  sorted.forEach((e, i) => {
     if (!todayShown && e.date >= today) {
       rows.push(todayMark);
       todayShown = true;
@@ -541,37 +537,28 @@ function TimelineView({ entries, today }: { entries: CalEntry[]; today: string }
         </div>,
       );
     }
-    const side = sideOf(e);
-    const card = (
-      <>
-        <span className="small muted">
-          {Number(e.date.slice(5, 7))}.{Number(e.date.slice(8))} · {KIND_LABEL[e.kind]}
-        </span>
-        <b className="tl-title">{e.title}</b>
-        {e.sub && <span className="small muted tl-sub">{e.sub}</span>}
-      </>
-    );
+    const label = `${Number(e.date.slice(5, 7))}.${Number(e.date.slice(8))}`;
+    const title = <b className="tl-title">{e.title}</b>;
     rows.push(
-      <div key={e.id} className="tl-item" data-side={side} data-mode={e.mode === 'condolence' ? 'condolence' : undefined}>
+      <div key={e.id} className="tl-item" data-side={i % 2 ? 'right' : 'left'} data-mode={e.mode === 'condolence' ? 'condolence' : undefined}>
         <i className="tl-dot" style={{ background: e.mode === 'condolence' ? 'var(--gray-400)' : KIND_COLOR[e.kind] }} aria-hidden="true" />
         {e.to ? (
-          <Link className="tl-card" to={e.to}>
-            {card}
+          <Link className="tl-card" to={e.to} aria-label={`${label} ${KIND_LABEL[e.kind]} ${e.title}`}>
+            {title}
           </Link>
         ) : (
-          <div className="tl-card">{card}</div>
+          <div className="tl-card">{title}</div>
         )}
+        <span className="tl-date small muted" aria-hidden="true">
+          {label}
+        </span>
       </div>,
     );
-  }
+  });
   if (!todayShown) rows.push(todayMark);
 
   return (
     <section className="tl-wrap" aria-label="연대기">
-      <div className="tl-legend small muted" aria-hidden="true">
-        <span>← 내가 간 일 · 보냄</span>
-        <span>내 경조사 · 받음 →</span>
-      </div>
       <div className="tl">{rows}</div>
     </section>
   );
