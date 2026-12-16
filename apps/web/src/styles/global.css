@@ -1872,3 +1872,34 @@ a.row-main {
 .stats-years .chip {
   flex: none;
 }
+
+/* 일정 한 줄: [배지 제목] / 요약 한 줄(넘치면 …) · 오른쪽 삭제. 배지를 따로 한 칸 두지 않아 제목 칸이 좁아지지 않게 */
+.entry-link {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.entry-body {
+  flex: 1;
+  min-width: 0;
+}
+.entry-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.entry-title .badge {
+  flex: none;
+}
+.entry-sub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.entry-delete {
+  flex: none;
+  padding-inline: var(--space-3);
+}

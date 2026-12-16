@@ -36,7 +36,8 @@ export interface CalEntry {
   deletable?: boolean;
 }
 
-const KIND_LABEL: Record<Kind, string> = { mine: '내 경조사', going: '지인 경조사', ledger: '기록' };
+// 목록 안에서는 모두 경조사라 짧게: 본인(내 경조사) / 지인(지인 경조사)
+const KIND_LABEL: Record<Kind, string> = { mine: '본인', going: '지인', ledger: '기록' };
 const KIND_COLOR: Record<Kind, string> = {
   mine: 'var(--brand-forest-700)',
   going: 'var(--brand-terracotta-600)',
@@ -80,7 +81,7 @@ export function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: L
         c.ledger_entry_id && byId.get(c.ledger_entry_id) ? giftLine(byId.get(c.ledger_entry_id)!) : null,
         c.all_day ? null : timeFmt.format(new Date(c.starts_at)),
         c.venue_name,
-        c.memo,
+        // 메모는 상세에서만 (목록은 한 줄 요약)
       ]
         .filter(Boolean)
         .join(' · '),
@@ -535,30 +536,32 @@ export function AddChooser({
 
 export function EntryRow({ e, showDate, onDelete, label }: { e: CalEntry; showDate?: boolean; onDelete?: () => void; label?: string }) {
   const body = (
-    <>
-      <span className="badge" style={{ color: e.mode === 'condolence' ? 'var(--gray-700)' : KIND_COLOR[e.kind], flex: 'none' }}>
-        {label ?? KIND_LABEL[e.kind]}
-      </span>
-      <div style={{ flex: 1 }}>
-        <div style={{ fontWeight: 'var(--weight-strong)' }}>{e.title}</div>
-        <div className="small muted">
+    <div className="entry-body">
+      <div className="entry-title">
+        <span className="badge" style={{ color: e.mode === 'condolence' ? 'var(--gray-700)' : KIND_COLOR[e.kind] }}>
+          {label ?? KIND_LABEL[e.kind]}
+        </span>
+        <b>{e.title}</b>
+      </div>
+      {(showDate || e.sub) && (
+        <div className="small muted entry-sub">
           {showDate && `${Number(e.date.slice(5, 7))}/${Number(e.date.slice(8))} · `}
           {e.sub}
         </div>
-      </div>
-    </>
+      )}
+    </div>
   );
   return (
     <li>
       {e.to ? (
-        <Link to={e.to} style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'center', flex: 1, color: 'inherit', textDecoration: 'none' }}>
+        <Link to={e.to} className="entry-link">
           {body}
         </Link>
       ) : (
         body
       )}
       {onDelete && (
-        <button className="btn btn-ghost small" onClick={onDelete}>
+        <button className="btn btn-ghost small entry-delete" onClick={onDelete}>
           삭제
         </button>
       )}

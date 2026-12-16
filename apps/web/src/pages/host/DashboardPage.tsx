@@ -108,7 +108,7 @@ export function DashboardPage() {
   // 필터와 상관없이 늘 같은 고르기 (달력의 일정 등록과 같은 창)
   const add = () => setChoosing(true);
   const empty = upcoming.length + past.length + undated.length === 0 && !(filter === 'mine' && loose.length);
-  const label = (e: Row) => (e.kind === 'mine' ? '내 경조사' : '지인 경조사');
+  const label = (e: Row) => (e.kind === 'mine' ? '본인' : '지인'); // 목록 배지는 짧게 (거르기 메뉴는 '내 경조사·지인 경조사' 그대로)
 
   return (
     <main className="page">
