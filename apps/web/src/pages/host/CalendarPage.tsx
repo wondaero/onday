@@ -510,7 +510,22 @@ function FeedGroups({ list, today, onPick }: { list: CalEntry[]; today: string; 
  */
 function TimelineView({ entries, today }: { entries: CalEntry[]; today: string }) {
   const todayRef = useRef<HTMLDivElement>(null);
+  const lineRef = useRef<HTMLDivElement>(null);
   const sorted = useMemo(() => [...entries].sort((a, b) => a.date.localeCompare(b.date)), [entries]);
+  // 일정이 적어도 세로줄은 아래 탭 바로 위까지 (화면 높이 - 줄 시작 위치 - 페이지 아래 여백)
+  useEffect(() => {
+    const fit = () => {
+      const el = lineRef.current;
+      if (!el) return;
+      const page = el.closest('.page');
+      const bottomPad = page ? parseFloat(getComputedStyle(page).paddingBottom) : 0;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      el.style.minHeight = `${Math.max(0, window.innerHeight - top - bottomPad)}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [sorted.length]);
   useEffect(() => {
     todayRef.current?.scrollIntoView({ block: 'center' });
   }, [sorted.length]);
@@ -559,7 +574,9 @@ function TimelineView({ entries, today }: { entries: CalEntry[]; today: string }
 
   return (
     <section className="tl-wrap" aria-label="연대기">
-      <div className="tl">{rows}</div>
+      <div className="tl" ref={lineRef}>
+        {rows}
+      </div>
     </section>
   );
 }
