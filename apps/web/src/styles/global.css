@@ -1967,7 +1967,7 @@ a.row-main {
     0 0 0 3px var(--tl-gap, var(--color-bg)),
     0 0 0 5px color-mix(in srgb, var(--dot) 35%, transparent);
 }
-/* 오늘: 바깥으로 퍼지는 효과. 장례 일정과 '동작 줄이기' 설정에서는 끈다 */
+/* 오늘: 바깥으로 퍼지는 효과. 장례 일정은 잔잔하게(느리고 작고 옅게), '동작 줄이기' 설정에서는 끈다 */
 .tl-dot[data-when='today']::after {
   content: '';
   position: absolute;
@@ -1977,7 +1977,17 @@ a.row-main {
   animation: tl-pulse 1.8s ease-out infinite;
 }
 .tl-item[data-mode='condolence'] .tl-dot::after {
-  content: none;
+  animation: tl-pulse-calm 3.2s ease-out infinite;
+}
+@keyframes tl-pulse-calm {
+  from {
+    transform: scale(1);
+    opacity: 0.35;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
 }
 @keyframes tl-pulse {
   from {
