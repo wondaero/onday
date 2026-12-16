@@ -41,6 +41,15 @@ const KIND_COLOR: Record<Kind, string> = {
   going: 'var(--brand-terracotta-600)',
   ledger: 'var(--gray-400)',
 };
+/** 점 색: 장례는 누구 일이든 어두운 회색, 일정 없이 적은 기록은 옅은 회색, 그 밖엔 내 경조사 초록 · 지인 경조사 주황 (달력·연대기 공통) */
+const FUNERAL_COLOR = 'var(--gray-600)';
+const dotColor = (e: Pick<CalEntry, 'kind' | 'mode'>) => (e.mode === 'condolence' ? FUNERAL_COLOR : KIND_COLOR[e.kind]);
+const LEGEND: { label: string; color: string }[] = [
+  { label: '내 경조사', color: KIND_COLOR.mine },
+  { label: '지인 경조사', color: KIND_COLOR.going },
+  { label: '장례', color: FUNERAL_COLOR },
+  { label: '일정 없는 기록', color: KIND_COLOR.ledger },
+];
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const VIEW_KEY = 'onday.calendarView';
 type View = 'month' | 'list' | 'timeline';
@@ -304,7 +313,7 @@ export function CalendarPage() {
                   <span style={{ color: i % 7 === 0 ? 'var(--danger)' : undefined }}>{Number(key.slice(8))}</span>
                   <span className="cal-dots">
                     {(byDate.get(key) ?? []).slice(0, 3).map((e) => (
-                      <i key={e.id} style={{ background: KIND_COLOR[e.kind] }} />
+                      <i key={e.id} style={{ background: dotColor(e) }} />
                     ))}
                   </span>
                 </button>
@@ -314,9 +323,9 @@ export function CalendarPage() {
             )}
           </div>
           <div className="row small muted" style={{ marginTop: 'var(--space-2)', gap: 'var(--space-4)' }}>
-            {(Object.keys(KIND_LABEL) as Kind[]).map((k) => (
-              <span key={k}>
-                <i className="cal-legend" style={{ background: KIND_COLOR[k] }} /> {KIND_LABEL[k]}
+            {LEGEND.map((l) => (
+              <span key={l.label}>
+                <i className="cal-legend" style={{ background: l.color }} /> {l.label}
               </span>
             ))}
           </div>
@@ -543,7 +552,7 @@ function TimelineView({ entries, today }: { entries: CalEntry[]; today: string }
         <i
           className="tl-dot"
           data-when={e.date < today ? 'past' : e.date === today ? 'today' : 'future'}
-          style={{ '--dot': e.mode === 'condolence' ? 'var(--gray-400)' : KIND_COLOR[e.kind] } as CSSProperties}
+          style={{ '--dot': dotColor(e) } as CSSProperties}
           aria-hidden="true"
         />
         {e.to ? (
