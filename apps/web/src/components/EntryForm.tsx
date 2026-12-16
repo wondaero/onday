@@ -118,6 +118,13 @@ export function EntryForm({
     }
   }
 
+  // 닫기 전에 저장 여부를 묻기 위해: 처음 연 때의 값과 비교한다
+  const snapshot = JSON.stringify([name, picked?.id ?? null, phone, amountText, gift, eventType, customType, date, when, amountUnknown, needsCheck, group, memo]);
+  const [initial] = useState(snapshot);
+  const dirty = snapshot !== initial;
+  const [askClose, setAskClose] = useState(false);
+  const close = () => (dirty ? setAskClose(true) : onDone());
+
   function save(e: FormEvent) {
     e.preventDefault();
     void commit(null);
@@ -344,13 +351,12 @@ export function EntryForm({
         <span>기억이 흐려요 · 나중에 확인할래요</span>
       </label>
       {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
-      <div className="row">
-        <button className="btn btn-primary" style={{ flex: 1 }}>
-          저장
-        </button>
-        <button type="button" className="btn" onClick={onDone}>
+      {/* 주 버튼은 오른쪽, 두 버튼 너비는 같게 */}
+      <div className="row btn-pair">
+        <button type="button" className="btn" onClick={close}>
           닫기
         </button>
+        <button className="btn btn-primary">저장</button>
       </div>
       {onDismiss && (
         <button type="button" className="btn btn-ghost btn-block" onClick={onDismiss}>
@@ -361,6 +367,28 @@ export function EntryForm({
         <button type="button" className="btn btn-ghost btn-danger btn-block" onClick={onDelete}>
           이 기록 삭제
         </button>
+      )}
+      {askClose && (
+        <Sheet title="적은 내용을 저장할까요?" onClose={() => setAskClose(false)}>
+          <p style={{ marginTop: 0 }} className="muted">
+            저장하지 않고 닫으면 이번에 적거나 고친 내용은 사라져요.
+          </p>
+          <div className="row btn-pair">
+            <button type="button" className="btn" onClick={onDone}>
+              저장 안 하고 닫기
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setAskClose(false);
+                void commit(null);
+              }}
+            >
+              저장
+            </button>
+          </div>
+        </Sheet>
       )}
       {askOwner && (
         <Sheet title="같은 번호가 있어요" onClose={() => setAskOwner(null)}>

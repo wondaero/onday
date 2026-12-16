@@ -12,7 +12,7 @@ import {
   type LedgerEntry,
   type OndayEvent,
 } from '@onday/shared';
-import { requireSupabase, supabase } from '../../lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { fetchAllPages, fetchGivenAndLoose } from '../../lib/ledgerAll';
 import { useQuery } from '../../lib/useQuery';
 
@@ -33,7 +33,6 @@ export interface CalEntry {
   mode: EventMode;
   to?: string; // 누르면 이동할 앱 내부 경로
   guestTo?: string; // 예시: 온데이 초대장 주소 (실제는 calendar_items.event_slug)
-  deletable?: boolean;
 }
 
 const KIND_LABEL: Record<Kind, string> = { mine: '내 경조사', going: '지인 경조사', ledger: '기록' };
@@ -86,7 +85,6 @@ export function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: L
         .join(' · '),
       mode: c.mode,
       to: `/host/calendar/${c.id}`, // 지인 경조사 상세 (온데이 초대장은 그 안에서)
-      deletable: true,
     })),
     ...ledger
       .filter((l) => l.event_date && !linked.has(l.id))
@@ -124,7 +122,7 @@ export function demoEntries(): CalEntry[] {
     const last = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, 0)).getUTCDate();
     return `${base.toISOString().slice(0, 8)}${String(Math.min(n, last)).padStart(2, '0')}`;
   };
-  const G = (id: string, date: string, title: string, sub: string, mode: EventMode = 'celebration', to?: string): CalEntry => ({ id, date, kind: 'going', title, sub, mode, to: `/host/calendar/${id}`, guestTo: to, deletable: true });
+  const G = (id: string, date: string, title: string, sub: string, mode: EventMode = 'celebration', to?: string): CalEntry => ({ id, date, kind: 'going', title, sub, mode, to: `/host/calendar/${id}`, guestTo: to });
   return [
     // 이번 달
     G('d1', d(6), '박지훈님 결혼식', '오후 12:30 · 예시웨딩홀', 'celebration', '/e/demo'),
@@ -167,7 +165,7 @@ export function CalendarPage() {
   };
   const navigate = useNavigate();
 
-  const { data: entries, reload } = useQuery(async () => {
+  const { data: entries } = useQuery(async () => {
     if (!supabase) return demoEntries();
     // 1000건 넘어도 빠지지 않게 이어 받는다. 장부는 낸 기록·행사 없는 옛 받은 기록만 (내 경조사의 받은 기록은 행사 한 줄 안에)
     const sb = supabase;
@@ -221,12 +219,6 @@ export function CalendarPage() {
     .sort((a, b) => a.date.localeCompare(b.date))[0];
   const dayList = byDate.get(selected) ?? [];
 
-  async function remove(e: CalEntry) {
-    if (!supabase || !confirm(`'${e.title}' 일정을 지울까요?`)) return;
-    await requireSupabase().from('calendar_items').delete().eq('id', e.id.slice(2));
-    void reload();
-  }
-
   return (
     <main className="page">
       <div className="page-head">
@@ -248,7 +240,6 @@ export function CalendarPage() {
           <FeedView
             entries={entries ?? []}
             today={todayKey}
-            onDelete={supabase ? remove : undefined}
             onPick={(d) => {
               setMonth(d.slice(0, 7));
               setSelected(d);
@@ -345,7 +336,7 @@ export function CalendarPage() {
           ) : (
             <ul className="list">
               {dayList.map((e) => (
-                <EntryRow key={e.id} e={e} onDelete={e.deletable && supabase ? () => remove(e) : undefined} />
+                <EntryRow key={e.id} e={e} />
               ))}
             </ul>
           )}
@@ -372,14 +363,14 @@ export function CalendarPage() {
  * 정렬 버튼: 묶음마다 따로. 날짜 오름차순(기본) / 내림차순.
  * 장부 기록(지난 기록)은 경조사 탭에 있으므로 뺀다.
  */
-function FeedView({ entries, today, onDelete, onPick }: { entries: CalEntry[]; today: string; onDelete?: (e: CalEntry) => void; onPick: (date: string) => void }) {
+function FeedView({ entries, today, onPick }: { entries: CalEntry[]; today: string; onPick: (date: string) => void }) {
   const own = entries.filter((e) => e.kind !== 'ledger');
   const upcoming = own.filter((e) => e.date >= today);
   const past = own.filter((e) => e.date < today);
   return (
     <section className="feed">
       {past.length > 0 && (
-        <FeedSection id="feed-past" title="지난 일정" list={past} storageKey={`${SORT_KEY}.past`} today={today} onDelete={onDelete} onPick={onPick} />
+        <FeedSection id="feed-past" title="지난 일정" list={past} storageKey={`${SORT_KEY}.past`} today={today} onPick={onPick} />
       )}
       <FeedSection
         id="feed-upcoming"
@@ -389,7 +380,6 @@ function FeedView({ entries, today, onDelete, onPick }: { entries: CalEntry[]; t
         defaultOpen
         empty="다가오는 일정이 없어요."
         today={today}
-        onDelete={onDelete}
         onPick={onPick}
       />
     </section>
@@ -416,7 +406,6 @@ function FeedSection({
   defaultOpen?: boolean;
   empty?: string;
   today: string;
-  onDelete?: (e: CalEntry) => void;
   onPick: (date: string) => void;
 }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -457,7 +446,7 @@ function FeedSection({
   );
 }
 
-function FeedGroups({ list, today, onDelete, onPick }: { list: CalEntry[]; today: string; onDelete?: (e: CalEntry) => void; onPick: (date: string) => void }) {
+function FeedGroups({ list, today, onPick }: { list: CalEntry[]; today: string; onPick: (date: string) => void }) {
   const byMonth = new Map<string, Map<string, CalEntry[]>>();
   for (const e of list) {
     const m = byMonth.get(e.date.slice(0, 7)) ?? new Map<string, CalEntry[]>();
@@ -484,7 +473,7 @@ function FeedGroups({ list, today, onDelete, onPick }: { list: CalEntry[]; today
               <div className="feed-items">
                 <ul className="list">
                   {items.map((e, i) => (
-                    <EntryRow key={e.id} e={e} aside={i === 0 ? dday(d) : undefined} onDelete={e.deletable && onDelete ? () => onDelete(e) : undefined} />
+                    <EntryRow key={e.id} e={e} aside={i === 0 ? dday(d) : undefined} />
                   ))}
                 </ul>
               </div>
@@ -537,7 +526,7 @@ export function AddChooser({
  *              제목
  *              요약 한 줄(넘치면 …)
  */
-export function EntryRow({ e, showDate, onDelete, label, aside }: { e: CalEntry; showDate?: boolean; onDelete?: () => void; label?: string; /** 배지 줄 오른쪽 (예: 5일 전) */ aside?: string }) {
+export function EntryRow({ e, showDate, label, aside }: { e: CalEntry; showDate?: boolean; label?: string; /** 배지 줄 오른쪽 (예: 5일 전) */ aside?: string }) {
   const body = (
     <div className="entry-body">
       <div className="entry-head">
@@ -563,11 +552,6 @@ export function EntryRow({ e, showDate, onDelete, label, aside }: { e: CalEntry;
         </Link>
       ) : (
         body
-      )}
-      {onDelete && (
-        <button className="btn btn-ghost small entry-delete" onClick={onDelete}>
-          삭제
-        </button>
       )}
     </li>
   );

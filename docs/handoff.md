@@ -184,6 +184,7 @@
 
 | 커밋 | 내용 |
 |---|---|
+| (기록 창 버튼) | 일정 목록에서 '삭제' 뺌(상세에서만), '이 일정 지우기' 빨강, 기록 창 '닫기 \| 저장' 순서·같은 너비, 고친 내용이 있으면 닫기 전에 [저장 안 하고 닫기]/[저장] 묻기. 휴대폰 뒤로 가기·탭 이동은 아직 묻지 않음 |
 | (목록 줄) | 달력 목록·경조사 탭 일정 줄: 배지 한 줄(오른쪽 D-day) / 제목 / 요약 한 줄 말줄임. 배지 문구는 그대로 |
 | (벤치마킹) | 경조사노트 벤치마킹 3가지: ① 받은 내역 '감사 인사' 체크(`ledger_entries.thanked_at`, '인사 안 한 분만' 거르기, 남은 수) ② 지인 시트 '보낸/받은 마음' 차이 카드(사실만, 추천·평가 없음) ③ 메뉴 '한 해 정리'(`/host/stats`, RPC `my_ledger_yearly`, 본인 장부만, 해·종류별). 금액 추천·앱 잠금·N년 전은 넣지 않음. 스테이징 적용 완료(2026-12-15, Supabase 커넥터) |
 | (CF 비밀값) | Supabase Auth 허용 주소에 `https://onday.eofhdnjs.workers.dev/**` 추가(관리 API). Worker 비밀값 `SUPABASE_SECRET_KEY`·`IP_HASH_SALT`는 사용자가 대시보드에서 넣음. **빌드용(Build) 칸이 아니라 위쪽 Variables and Secrets(런타임)에 넣어야 한다.** 확인: 없는 slug로 `/api/guest/contributions` → `not_found`(404)면 정상, `server_error`(502)면 비밀값 미적용 |

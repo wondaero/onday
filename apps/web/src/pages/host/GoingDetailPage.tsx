@@ -91,7 +91,7 @@ export function GoingDetailPage() {
           온데이 초대장 보기
         </Link>
       )}
-      <button type="button" className="btn btn-ghost btn-block" onClick={() => void remove()}>
+      <button type="button" className="btn btn-ghost btn-danger btn-block" onClick={() => void remove()}>
         이 일정 지우기
       </button>
     </main>
