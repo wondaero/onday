@@ -36,8 +36,7 @@ export interface CalEntry {
   deletable?: boolean;
 }
 
-// 목록 안에서는 모두 경조사라 짧게: 본인(내 경조사) / 지인(지인 경조사)
-const KIND_LABEL: Record<Kind, string> = { mine: '본인', going: '지인', ledger: '기록' };
+const KIND_LABEL: Record<Kind, string> = { mine: '내 경조사', going: '지인 경조사', ledger: '기록' };
 const KIND_COLOR: Record<Kind, string> = {
   mine: 'var(--brand-forest-700)',
   going: 'var(--brand-terracotta-600)',
@@ -81,7 +80,7 @@ export function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: L
         c.ledger_entry_id && byId.get(c.ledger_entry_id) ? giftLine(byId.get(c.ledger_entry_id)!) : null,
         c.all_day ? null : timeFmt.format(new Date(c.starts_at)),
         c.venue_name,
-        // 메모는 상세에서만 (목록은 한 줄 요약)
+        c.memo, // 목록에서는 한 줄로 잘린다 (전체는 상세에서)
       ]
         .filter(Boolean)
         .join(' · '),
@@ -483,10 +482,9 @@ function FeedGroups({ list, today, onDelete, onPick }: { list: CalEntry[]; today
                 <span>{WEEK[new Date(`${d}T00:00:00Z`).getUTCDay()]}요일</span>
               </button>
               <div className="feed-items">
-                <span className="small muted">{dday(d)}</span>
                 <ul className="list">
-                  {items.map((e) => (
-                    <EntryRow key={e.id} e={e} onDelete={e.deletable && onDelete ? () => onDelete(e) : undefined} />
+                  {items.map((e, i) => (
+                    <EntryRow key={e.id} e={e} aside={i === 0 ? dday(d) : undefined} onDelete={e.deletable && onDelete ? () => onDelete(e) : undefined} />
                   ))}
                 </ul>
               </div>
@@ -534,15 +532,21 @@ export function AddChooser({
   );
 }
 
-export function EntryRow({ e, showDate, onDelete, label }: { e: CalEntry; showDate?: boolean; onDelete?: () => void; label?: string }) {
+/**
+ * 일정 한 줄: [배지 ........ D-3]
+ *              제목
+ *              요약 한 줄(넘치면 …)
+ */
+export function EntryRow({ e, showDate, onDelete, label, aside }: { e: CalEntry; showDate?: boolean; onDelete?: () => void; label?: string; /** 배지 줄 오른쪽 (예: 5일 전) */ aside?: string }) {
   const body = (
     <div className="entry-body">
-      <div className="entry-title">
+      <div className="entry-head">
         <span className="badge" style={{ color: e.mode === 'condolence' ? 'var(--gray-700)' : KIND_COLOR[e.kind] }}>
           {label ?? KIND_LABEL[e.kind]}
         </span>
-        <b>{e.title}</b>
+        {aside && <span className="small muted">{aside}</span>}
       </div>
+      <b className="entry-title">{e.title}</b>
       {(showDate || e.sub) && (
         <div className="small muted entry-sub">
           {showDate && `${Number(e.date.slice(5, 7))}/${Number(e.date.slice(8))} · `}
