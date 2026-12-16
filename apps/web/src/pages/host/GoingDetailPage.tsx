@@ -1,12 +1,12 @@
 import { Link, useNavigate, useParams } from 'react-router';
-import { EVENT_TYPE_META, kstDateKey, type CalendarItem } from '@onday/shared';
+import { kstDateKey, type CalendarItem } from '@onday/shared';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
 import { useEventMode } from '../../lib/theme';
 import { formatEventDate } from '../../components/EventInfo';
 import { ReminderButton } from '../../components/ReminderCard';
 import { DEMO_FOLLOWUPS } from '../../lib/demo';
-import { LEDGER_COLS, demoCalendarItem, giftLine, type LedgerLite } from './CalendarPage';
+import { LEDGER_COLS, demoCalendarItem, giftLine, itemTitle, type LedgerLite } from './CalendarPage';
 
 const dayFmt = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' });
 
@@ -41,7 +41,7 @@ export function GoingDetailPage() {
     );
 
   const { item, ledger } = data;
-  const title = item.counterpart_name && item.event_type && item.event_type !== 'other' ? `${item.counterpart_name}님 ${EVENT_TYPE_META[item.event_type].label}` : item.title;
+  const title = itemTitle(item, ledger);
   const date = kstDateKey(item.starts_at);
   const past = date <= kstDateKey(new Date());
   const info = [item.venue_name, item.memo].filter(Boolean).join(' · ');

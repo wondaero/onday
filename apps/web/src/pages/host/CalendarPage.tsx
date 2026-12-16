@@ -55,6 +55,16 @@ export const giftLine = (l: LedgerLite) =>
 export type LedgerLite = Pick<LedgerEntry, 'id' | 'counterpart_name' | 'direction' | 'amount' | 'gift_note' | 'event_type' | 'custom_type' | 'event_date' | 'method' | 'method_note'>;
 export const LEDGER_COLS = 'id, counterpart_name, direction, amount, gift_note, event_type, custom_type, event_date, method, method_note';
 
+/**
+ * 지인 경조사 일정 제목. 마음 기록과 이어져 있으면 기록의 이름을 쓴다
+ * (기록 고치기에서 이름을 바꿔도 일정 쪽 이름은 그대로라 둘이 달라 보이던 문제. 이름은 기록이 기준)
+ */
+export function itemTitle(c: Pick<CalendarItem, 'counterpart_name' | 'event_type' | 'title'>, linked?: Pick<LedgerLite, 'counterpart_name'> | null): string {
+  const name = linked?.counterpart_name || c.counterpart_name;
+  // '기타'는 직접 입력한 이름(예: 승진)이 title에 들어 있다
+  return name && c.event_type !== 'other' ? `${name}님 ${c.event_type ? EVENT_TYPE_META[c.event_type].label : '경조사'}` : c.title;
+}
+
 export function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: LedgerLite[]): CalEntry[] {
   // 일정과 이어진 장부 기록은 일정 한 줄에 합친다 (같은 날 두 줄로 나오지 않게)
   const byId = new Map(ledger.map((l) => [l.id, l]));
@@ -73,8 +83,7 @@ export function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: L
       id: `c:${c.id}`,
       date: kstDateKey(c.starts_at),
       kind: 'going',
-      // '기타'는 직접 입력한 이름(예: 승진)이 title에 들어 있다
-      title: c.counterpart_name && c.event_type !== 'other' ? `${c.counterpart_name}님 ${c.event_type ? EVENT_TYPE_META[c.event_type].label : '경조사'}` : c.title,
+      title: itemTitle(c, c.ledger_entry_id ? byId.get(c.ledger_entry_id) : null),
       sub: [
         c.ledger_entry_id && byId.get(c.ledger_entry_id) ? giftLine(byId.get(c.ledger_entry_id)!) : null,
         c.all_day ? null : timeFmt.format(new Date(c.starts_at)),
