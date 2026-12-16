@@ -1944,7 +1944,7 @@ a.row-main {
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: center;
-  column-gap: var(--space-5);
+  column-gap: calc(var(--space-6) + var(--space-2)); /* 점과 글자 사이 여백 */
   margin: var(--space-6) 0;
 }
 .tl-dot {
@@ -2022,11 +2022,9 @@ a.row-main {
   text-decoration: none;
 }
 .tl-title {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
   font-weight: var(--weight-strong);
+  word-break: keep-all; /* 긴 이름은 단어 단위로 줄바꿈 */
+  overflow-wrap: anywhere; /* 띄어쓰기 없는 아주 긴 이름만 예외로 자른다 */
 }
 .tl-year,
 .tl-today {
