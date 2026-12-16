@@ -506,7 +506,7 @@ function FeedGroups({ list, today, onPick }: { list: CalEntry[]; today: string; 
 /**
  * 연대기: 가운데 세로줄 하나에 모든 경조사를 시간순(위가 오래된 것)으로, 왼쪽·오른쪽 번갈아.
  * 카드에는 경조사 이름만, 날짜는 카드 맞은편 줄 옆에. 종류는 점 색으로(달력과 같은 색).
- * 해마다 표시, 오늘 위치로 처음 스크롤. 달력·목록과 같은 데이터를 쓴다 (요청 추가 없음).
+ * 해마다 표시, 오늘 위치로 처음 스크롤. 오늘 위는 실선, 아래는 점선(아직 오지 않은 일). 달력·목록과 같은 데이터를 쓴다 (요청 추가 없음).
  */
 function TimelineView({ entries, today }: { entries: CalEntry[]; today: string }) {
   const todayRef = useRef<HTMLDivElement>(null);
@@ -521,6 +521,9 @@ function TimelineView({ entries, today }: { entries: CalEntry[]; today: string }
       const bottomPad = page ? parseFloat(getComputedStyle(page).paddingBottom) : 0;
       const top = el.getBoundingClientRect().top + window.scrollY;
       el.style.minHeight = `${Math.max(0, window.innerHeight - top - bottomPad)}px`;
+      // '오늘' 아래로는 점선 (아직 오지 않은 일)
+      const t = todayRef.current;
+      if (t) el.style.setProperty('--tl-today', `${t.offsetTop + t.offsetHeight / 2}px`);
     };
     fit();
     window.addEventListener('resize', fit);

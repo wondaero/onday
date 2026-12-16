@@ -1917,15 +1917,25 @@ a.row-main {
   position: relative;
   padding: var(--space-2) 0;
 }
-.tl::before {
+.tl::before,
+.tl::after {
   content: '';
   position: absolute;
-  top: 0;
-  bottom: calc(-1 * var(--space-6)); /* 페이지 아래 여백까지 내려 탭 바로 위에서 끝나게 */
   left: 50%;
   width: 2px;
   margin-left: -1px;
+}
+/* 오늘까지: 실선 */
+.tl::before {
+  top: 0;
+  height: var(--tl-today, 100%);
   background: var(--color-border-strong);
+}
+/* 오늘 아래: 점선 (아직 오지 않은 일). 페이지 아래 여백까지 내려 탭 바로 위에서 끝나게 */
+.tl::after {
+  top: var(--tl-today, 100%);
+  bottom: calc(-1 * var(--space-6));
+  background: repeating-linear-gradient(to bottom, var(--color-border-strong) 0 6px, transparent 6px 12px);
 }
 .tl-item {
   position: relative;
