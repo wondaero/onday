@@ -506,7 +506,8 @@ function FeedGroups({ list, today, onPick }: { list: CalEntry[]; today: string; 
 /**
  * 연대기: 가운데 세로줄 하나에 모든 경조사를 시간순(위가 오래된 것)으로, 왼쪽·오른쪽 번갈아.
  * 카드에는 경조사 이름만, 날짜는 카드 맞은편 줄 옆에. 종류는 점 색으로(달력과 같은 색).
- * 해마다 표시, 오늘 위치로 처음 스크롤. 오늘 위는 실선, 아래는 점선(아직 오지 않은 일). 달력·목록과 같은 데이터를 쓴다 (요청 추가 없음).
+ * 해마다 표시, 오늘 위치로 처음 스크롤. 오늘 위는 실선, 아래는 점선(아직 오지 않은 일).
+ * 오늘 일정이 있으면 '오늘'과 오늘 일정을 상자 하나로 묶는다. 달력·목록과 같은 데이터를 쓴다 (요청 추가 없음).
  */
 function TimelineView({ entries, today }: { entries: CalEntry[]; today: string }) {
   const todayRef = useRef<HTMLDivElement>(null);
@@ -521,9 +522,9 @@ function TimelineView({ entries, today }: { entries: CalEntry[]; today: string }
       const bottomPad = page ? parseFloat(getComputedStyle(page).paddingBottom) : 0;
       const top = el.getBoundingClientRect().top + window.scrollY;
       el.style.minHeight = `${Math.max(0, window.innerHeight - top - bottomPad)}px`;
-      // '오늘' 아래로는 점선 (아직 오지 않은 일)
+      // '오늘' 아래로는 점선 (아직 오지 않은 일). 오늘 상자가 있으면 상자 아래부터
       const t = todayRef.current;
-      if (t) el.style.setProperty('--tl-today', `${t.offsetTop + t.offsetHeight / 2}px`);
+      if (t) el.style.setProperty('--tl-today', `${t.offsetTop + (t.classList.contains('tl-todaybox') ? t.offsetHeight : t.offsetHeight / 2)}px`);
     };
     fit();
     window.addEventListener('resize', fit);
@@ -534,51 +535,75 @@ function TimelineView({ entries, today }: { entries: CalEntry[]; today: string }
   }, [sorted.length]);
   if (sorted.length === 0) return <p className="muted" style={{ marginTop: 'var(--space-4)' }}>아직 일정이 없어요.</p>;
 
-  const rows: ReactNode[] = [];
-  let year = '';
-  let todayShown = false;
-  const todayMark = (
-    <div key="today" className="tl-today" ref={todayRef}>
-      <span>오늘</span>
-    </div>
-  );
-  sorted.forEach((e, i) => {
-    if (!todayShown && e.date >= today) {
-      rows.push(todayMark);
-      todayShown = true;
-    }
-    if (e.date.slice(0, 4) !== year) {
-      year = e.date.slice(0, 4);
-      rows.push(
-        <div key={`y${year}`} className="tl-year">
-          <span>{year}년</span>
-        </div>,
-      );
-    }
+  const item = (e: CalEntry, i: number) => {
     const label = `${Number(e.date.slice(5, 7))}.${Number(e.date.slice(8))}`;
     const title = <b className="tl-title">{e.title}</b>;
-    rows.push(
+    return (
       <div key={e.id} className="tl-item" data-side={i % 2 ? 'right' : 'left'} data-mode={e.mode === 'condolence' ? 'condolence' : undefined}>
         <i
           className="tl-dot"
-          data-future={e.date >= today || undefined}
+          data-future={e.date > today || undefined}
           style={{ '--dot': e.mode === 'condolence' ? 'var(--gray-400)' : KIND_COLOR[e.kind] } as CSSProperties}
           aria-hidden="true"
         />
         {e.to ? (
-          <Link className="tl-card" to={e.to} aria-label={`${label} ${KIND_LABEL[e.kind]} ${e.title}`}>
+          <Link className="tl-card" to={e.to} aria-label={`${e.date === today ? '오늘' : label} ${KIND_LABEL[e.kind]} ${e.title}`}>
             {title}
           </Link>
         ) : (
           <div className="tl-card">{title}</div>
         )}
+        {/* 오늘 상자 안에서는 날짜를 빼고 자리만 둔다 */}
         <span className="tl-date small muted" aria-hidden="true">
-          {label}
+          {e.date === today ? '' : label}
         </span>
+      </div>
+    );
+  };
+
+  const rows: ReactNode[] = [];
+  let year = '';
+  const yearMark = (d: string) => {
+    if (d.slice(0, 4) === year) return;
+    year = d.slice(0, 4);
+    rows.push(
+      <div key={`y${year}`} className="tl-year">
+        <span>{year}년</span>
       </div>,
     );
-  });
-  if (!todayShown) rows.push(todayMark);
+  };
+  // 오늘 일정이 있으면 '오늘'과 함께 상자 하나로 묶는다. 없으면 '오늘' 표시만
+  const todays = sorted.filter((e) => e.date === today);
+  const todayMark =
+    todays.length > 0 ? (
+      <div key="today" className="tl-todaybox" ref={todayRef}>
+        <div className="tl-today">
+          <span>오늘</span>
+        </div>
+        {todays.map((e, j) => item(e, j))}
+      </div>
+    ) : (
+      <div key="today" className="tl-today" ref={todayRef}>
+        <span>오늘</span>
+      </div>
+    );
+  let todayShown = false;
+  let n = 0; // 번갈아 놓기 순번 (오늘 상자 뒤에도 이어진다)
+  for (const e of sorted) {
+    if (!todayShown && e.date >= today) {
+      yearMark(today);
+      rows.push(todayMark);
+      todayShown = true;
+      n += todays.length;
+    }
+    if (e.date === today) continue;
+    yearMark(e.date);
+    rows.push(item(e, n++));
+  }
+  if (!todayShown) {
+    yearMark(today);
+    rows.push(todayMark);
+  }
 
   return (
     <section className="tl-wrap" aria-label="연대기">

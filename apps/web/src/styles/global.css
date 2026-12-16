@@ -2028,3 +2028,38 @@ a.row-main {
   background: var(--color-primary);
   color: var(--color-on-primary);
 }
+/* 오늘 일정이 있을 때: '오늘'과 오늘 일정을 상자 하나로. 상자 안에도 같은 세로줄(실선) */
+.tl-todaybox {
+  position: relative;
+  z-index: 1;
+  margin: var(--space-4) calc(-1 * var(--space-2));
+  padding: var(--space-3) var(--space-2) var(--space-2);
+  border: var(--line) solid var(--color-border);
+  border-radius: var(--radius-lg, var(--radius));
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+.tl-todaybox::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-border-strong);
+}
+.tl-todaybox .tl-today {
+  margin: 0 0 var(--space-2);
+}
+.tl-todaybox .tl-item {
+  margin: var(--space-4) 0;
+}
+.tl-todaybox .tl-dot {
+  box-shadow:
+    0 0 0 3px var(--color-surface),
+    0 0 0 5px color-mix(in srgb, var(--dot) 30%, transparent);
+}
+.tl-todaybox .tl-item:last-child {
+  margin-bottom: var(--space-2);
+}
