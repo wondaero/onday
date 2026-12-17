@@ -2094,3 +2094,18 @@ a.row-main {
   min-height: var(--touch-min);
   color: var(--color-text-muted);
 }
+/* 행사 지우기 확인: 지워지는 것 목록 */
+.delete-list {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-5);
+}
+/* 주최 측이 지운 행사: 알림이 아닌 조용한 표시 */
+.host-deleted {
+  display: inline-block;
+  margin: 0 0 var(--space-2);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--gray-100);
+  color: var(--gray-600);
+  font-size: var(--text-sm);
+}

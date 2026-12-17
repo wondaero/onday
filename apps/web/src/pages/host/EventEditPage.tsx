@@ -13,6 +13,7 @@ import { requireSupabase, supabase } from '../../lib/supabase';
 import { useEventMode } from '../../lib/theme';
 import { DEMO_EVENTS } from '../../lib/demo';
 import { Sheet } from '../../components/Sheet';
+import { PHOTO_BUCKET } from '../../lib/photo';
 
 /**
  * 이미 등록된 행사 수정 /host/events/:id/edit
@@ -324,7 +325,80 @@ export function EventEditPage() {
       <button className="btn btn-primary btn-block" style={{ marginTop: 'var(--space-4)' }} onClick={save} disabled={busy}>
         {busy ? '저장 중…' : '저장'}
       </button>
+      {isOwner && <DeleteEventSection eventId={ev.id} title={ev.title} demo={demo} />}
     </main>
+  );
+}
+
+/**
+ * 행사 지우기 (최초 등록자만). 지우기 전에 무엇이 지워지는지 숫자로 보여 주고 한 번 더 묻는다.
+ * 지워짐: 행사·계좌·QR·하객이 남긴 기록·공동 관리자 연결·장부의 받은 마음·대표 사진.
+ * 하객 쪽 보낸 마음·일정·'나만 보는 메모'는 남고 '주최 측이 삭제한 행사'로 표시된다 (DB 트리거 on_event_delete).
+ */
+function DeleteEventSection({ eventId, title, demo }: { eventId: string; title: string; demo: boolean }) {
+  const navigate = useNavigate();
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [counts, setCounts] = useState<{ guests: number; received: number; members: number } | null>(null);
+  const open = async () => {
+    setAsk(true);
+    if (demo || !supabase) return setCounts({ guests: 3, received: 2, members: 1 });
+    const sb = requireSupabase();
+    const head = { count: 'exact' as const, head: true };
+    const [g, r, m] = await Promise.all([
+      sb.from('contributions').select('id', head).eq('event_id', eventId),
+      sb.from('ledger_entries').select('id', head).eq('event_id', eventId).eq('direction', 'received'),
+      sb.from('event_members').select('profile_id', head).eq('event_id', eventId),
+    ]);
+    setCounts({ guests: g.count ?? 0, received: r.count ?? 0, members: m.count ?? 0 });
+  };
+  const remove = async () => {
+    if (demo || !supabase) {
+      alert('예시 화면이라 지워지지 않아요.');
+      return setAsk(false);
+    }
+    setBusy(true);
+    const sb = requireSupabase();
+    // 대표 사진 파일은 DB와 따로 있어 먼저 지운다 (행사가 지워지면 폴더 권한을 확인할 수 없다)
+    const files = await sb.storage.from(PHOTO_BUCKET).list(eventId);
+    if (files.data?.length) await sb.storage.from(PHOTO_BUCKET).remove(files.data.map((f) => `${eventId}/${f.name}`));
+    const { error } = await sb.from('events').delete().eq('id', eventId);
+    setBusy(false);
+    if (error) return alert('지우지 못했어요. 잠시 뒤 다시 해 주세요.');
+    navigate('/host/events', { replace: true });
+  };
+  return (
+    <>
+      <button type="button" className="btn btn-ghost btn-danger btn-block" style={{ marginTop: 'var(--space-6)' }} onClick={() => void open()}>
+        이 행사 지우기
+      </button>
+      {ask && (
+        <Sheet title="이 행사를 지울까요?" onClose={() => setAsk(false)}>
+          <p style={{ marginTop: 0 }}>
+            <b>{title}</b>을(를) 지우면 되돌릴 수 없어요.
+          </p>
+          {!counts ? (
+            <p className="small muted">확인하는 중…</p>
+          ) : (
+            <ul className="small delete-list">
+              <li>행사 정보·계좌·QR</li>
+              <li>하객이 남긴 기록 {counts.guests}건</li>
+              <li>장부의 받은 마음 {counts.received}건</li>
+              {counts.members > 0 && <li>함께 관리하는 분 {counts.members}명의 연결</li>}
+            </ul>
+          )}
+          <p className="small muted">하객이 자기 장부에 남긴 보낸 마음은 지워지지 않고, '주최 측이 삭제한 행사'로 표시돼요.</p>
+          <div className="row btn-pair">
+            <button type="button" className="btn" onClick={() => setAsk(false)}>
+              취소
+            </button>
+            <button type="button" className="btn btn-danger" disabled={busy || !counts} onClick={() => void remove()}>
+              {busy ? '지우는 중…' : '지우기'}
+            </button>
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }
 

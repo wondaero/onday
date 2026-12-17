@@ -95,6 +95,7 @@ export function RecordPage() {
   return (
     <main className="page">
       <h1>{title}</h1>
+      {entry?.host_deleted_at && <p className="host-deleted">주최 측이 삭제한 행사</p>}
       {extra?.photo && <img className="record-photo" src={photoUrl(extra.photo)!} alt={`${entry?.counterpart_name ?? ''} 행사 대표 사진`} />}
       {extra?.note && <p className="small private-note">나만 보는 메모 · {extra.note}</p>}
       {item && <p className="small muted">{data.item ? `${item.date.slice(5).replace('-', '/')} 일정에서 이어서 적어요.` : ''}</p>}

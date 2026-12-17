@@ -795,3 +795,24 @@ set role anon;
 do $$ begin perform public.my_ledger_yearly(); raise exception 'should fail';
 exception when insufficient_privilege then raise notice 'blocked ok: anon_yearly'; end $$;
 reset role;
+
+-- 행사 지우기: 주최 측 받은 마음은 지우고, 하객 보낸 마음·일정·메모는 남기고 '주최 측 삭제' 표시. 남의 행사는 못 지운다
+reset role;
+insert into events (owner_id, type, mode, title, starts_at) values ('88888888-8888-8888-8888-888888888888', 'wedding', 'celebration', '지울 행사', '2026-12-01 12:00+09') returning id as del_ev, public_slug as del_slug \gset
+insert into contributions (event_id, guest_name, guest_profile_id, amount) values (:'del_ev', '받는분', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 50000) returning id as del_c \gset
+select apply_contribution_to_ledgers(:'del_c');
+insert into guest_event_notes (profile_id, event_id, note) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', :'del_ev', '주차 힘듦');
+insert into calendar_items (owner_id, title, starts_at, event_slug) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '지울 행사', '2026-12-01 12:00+09', :'del_slug') returning id as del_item \gset
+select count(*) as del_received_before_1 from ledger_entries where event_id = :'del_ev' and direction = 'received';
+set role authenticated; set request.jwt.claim.sub = '99999999-9999-9999-9999-999999999999';
+delete from events where id = :'del_ev';
+reset role;
+select count(*) as del_others_blocked_1 from events where id = :'del_ev';
+set role authenticated; set request.jwt.claim.sub = '88888888-8888-8888-8888-888888888888';
+delete from events where id = :'del_ev';
+reset role;
+select count(*) as del_event_gone_0 from events where id = :'del_ev';
+select count(*) as del_received_gone_0 from ledger_entries where owner_id = '88888888-8888-8888-8888-888888888888' and counterpart_name = '받는분' and amount = 50000;
+select count(*) as del_guest_kept_1 from ledger_entries where owner_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and direction = 'given' and amount = 50000 and host_deleted_at is not null and memo like '%[행사 메모] 주차 힘듦%';
+select count(*) as del_item_marked_1 from calendar_items where id = :'del_item' and host_deleted_at is not null and memo is null;
+select count(*) as del_notes_gone_0 from guest_event_notes where event_id = :'del_ev';

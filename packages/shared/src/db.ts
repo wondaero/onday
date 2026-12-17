@@ -107,6 +107,8 @@ export interface LedgerEntry {
   event_id: string | null;
   /** 받은 기록에 감사 인사를 한 때. null = 아직 (내 장부라 나만 본다) */
   thanked_at?: string | null;
+  /** 주최 측이 행사를 지운 때 (하객 쪽 기록은 남고 표시만) */
+  host_deleted_at?: string | null;
   created_at: string;
 }
 
@@ -198,6 +200,8 @@ export interface CalendarItem {
   memo: string | null;
   notification_id: string | null;
   event_slug: string | null;
+  /** 주최 측이 행사를 지운 때 */
+  host_deleted_at?: string | null;
   /** 이 일정에 대해 남긴 마음 기록 (알림의 '마음 적기'로 적거나, 적을 때 같이 적음) */
   ledger_entry_id: string | null;
   /** 마음 적기에서 "안 했어요" */

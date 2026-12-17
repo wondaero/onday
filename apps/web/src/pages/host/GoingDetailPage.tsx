@@ -62,6 +62,7 @@ export function GoingDetailPage() {
         <ReminderButton target={{ kind: 'item', id: item.id, title, date, eventType: item.event_type }} />
       </div>
       <h1>{title}</h1>
+      {item.host_deleted_at && <p className="host-deleted">주최 측이 삭제한 행사</p>}
       <p className="muted">{item.all_day ? dayFmt.format(new Date(item.starts_at)) : formatEventDate(item.starts_at)}</p>
       {info && <p>{info}</p>}
 
@@ -86,7 +87,7 @@ export function GoingDetailPage() {
         )}
       </section>
 
-      {item.event_slug && (
+      {item.event_slug && !item.host_deleted_at && (
         <Link className="btn btn-block" to={`/e/${item.event_slug}`} style={{ marginBottom: 'var(--space-3)' }}>
           온데이 초대장 보기
         </Link>
