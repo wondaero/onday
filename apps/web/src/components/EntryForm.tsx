@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { EVENT_TYPES, EVENT_TYPE_META, formatPhone, kstDateKey, normalizePhone, parseAmount, type EventType, type LedgerDirection, type LedgerEntry } from '@onday/shared';
+import { BIRTHDAY_NOTE, EVENT_TYPES, EVENT_TYPE_META, formatPhone, kstDateKey, normalizePhone, parseAmount, type EventType, type LedgerDirection, type LedgerEntry } from '@onday/shared';
 import { useAuth } from '../lib/auth';
 import { requireSupabase, supabase } from '../lib/supabase';
 import { NamePicker } from './NamePicker';
@@ -300,6 +300,7 @@ export function EntryForm({
             </button>
           ))}
         </div>
+        {eventType === 'birthday' && <p className="small muted" style={{ margin: 'var(--space-2) 0 0' }}>{BIRTHDAY_NOTE}</p>}
         {eventType === 'other' && (
           <input
             className="input"

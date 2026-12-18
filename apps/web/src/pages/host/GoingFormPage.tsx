@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { EVENT_TYPES, EVENT_TYPE_META, TERMS, eventTypeLabel, kstDateKey, readWonKorean, type EventType } from '@onday/shared';
+import { BIRTHDAY_NOTE, EVENT_TYPES, EVENT_TYPE_META, TERMS, eventTypeLabel, kstDateKey, readWonKorean, type EventType } from '@onday/shared';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { useQuery } from '../../lib/useQuery';
@@ -248,6 +248,7 @@ export function GoingFormPage() {
             ))}
           </select>
         </label>
+        {type === 'birthday' && <p className="small muted" style={{ marginTop: 'calc(-1 * var(--space-2))' }}>{BIRTHDAY_NOTE}</p>}
         {type === 'other' && (
           <label className="field">
             <span>어떤 경조사</span>
