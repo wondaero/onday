@@ -12,6 +12,8 @@ import {
   type LedgerEntry,
   type OndayEvent,
 } from '@onday/shared';
+import { LOCAL } from '../../lib/mode';
+import { localDb } from '../../lib/local';
 import { supabase } from '../../lib/supabase';
 import { fetchAllPages, fetchGivenAndLoose } from '../../lib/ledgerAll';
 import { useQuery } from '../../lib/useQuery';
@@ -124,6 +126,7 @@ export function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: L
 
 /** 예시: 달력 예시 일정을 지인 경조사 상세·마음 적기에서 쓰는 모양으로 */
 export function demoCalendarItem(id: string): CalendarItem | null {
+  if (LOCAL) return localDb.items.find((x) => x.id === id) ?? null;
   const e = demoEntries().find((x) => x.id === id && x.kind === 'going');
   if (!e) return null;
   return {
@@ -135,6 +138,7 @@ export function demoCalendarItem(id: string): CalendarItem | null {
 
 /** Supabase 미연결(미리보기)용 예시 일정: 이번 달 기준 */
 export function demoEntries(): CalEntry[] {
+  if (LOCAL) return toEntries([], localDb.items, localDb.ledger.filter((l) => l.direction === 'given' || !l.event_id));
   const now = new Date();
   const ym = kstDateKey(now).slice(0, 8);
   const d = (n: number) => `${ym}${String(n).padStart(2, '0')}`;
@@ -191,7 +195,10 @@ export function CalendarPage() {
   const navigate = useNavigate();
 
   const { data } = useQuery(async (): Promise<{ entries: CalEntry[]; inexact: number }> => {
-    if (!supabase) return { entries: demoEntries(), inexact: DEMO_LEDGER.filter((l) => l.direction === 'given' && !exactDate(l)).length };
+    if (!supabase) {
+      const linked = new Set(LOCAL ? localDb.items.map((c) => c.ledger_entry_id).filter(Boolean) : []);
+      return { entries: demoEntries(), inexact: DEMO_LEDGER.filter((l) => l.direction === 'given' && !linked.has(l.id) && !exactDate(l)).length };
+    }
     // 1000건 넘어도 빠지지 않게 이어 받는다. 장부는 낸 기록·행사 없는 옛 받은 기록만 (내 경조사의 받은 기록은 행사 한 줄 안에)
     const sb = supabase;
     const [ev, items, ledger] = await Promise.all([

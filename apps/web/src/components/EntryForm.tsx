@@ -4,7 +4,9 @@ import { BIRTHDAY_NOTE, EVENT_TYPES, EVENT_TYPE_META, formatPhone, kstDateKey, n
 import { useAuth } from '../lib/auth';
 import { requireSupabase, supabase } from '../lib/supabase';
 import { NamePicker } from './NamePicker';
-import { MERGE_NOTE_MAX, MERGE_NOTE_SAME_PHONE, fillPhone, findPersonByPhone, searchPeople, type PickedPerson } from '../lib/people';
+import { MERGE_NOTE_MAX, MERGE_NOTE_SAME_PHONE, fillPhone, findPersonByPhone, saveLocalEntry, searchPeople, type PickedPerson } from '../lib/people';
+import { LOCAL } from '../lib/mode';
+import { linkLocalItem } from '../lib/local';
 import { useDebounced } from '../lib/useDebounced';
 import { useQuery } from '../lib/useQuery';
 import { Sheet } from './Sheet';
@@ -189,6 +191,17 @@ export function EntryForm({
       memo: memo.trim() || null,
       ...(event && !entry ? { event_id: event.id } : {}),
     };
+    if (!supabase && LOCAL) {
+      // 로그인 없이 이용: 기기에 저장
+      const saved = saveLocalEntry(row, {
+        entryId: entry?.id,
+        newContact: !!(owner && choice && !choice.same),
+        merge: choice?.same && owner ? { name: name.trim(), group: group.trim() || null, note: choice.note.trim().slice(0, MERGE_NOTE_MAX) || null } : null,
+      });
+      if (!saved) return setError('이 기기의 저장 공간이 부족해 저장하지 못했어요.');
+      if (!entry && item) linkLocalItem(item.id, saved.id);
+      return onDone();
+    }
     if (!supabase) {
       alert(choice?.same ? `예시 화면이라 저장되지 않아요.\n(실제로는 ${owner?.name}님 기록에 합치고 메모를 남겨요)` : '예시 화면이라 저장되지 않아요.');
       return onDone();

@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { describeWhen, eventTypeLabel, formatWon, kstDateKey, type CalendarItem, type LedgerEntry, type OndayEvent } from '@onday/shared';
 import { Sheet } from '../../components/Sheet';
 import { DEMO_LEDGER } from '../../lib/demo';
+import { LOCAL } from '../../lib/mode';
+import { localDb } from '../../lib/local';
 import { supabase } from '../../lib/supabase';
 import { fetchAllPages, fetchGivenAndLoose } from '../../lib/ledgerAll';
 import { useQuery } from '../../lib/useQuery';
@@ -71,6 +73,13 @@ export function DashboardPage() {
   const [looseOpen, setLooseOpen] = useState(false);
 
   const { data, loading } = useQuery(async (): Promise<{ rows: Row[]; loose: Rec[] }> => {
+    if (!supabase && LOCAL) {
+      // 로그인 없이 이용: 기기 저장소 (서버와 같은 계산)
+      const ledger = localDb.ledger.filter((l) => l.direction === 'given' || !l.event_id) as Rec[];
+      const linked = new Set(localDb.items.map((c) => c.ledger_entry_id).filter((x): x is string => !!x));
+      const r = recordRows(ledger, linked);
+      return { rows: [...toEntries([], localDb.items, ledger).filter((e) => e.kind !== 'ledger'), ...r.rows], loose: r.loose };
+    }
     if (!supabase) {
       const demo = DEMO_LEDGER as Rec[];
       return { rows: [...demoEntries().filter((e) => e.kind !== 'ledger'), ...recordRows(demo, new Set()).rows], loose: [] };

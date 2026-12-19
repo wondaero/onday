@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { BIRTHDAY_NOTE, EVENT_TYPES, EVENT_TYPE_META, TERMS, eventTypeLabel, kstDateKey, readWonKorean, type EventType } from '@onday/shared';
 import { requireSupabase, supabase } from '../../lib/supabase';
+import { LOCAL } from '../../lib/mode';
+import { addLocalCalendarItem, saveLocalEntry } from '../../lib/people';
 import { useAuth } from '../../lib/auth';
 import { useQuery } from '../../lib/useQuery';
 import { GroupSelect } from '../../components/GroupSelect';
@@ -102,6 +104,24 @@ export function GoingFormPage() {
     const title = `${who.trim()}님 ${label}`;
     const what = isGift ? otherNote.trim() : `${(amount ?? 0).toLocaleString('ko-KR')}원`;
 
+    if (!supabase && LOCAL) {
+      // 로그인 없이 이용: 기기에 저장 (서버와 같은 규칙)
+      const method = paid && effMethod && effMethod !== 'other' ? effMethod : null;
+      const methodNote = paid && effMethod === 'other' && !isGift ? otherNote.trim() : null;
+      const ok = dateUnknown
+        ? !!saveLocalEntry({
+            counterpart_name: who.trim(), direction: 'given', amount: isGift ? null : amount, gift_note: isGift ? otherNote.trim() : null,
+            event_type: type, event_date: null, contact_id: picked?.id ?? null, group_label: group.trim() || null, method, method_note: methodNote, needs_check: true,
+            memo: [type === 'other' ? label : '', memo.trim(), venue.trim() ? `장소: ${venue.trim()}` : ''].filter(Boolean).join(' · ').slice(0, 300) || null,
+          })
+        : addLocalCalendarItem({
+            title, name: who.trim(), eventType: type, mode, startsAt: new Date(`${date}T${time || '00:00'}:00+09:00`).toISOString(), allDay: !time,
+            venue: venue.trim() || null, memo: memo.trim() || null, contactId: picked?.id ?? null, group: group.trim() || null,
+            give: paid ? { amount: isGift ? null : amount, giftNote: isGift ? otherNote.trim() : null, method, methodNote } : null,
+          });
+      if (!ok) return setError('이 기기의 저장 공간이 부족해 저장하지 못했어요.');
+      return leave();
+    }
     if (!supabase) {
       const methodLabel = isGift ? '' : effMethod === 'other' ? ` (${otherNote.trim()})` : ` (${GIVE_METHODS.find((m) => m.value === effMethod)?.label ?? ''})`;
       alert(

@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { serverClient as supabase } from './supabase';
 
 export const PHOTO_BUCKET = 'event-photos';
 

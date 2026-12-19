@@ -6,10 +6,11 @@ import { supabase } from '../../lib/supabase';
 import { isStandalone } from '../../lib/platform';
 import { CONTACT_EMAIL } from '../PrivacyPage';
 import { getTextSize, setTextSize, type TextSize } from '../../lib/textSize';
+import { LOCAL, REAL_HOME, setLocalMode } from '../../lib/mode';
 
 /** 메뉴 (헤더 오른쪽 ≡): 자주 쓰지 않는 설정·안내 */
 export function MenuPage() {
-  const { session, profile, signOut } = useAuth();
+  const { session, profile, signOut, signInWithKakao } = useAuth();
   const navigate = useNavigate();
   const [size, setSize] = useState<TextSize>(getTextSize);
   const toggleSize = () => {
@@ -48,15 +49,19 @@ export function MenuPage() {
             <span className="switch" aria-hidden="true" />
           </button>
         </li>
-        <li>
-          <Link to="/host/notifications/settings">알림 설정</Link>
-        </li>
-        <li>
-          <Link to="/phone">{profile?.phone_verified ? '전화번호 · 서로 찾기 설정' : '전화번호 등록'}</Link>
-        </li>
-        <li>
-          <Link to="/me/links">나를 장부에 적어 둔 분</Link>
-        </li>
+        {!LOCAL && (
+          <>
+            <li>
+              <Link to="/host/notifications/settings">알림 설정</Link>
+            </li>
+            <li>
+              <Link to="/phone">{profile?.phone_verified ? '전화번호 · 서로 찾기 설정' : '전화번호 등록'}</Link>
+            </li>
+            <li>
+              <Link to="/me/links">나를 장부에 적어 둔 분</Link>
+            </li>
+          </>
+        )}
         <li>
           <Link to="/host/import">
             엑셀로 옮기기
@@ -79,6 +84,35 @@ export function MenuPage() {
           <a href={`mailto:${CONTACT_EMAIL}`}>문의하기</a>
         </li>
       </ul>
+
+      {LOCAL && (
+        <>
+          <h2>계정</h2>
+          <p className="small muted" style={{ margin: '0 0 var(--space-2)' }}>
+            지금은 로그인 없이 이 기기에만 저장하고 있어요. 로그인하면 기록을 내 계정으로 옮길 수 있어요.
+          </p>
+          <ul className="link-list">
+            <li>
+              <button type="button" className="plain" onClick={() => void signInWithKakao('/host')}>
+                카카오로 로그인
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                className="plain"
+                onClick={() => {
+                  if (!confirm('로그인 없이 이용을 그만둘까요?\n이 기기에 적은 기록은 지우지 않고 남겨 둬요. 나중에 로그인하면 옮길 수 있어요.')) return;
+                  setLocalMode(false);
+                  window.location.assign(`${REAL_HOME}login`);
+                }}
+              >
+                로그인 없이 이용 그만두기
+              </button>
+            </li>
+          </ul>
+        </>
+      )}
 
       {supabase && session && (
         <>

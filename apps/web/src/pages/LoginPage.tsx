@@ -1,7 +1,8 @@
 import { Link, Navigate, useLocation } from 'react-router';
 import { BRAND } from '@onday/shared';
 import { useAuth } from '../lib/auth';
-import { supabase } from '../lib/supabase';
+import { serverClient as supabase } from '../lib/supabase';
+import { LocalStartLink } from '../components/LocalMode';
 
 /** 주최자 로그인. MVP: 카카오만. 이메일/비밀번호 가입은 만들지 않는다. */
 export function LoginPage() {
@@ -22,6 +23,11 @@ export function LoginPage() {
           전화번호 인증은 선택이에요. 로그인하면 <Link to="/privacy">개인정보 처리방침</Link>에 따라 정보가 처리됩니다.
         </p>
       </div>
+      {supabase && (
+        <p className="login-alt">
+          <LocalStartLink from={from} />
+        </p>
+      )}
     </main>
   );
 }

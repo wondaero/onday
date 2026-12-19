@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router';
 import { useAuth } from '../lib/auth';
-import { requireSupabase, supabase } from '../lib/supabase';
+import { requireServer as requireSupabase, serverClient as supabase } from '../lib/supabase';
 import { useQuery } from '../lib/useQuery';
 import { MatchingChoice } from '../components/MatchingChoice';
 

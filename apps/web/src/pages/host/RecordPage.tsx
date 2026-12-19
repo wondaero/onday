@@ -3,7 +3,9 @@ import { kstDateKey, type CalendarItem, type EventType, type LedgerEntry } from 
 import { EntryForm, type RecordEvent, type RecordItem } from '../../components/EntryForm';
 import { demoCalendarItem } from './CalendarPage';
 import { DEMO_EVENTS, DEMO_FOLLOWUPS, DEMO_LEDGER_NOTES, DEMO_LEDGER_PHOTOS } from '../../lib/demo';
-import { demoStore, fetchPickedPerson } from '../../lib/people';
+import { demoStore, fetchPickedPerson, removeLocalEntry } from '../../lib/people';
+import { LOCAL } from '../../lib/mode';
+import { dismissLocalItem, localDb } from '../../lib/local';
 import { photoUrl } from '../../lib/photo';
 import { requireSupabase, supabase } from '../../lib/supabase';
 import { useQuery } from '../../lib/useQuery';
@@ -26,6 +28,13 @@ export function RecordPage() {
   const itemId = params.get('item');
 
   const { data } = useQuery(async () => {
+    if (!supabase && LOCAL) {
+      // 로그인 없이 이용: 기기 저장소 (내 경조사는 없다)
+      const c = itemId ? localDb.items.find((x) => x.id === itemId) : undefined;
+      const item = c ? toItem(c) : null;
+      const entry = id ? (localDb.ledger.find((e) => e.id === id) ?? null) : null;
+      return { entry, event: null, item, picked: item?.contactId ? await fetchPickedPerson(item.contactId) : null };
+    }
     if (!supabase) {
       const d = DEMO_EVENTS.demo!;
       const event: RecordEvent | null = eventId ? { id: 'demo', type: d.type as EventType, date: kstDateKey(d.starts_at), title: d.title } : null;
@@ -78,13 +87,17 @@ export function RecordPage() {
     if (supabase) {
       const { error } = await requireSupabase().from('calendar_items').update({ followup_dismissed: true }).eq('id', itemId);
       if (error) return alert('처리하지 못했습니다. 다시 시도해 주세요.');
-    }
+    } else if (LOCAL) dismissLocalItem(itemId);
     leave();
   }
 
   async function remove(e: LedgerEntry) {
-    if (!supabase) return alert('예시 화면이라 지워지지 않아요.');
+    if (!supabase && !LOCAL) return alert('예시 화면이라 지워지지 않아요.');
     if (!confirm(`${e.counterpart_name} 기록을 삭제할까요?`)) return;
+    if (!supabase) {
+      removeLocalEntry(e.id);
+      return leave();
+    }
     const { error } = await requireSupabase().from('ledger_entries').delete().eq('id', e.id);
     if (error) return alert('삭제하지 못했습니다. 다시 시도해 주세요.');
     leave();

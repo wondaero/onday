@@ -1,4 +1,6 @@
 import type { ReconcileData, Review } from '../pages/host/ReconcilePage';
+import { LOCAL } from './mode';
+import { localDb } from './local';
 import { kstDateKey, type CalendarItem, type Contribution, type EventSide, type LedgerEntry, type PublicEvent } from '@onday/shared';
 
 /**
@@ -61,7 +63,8 @@ const L = (id: string, name: string, group: string | null, direction: 'given' | 
 /** 예시 장부: 이름 고르기·동명이인 구분을 보여 주기 위한 데이터 */
 // 같은 사람은 번호로 이어진다 (번호가 같으면 이름이 달라도 같은 사람). 번호는 예시용 가짜
 const P = (e: LedgerEntry, phone: string): LedgerEntry => ({ ...e, counterpart_phone: phone });
-export const DEMO_LEDGER: LedgerEntry[] = [
+/** 로그인 없이 이용(기기 저장)이면 예시 대신 기기 저장소의 기록 (같은 배열을 쓰므로 바꾸면 바로 보인다) */
+const EXAMPLE_LEDGER: LedgerEntry[] = [
   P(L('l1', '김민수', '회사', 'given', 100000, 'wedding', 2), '01000000001'),
   L('l2', '김민수', '대학 동기', 'received', 50000, 'first_birthday', 4),
   P(L('l3', '박지훈', '회사', 'given', 50000, 'wedding', 1), '01000000002'),
@@ -115,9 +118,10 @@ DEMO_GUESTS.push(
 DEMO_GUESTS.forEach((g, i) => {
   if (i % 3 === 0) g.thanked_at = '2027-05-03T01:00:00.000Z';
 });
-DEMO_LEDGER.push(...DEMO_GUESTS);
+EXAMPLE_LEDGER.push(...DEMO_GUESTS);
+export const DEMO_LEDGER: LedgerEntry[] = LOCAL ? localDb.ledger : EXAMPLE_LEDGER;
 /** 예시: 받은 기록 (내 경조사 화면) */
-export const DEMO_RECEIVED: LedgerEntry[] = DEMO_LEDGER.filter((e) => e.direction === 'received');
+export const DEMO_RECEIVED: LedgerEntry[] = LOCAL ? [] : EXAMPLE_LEDGER.filter((e) => e.direction === 'received');
 
 const C = (id: string, title: string, name: string, type: CalendarItem['event_type'], mode: CalendarItem['mode'], days: number): CalendarItem => ({
   id, owner_id: 'demo-owner', title, event_type: type, mode, starts_at: daysAgo(days).toISOString(), all_day: false, venue_name: null,
@@ -125,15 +129,15 @@ const C = (id: string, title: string, name: string, type: CalendarItem['event_ty
 });
 
 /** 예시: 지난 지인 경조사 중 마음 기록이 없는 일정 (id는 알림 예시 lib/reminders의 일정과 같게) */
-export const DEMO_FOLLOWUPS: CalendarItem[] = [
+export const DEMO_FOLLOWUPS: CalendarItem[] = LOCAL ? [] : [
   C('f6', '최수진님 결혼식', '최수진', 'wedding', 'celebration', 1),
   C('f2', '이영희님 부친상', '이영희', 'funeral', 'condolence', 3),
 ];
 
 /** 예시: 내가 낸 결혼식(박지훈)에 주최 측이 올린 대표 사진 */
-export const DEMO_LEDGER_PHOTOS: Record<string, string> = { l3: 'demo/wedding-cover.svg' };
+export const DEMO_LEDGER_PHOTOS: Record<string, string> = LOCAL ? {} : { l3: 'demo/wedding-cover.svg' };
 /** 하객 본인만 보는 메모 (그 행사 화면에서 남긴 것) */
-export const DEMO_LEDGER_NOTES: Record<string, string> = { l3: '주차장 좁음. 다음엔 지하철 2번 출구로' };
+export const DEMO_LEDGER_NOTES: Record<string, string> = LOCAL ? {} : { l3: '주차장 좁음. 다음엔 지하철 2번 출구로' };
 
 /** 받은 기록 확인 화면 예시: 신랑 계좌 관리자로 본 화면 (중복·안 들어옴 사례 포함) */
 export function demoReconcile(id: string): ReconcileData {

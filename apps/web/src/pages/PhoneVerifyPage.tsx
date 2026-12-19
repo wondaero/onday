@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { toE164KR } from '@onday/shared';
 import { useAuth } from '../lib/auth';
-import { requireSupabase } from '../lib/supabase';
+import { requireServer as requireSupabase } from '../lib/supabase';
 import { fetchLinkRequests } from './LinkRequestsPage';
 import { MatchingChoice, currentScope } from '../components/MatchingChoice';
 

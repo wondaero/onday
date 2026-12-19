@@ -6,6 +6,8 @@ import { useEventMode } from '../../lib/theme';
 import { formatEventDate } from '../../components/EventInfo';
 import { ReminderButton } from '../../components/ReminderCard';
 import { DEMO_FOLLOWUPS } from '../../lib/demo';
+import { LOCAL } from '../../lib/mode';
+import { localDb, removeLocalItem } from '../../lib/local';
 import { LEDGER_COLS, demoCalendarItem, giftLine, itemTitle, type LedgerLite } from './CalendarPage';
 
 const dayFmt = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' });
@@ -19,6 +21,12 @@ export function GoingDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { data } = useQuery(async (): Promise<{ item: CalendarItem; ledger: LedgerLite | null } | null> => {
+    if (!supabase && LOCAL) {
+      const item = localDb.items.find((x) => x.id === id);
+      if (!item) return null;
+      const l = item.ledger_entry_id ? localDb.ledger.find((x) => x.id === item.ledger_entry_id) : undefined;
+      return { item, ledger: l ?? null };
+    }
     if (!supabase) {
       const item = demoCalendarItem(id) ?? DEMO_FOLLOWUPS.find((x) => x.id === id) ?? null;
       return item ? { item, ledger: null } : null;
@@ -51,7 +59,8 @@ export function GoingDetailPage() {
     if (supabase) {
       const { error } = await requireSupabase().from('calendar_items').delete().eq('id', item.id);
       if (error) return alert('지우지 못했어요. 잠시 뒤 다시 해 주세요.');
-    } else alert('예시 화면이라 지워지지 않아요.');
+    } else if (LOCAL) removeLocalItem(item.id);
+    else alert('예시 화면이라 지워지지 않아요.');
     navigate(-1);
   }
 

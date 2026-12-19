@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../lib/auth';
-import { requireSupabase, supabase } from '../lib/supabase';
+import { requireServer as requireSupabase, serverClient as supabase } from '../lib/supabase';
 
 export type LinkScope = 'none' | 'all' | 'pick';
 

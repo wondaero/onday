@@ -816,3 +816,29 @@ select count(*) as del_received_gone_0 from ledger_entries where owner_id = '888
 select count(*) as del_guest_kept_1 from ledger_entries where owner_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and direction = 'given' and amount = 50000 and host_deleted_at is not null and memo like '%[행사 메모] 주차 힘듦%';
 select count(*) as del_item_marked_1 from calendar_items where id = :'del_item' and host_deleted_at is not null and memo is null;
 select count(*) as del_notes_gone_0 from guest_event_notes where event_id = :'del_ev';
+
+-- 기기 기록 옮기기: 기기가 만든 id로 넣고, 다시 넣어도(끊겨서 재시도) 중복이 안 생긴다. 번호 있는 기록은 서버가 지인을 정한다. 남의 id로는 못 넣는다
+reset role;
+set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+insert into contacts (id, owner_id, name) values ('0e000000-0000-4000-8000-000000000001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '번호없는분') on conflict (id) do nothing;
+insert into ledger_entries (id, owner_id, direction, counterpart_name, amount, contact_id) values
+ ('0e000000-0000-4000-8000-000000000002', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'given', '번호없는분', 30000, '0e000000-0000-4000-8000-000000000001'),
+ ('0e000000-0000-4000-8000-000000000003', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'given', '번호있는분', 50000, null)
+ on conflict (id) do nothing;
+update ledger_entries set counterpart_phone = '01077778888' where id = '0e000000-0000-4000-8000-000000000003';
+insert into ledger_entries (id, owner_id, direction, counterpart_name, amount, contact_id) values
+ ('0e000000-0000-4000-8000-000000000002', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'given', '번호없는분', 30000, '0e000000-0000-4000-8000-000000000001')
+ on conflict (id) do nothing;
+insert into calendar_items (id, owner_id, title, starts_at, ledger_entry_id, contact_id) values
+ ('0e000000-0000-4000-8000-000000000004', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '번호없는분님 결혼식', '2026-11-01 12:00+09', '0e000000-0000-4000-8000-000000000002', '0e000000-0000-4000-8000-000000000001')
+ on conflict (id) do nothing;
+select count(*) as move_retry_no_dup_1 from ledger_entries where id = '0e000000-0000-4000-8000-000000000002';
+select count(*) as move_contact_kept_1 from ledger_entries where id = '0e000000-0000-4000-8000-000000000002' and contact_id = '0e000000-0000-4000-8000-000000000001';
+select (contact_id is not null) as move_phone_contact_set from ledger_entries where id = '0e000000-0000-4000-8000-000000000003';
+select count(*) as move_item_linked_1 from calendar_items where id = '0e000000-0000-4000-8000-000000000004' and ledger_entry_id = '0e000000-0000-4000-8000-000000000002';
+do $$ begin
+  insert into ledger_entries (id, owner_id, direction, counterpart_name, amount) values
+   ('0e000000-0000-4000-8000-000000000005', '99999999-9999-9999-9999-999999999999', 'given', '남의장부', 1000);
+  raise exception 'should fail';
+exception when insufficient_privilege then raise notice 'blocked ok: move_into_others_ledger'; end $$;
+reset role;

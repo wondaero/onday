@@ -22,6 +22,9 @@ import { requireSupabase, supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { fetchAllLedger, fetchAllPages } from '../lib/ledgerAll';
 import { demoReconcile } from '../lib/demo';
+import { LOCAL } from '../lib/mode';
+import { saveLocal } from '../lib/local';
+import { saveLocalEntry } from '../lib/people';
 import { useQuery } from '../lib/useQuery';
 import type { RecordEvent } from './EntryForm';
 
@@ -195,6 +198,13 @@ function ImportPanel({ onDone, event }: { onDone: () => void; event?: RecordEven
     if ((!fresh.length && !toConfirm.length) || !loaded) return;
     if (unresolved) return setError(`이미 있는 분과 겹친 ${unresolved}줄을 어떻게 할지 골라 주세요.`);
     if (withPhone && !phonesChecked) return setError('전화번호를 확인했다고 표시해 주세요.');
+    if (!supabase && LOCAL) {
+      // 로그인 없이 이용: 기기에 저장 (내 경조사가 없어 QR 확인 처리는 없다)
+      for (const d of fresh) saveLocalEntry({ ...d, event_id: null } as Parameters<typeof saveLocalEntry>[0], { defer: true });
+      if (!saveLocal()) return setError('이 기기의 저장 공간이 부족해 저장하지 못했어요.');
+      alert(`${fresh.length}건을 이 기기에 추가했어요.`);
+      return onDone();
+    }
     if (!supabase) {
       alert(`예시 화면이라 저장되지 않아요.\n실제로는 ${fresh.length}건 추가${toConfirm.length ? `, QR로 남긴 ${toConfirm.length}건 확인 처리` : ''}됩니다.`);
       return onDone();

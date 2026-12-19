@@ -1,3 +1,4 @@
+import { LOCAL } from '../lib/mode';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import {
@@ -55,6 +56,7 @@ function nextLunarDay(date: string, today: string): string | null {
 /** 상세 화면 오른쪽 위 '알림 설정' → 이 행사 알림을 바텀시트에서 고른다 (내 경조사·지인 경조사 공용) */
 export function ReminderButton({ target }: { target: Target }) {
   const [open, setOpen] = useState(false);
+  if (LOCAL) return null; // 로그인 없이 이용: 알림은 서버가 보내므로 없다
   return (
     <>
       <button type="button" className="btn" onClick={() => setOpen(true)}>

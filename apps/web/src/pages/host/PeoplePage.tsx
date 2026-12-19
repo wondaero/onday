@@ -1,3 +1,4 @@
+import { LOCAL } from '../../lib/mode';
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { describeHistoryForOwner, formatPhone, formatWon, formatWonShort, type Contact, type LedgerEntry } from '@onday/shared';
@@ -58,7 +59,7 @@ export function PeoplePage() {
       <p className="small muted" style={{ marginTop: 0 }}>
         장부에 적은 분이 자동으로 모여요. 나만 볼 수 있어요. <Link to="/host/stats">한 해 정리 보기</Link>
       </p>
-      <MaybeKnownCard />
+      {!LOCAL && <MaybeKnownCard />}
 
       <select
         className="input events-filter people-filter"

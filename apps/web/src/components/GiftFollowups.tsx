@@ -3,12 +3,14 @@ import type { CalendarItem } from '@onday/shared';
 import { supabase } from '../lib/supabase';
 import { useQuery } from '../lib/useQuery';
 import { DEMO_FOLLOWUPS } from '../lib/demo';
+import { LOCAL } from '../lib/mode';
+import { localFollowups } from '../lib/local';
 
 const DAY = 86_400_000;
 
 /** 행사 시작 2시간 뒤부터 30일까지 묻는다 */
 async function loadFollowups(): Promise<CalendarItem[]> {
-  if (!supabase) return DEMO_FOLLOWUPS;
+  if (!supabase) return LOCAL ? localFollowups() : DEMO_FOLLOWUPS;
   const now = Date.now();
   const { data } = await supabase
     .from('calendar_items')

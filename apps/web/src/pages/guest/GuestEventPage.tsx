@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { BRAND, formatWon, parseAmount, sanitizeRemitLink, type PublicEvent, type Terms } from '@onday/shared';
 import { GuestNoteCard } from '../../components/GuestNoteCard';
 import { fetchPublicEvent, savePendingClaim, submitContribution, trackMetric } from '../../lib/api';
-import { supabase } from '../../lib/supabase';
+import { serverClient as supabase } from '../../lib/supabase';
 import { useEventMode } from '../../lib/theme';
 import { useAuth } from '../../lib/auth';
 import { EventInfo } from '../../components/EventInfo';

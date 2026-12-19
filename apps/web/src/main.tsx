@@ -33,6 +33,7 @@ import { StatsPage } from './pages/host/StatsPage';
 import { RecordPage } from './pages/host/RecordPage';
 import { NotifyPage } from './pages/host/NotifyPage';
 import { InstallGuidePage } from './pages/host/InstallGuidePage';
+import { NeedAccount } from './components/LocalMode';
 import { CalendarPage } from './pages/host/CalendarPage';
 import { EventEditPage } from './pages/host/EventEditPage';
 import { JoinEventPage } from './pages/host/JoinEventPage';
@@ -59,12 +60,13 @@ const router = createBrowserRouter([
       // 첫 화면은 달력. 행사 목록은 /host/events
       { index: true, element: <CalendarPage /> },
       { path: 'events', element: <DashboardPage /> },
-      { path: 'events/new', element: <EventFormPage /> },
-      { path: 'events/:id', element: <EventDetailPage /> },
-      { path: 'events/:id/edit', element: <EventEditPage /> },
-      { path: 'events/:id/reconcile', element: <ReconcilePage /> },
-      { path: 'join/:token', element: <JoinEventPage /> },
-      { path: 'events/:id/notify', element: <NotifyPage /> },
+      // 로그인 없이 이용(기기 저장) 중이면 서버가 필요한 화면은 로그인 안내 (NeedAccount)
+      { path: 'events/new', element: <NeedAccount what="내 경조사 만들기"><EventFormPage /></NeedAccount> },
+      { path: 'events/:id', element: <NeedAccount what="내 경조사"><EventDetailPage /></NeedAccount> },
+      { path: 'events/:id/edit', element: <NeedAccount what="내 경조사"><EventEditPage /></NeedAccount> },
+      { path: 'events/:id/reconcile', element: <NeedAccount what="받은 기록 확인"><ReconcilePage /></NeedAccount> },
+      { path: 'join/:token', element: <NeedAccount what="함께 관리하기"><JoinEventPage /></NeedAccount> },
+      { path: 'events/:id/notify', element: <NeedAccount what="소식 알리기"><NotifyPage /></NeedAccount> },
       // 장부 탭은 없앴다: 예전 주소는 기록 적기 / 경조사 탭으로
       { path: 'ledger', element: <LedgerRedirect /> },
       { path: 'import', element: <ImportPage /> },
@@ -76,9 +78,9 @@ const router = createBrowserRouter([
       { path: 'calendar/new', element: <GoingFormPage /> },
       { path: 'calendar/:id', element: <GoingDetailPage /> },
       { path: 'install', element: <InstallGuidePage /> },
-      { path: 'notifications', element: <NotificationsPage /> },
+      { path: 'notifications', element: <NeedAccount what="알림"><NotificationsPage /></NeedAccount> },
       { path: 'menu', element: <MenuPage /> },
-      { path: 'notifications/settings', element: <ReminderSettingsPage /> },
+      { path: 'notifications/settings', element: <NeedAccount what="알림 설정"><ReminderSettingsPage /></NeedAccount> },
     ],
   },
   { path: '*', element: <main className="page"><h1>페이지를 찾을 수 없습니다</h1></main> },

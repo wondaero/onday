@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth';
-import { supabase } from '../lib/supabase';
+import { serverClient as supabase } from '../lib/supabase';
 import { isDemoSlug } from '../lib/demo';
 
 const KEY = (slug: string) => `onday.note.${slug}`;

@@ -1,5 +1,5 @@
 import type { PublicEvent } from '@onday/shared';
-import { requireSupabase, supabase } from './supabase';
+import { requireServer as requireSupabase, serverClient as supabase } from './supabase';
 import { DEMO_EVENTS, isDemoSlug } from './demo';
 import { HAS_API } from './url';
 

@@ -1,5 +1,5 @@
 import { registerSW } from 'virtual:pwa-register';
-import { requireSupabase } from './supabase';
+import { requireServer as requireSupabase } from './supabase';
 
 export function setupPwa(): void {
   if (import.meta.env.DEV) return;

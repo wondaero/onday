@@ -1,5 +1,7 @@
-import { formatWonShort, type Contact, type ContactMerge, type EventType, type HistoryLine, type LedgerEntry } from '@onday/shared';
+import { formatWonShort, kstDateKey, type CalendarItem, type Contact, type ContactMerge, type EventType, type HistoryLine, type LedgerEntry } from '@onday/shared';
 import { DEMO_LEDGER } from './demo';
+import { LOCAL } from './mode';
+import { LOCAL_OWNER, localDb, newLocalId, nowIso, saveLocal } from './local';
 import { requireSupabase, supabase } from './supabase';
 
 /** 지인 한 분 + 주고받은 요약 (서버 my_people 한 줄과 같은 모양) */
@@ -48,6 +50,7 @@ let demo: Store | null = null;
  * 서버 ledger_set_contact와 같은 규칙: 번호·이름이 같으면 같은 사람, 번호만 같으면 따로 + '같은 번호' 표시, 번호 없으면 따로.
  */
 export function demoStore(): Store {
+  if (LOCAL) return localStore;
   if (demo) return demo;
   const contacts: Contact[] = [];
   const byKey = new Map<string, string>();
@@ -69,6 +72,88 @@ export function demoStore(): Store {
   });
   demo = { contacts, entries, merges: [] };
   return demo;
+}
+
+/**
+ * 로그인 없이 이용: 기기 저장소를 그대로 쓴다. 예시용 고치기 코드가 배열을 새로 넣으면(set) 기기에 저장한다.
+ * entries는 다른 화면(DEMO_LEDGER)과 같은 배열이라 바꾸지 않고 내용만 갈아 끼운다.
+ */
+const localStore: Store = {
+  get entries() {
+    return localDb.ledger;
+  },
+  set entries(v: LedgerEntry[]) {
+    localDb.ledger.splice(0, localDb.ledger.length, ...v);
+    saveLocal();
+  },
+  get contacts() {
+    return localDb.contacts;
+  },
+  set contacts(v: Contact[]) {
+    localDb.contacts.splice(0, localDb.contacts.length, ...v);
+    saveLocal();
+  },
+  get merges() {
+    return localDb.merges;
+  },
+  set merges(v: ContactMerge[]) {
+    localDb.merges.splice(0, localDb.merges.length, ...v);
+    saveLocal();
+  },
+};
+
+function newLocalContact(name: string, group: string | null, samePhoneAs: string | null = null): Contact {
+  const c: Contact = {
+    id: newLocalId(), owner_id: LOCAL_OWNER, name: name.slice(0, 40), group_label: group?.slice(0, 20) || null,
+    notify_excluded: false, same_phone_as: samePhoneAs, created_at: nowIso(), updated_at: nowIso(),
+  };
+  localDb.contacts.push(c);
+  return c;
+}
+
+/**
+ * 기기 저장: 기록 하나 넣기·고치기. 서버 ledger_set_contact와 같은 규칙으로 지인을 정한다.
+ * - 고른 지인(contact_id)이 있으면 그분
+ * - 번호가 있으면: 같은 번호·같은 이름의 지인 → 그분 / 이름이 다르면 새 지인 + '같은 번호' 표시
+ * - 번호가 없으면 새 지인 (번호 없는 동명이인은 묶지 않는다)
+ * 반환: 저장된 기록 (용량이 넘쳐 저장하지 못하면 null)
+ */
+export function saveLocalEntry(
+  row: Partial<LedgerEntry> & Pick<LedgerEntry, 'direction' | 'counterpart_name'>,
+  opts: { entryId?: string; newContact?: boolean; merge?: { name: string; group: string | null; note: string | null } | null; defer?: boolean } = {},
+): LedgerEntry | null {
+  const phone = row.counterpart_phone ?? null;
+  const old = opts.entryId ? localDb.ledger.find((e) => e.id === opts.entryId) : undefined;
+  let contactId = row.contact_id ?? (opts.newContact ? newLocalContact(row.counterpart_name, row.group_label ?? null).id : null) ?? old?.contact_id ?? null;
+  if (!contactId) {
+    const samePhone = phone ? localDb.ledger.filter((e) => e.counterpart_phone === phone && e.contact_id) : [];
+    const sameName = samePhone.find((e) => e.counterpart_name.trim() === row.counterpart_name.trim());
+    contactId = sameName?.contact_id ?? newLocalContact(row.counterpart_name, row.group_label ?? null, samePhone[0]?.contact_id ?? null).id;
+  }
+  const base: LedgerEntry = old ?? {
+    id: newLocalId(), owner_id: LOCAL_OWNER, counterpart_name: '', counterpart_phone: null, counterpart_profile_id: null, direction: 'given', amount: null,
+    gift_note: null, event_type: null, event_date: null, date_precision: 'day', needs_check: false, memo: null, contribution_id: null, group_label: null,
+    method: null, method_note: null, contact_id: null, event_id: null, thanked_at: null, created_at: nowIso(),
+  };
+  const next: LedgerEntry = { ...base, ...row, contact_id: contactId };
+  if (old) Object.assign(old, next);
+  else localDb.ledger.push(next);
+  // 같은 분의 번호 없는 기록에 번호 채우기 (서버 fillPhone과 같음)
+  if (phone) for (const e of localDb.ledger) if (e.contact_id === contactId && !e.counterpart_phone) e.counterpart_phone = phone;
+  if (opts.merge) {
+    localDb.merges.unshift({ id: newLocalId(), contact_id: contactId, merged_name: opts.merge.name.slice(0, 40), merged_group: opts.merge.group, note: opts.merge.note, created_at: nowIso() });
+  }
+  // 여러 건을 한 번에 넣을 때(엑셀)는 마지막에 한 번만 저장한다
+  if (opts.defer) return next;
+  return saveLocal() ? next : null;
+}
+
+/** 기기 저장: 기록 지우기 (그 기록에 이어진 일정의 연결도 끊는다) */
+export function removeLocalEntry(id: string) {
+  const i = localDb.ledger.findIndex((e) => e.id === id);
+  if (i >= 0) localDb.ledger.splice(i, 1);
+  for (const it of localDb.items) if (it.ledger_entry_id === id) it.ledger_entry_id = null;
+  saveLocal();
 }
 
 const dateOf = (e: LedgerEntry) => e.event_date ?? e.created_at.slice(0, 10);
@@ -318,4 +403,36 @@ export async function fillPhone(contactId: string, phone: string) {
   if (!supabase) return;
   const { error } = await requireSupabase().from('ledger_entries').update({ counterpart_phone: phone }).eq('contact_id', contactId).is('counterpart_phone', null);
   if (error) throw error;
+}
+
+/**
+ * 기기 저장: 지인 경조사 일정 넣기 (서버 add_calendar_item과 같은 규칙).
+ * 고른 지인이면 관계를 바꾸고, 안 골랐으면 새 지인(이름만으로 같은 사람이라 정하지 않는다). 마음을 냈으면 장부에도 남기고 잇는다.
+ */
+export function addLocalCalendarItem(p: {
+  title: string; name: string; eventType: EventType; mode: CalendarItem['mode']; startsAt: string; allDay: boolean;
+  venue: string | null; memo: string | null; contactId: string | null; group: string | null;
+  give: null | { amount: number | null; giftNote: string | null; method: LedgerEntry['method']; methodNote: string | null };
+}): boolean {
+  let contactId = p.contactId;
+  if (contactId) {
+    const c = localDb.contacts.find((x) => x.id === contactId);
+    if (c) c.group_label = p.group?.slice(0, 20) || null;
+  } else if (p.name) contactId = newLocalContact(p.name, p.group).id;
+  const item: CalendarItem = {
+    id: newLocalId(), owner_id: LOCAL_OWNER, title: p.title, event_type: p.eventType, mode: p.mode, starts_at: p.startsAt, all_day: p.allDay,
+    venue_name: p.venue, counterpart_name: p.name || null, memo: p.memo, notification_id: null, event_slug: null, ledger_entry_id: null,
+    followup_dismissed: false, contact_id: contactId, created_at: nowIso(),
+  };
+  localDb.items.push(item);
+  if (p.give) {
+    const e = saveLocalEntry({
+      direction: 'given', counterpart_name: p.name || p.title, amount: p.give.amount, gift_note: p.give.giftNote, event_type: p.eventType,
+      event_date: kstDateKey(new Date(p.startsAt)), method: p.give.amount == null ? null : p.give.method, method_note: p.give.amount == null ? null : p.give.methodNote,
+      contact_id: contactId, group_label: p.group?.slice(0, 20) || null,
+    });
+    if (!e) return false;
+    item.ledger_entry_id = e.id;
+  }
+  return saveLocal();
 }

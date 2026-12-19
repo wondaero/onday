@@ -2,7 +2,8 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { NotificationBell } from './NotificationBell';
 import { Logo } from './Logo';
 import { supabase } from '../lib/supabase';
-import { DEMO_HOME } from '../lib/mode';
+import { DEMO_HOME, LOCAL } from '../lib/mode';
+import { LocalBanner, LocalMoveSheet } from './LocalMode';
 
 export function HostLayout() {
   const { pathname } = useLocation();
@@ -13,7 +14,7 @@ export function HostLayout() {
           <Logo />
         </Link>
         <div className="topbar-links">
-          <NotificationBell key={pathname} />
+          {!LOCAL && <NotificationBell key={pathname} />}
           <NavLink to="/host/menu" className="topbar-bell" aria-label="메뉴">
             <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M4 6h16M4 12h16M4 18h16" />
@@ -21,7 +22,9 @@ export function HostLayout() {
           </NavLink>
         </div>
       </div>
-      {!supabase && (
+      <LocalBanner />
+      <LocalMoveSheet />
+      {!supabase && !LOCAL && (
         <p className="demo-banner" role="status">
           예시 화면 · 저장되지 않아요 · <a href={DEMO_HOME}>예시 목록</a>
         </p>

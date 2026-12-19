@@ -2,9 +2,9 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { Navigate, useLocation } from 'react-router';
 import type { Session } from '@supabase/supabase-js';
 import type { Profile } from '@onday/shared';
-import { supabase } from './supabase';
+import { serverClient as supabase } from './supabase';
 import { appUrl } from './url';
-import { DEMO, DEMO_HOME, REAL_HOME, SHOW_DEV } from './mode';
+import { DEMO, DEMO_HOME, LOCAL, REAL_HOME, SHOW_DEV, setLocalMode } from './mode';
 
 interface AuthState {
   loading: boolean;
@@ -55,6 +55,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refreshProfile: () => loadProfile(session),
     async signInWithKakao(redirectPath = '/host') {
       if (!supabase) return;
+      // 로그인 없이 쓰던 기기: 모드를 끄고(기기 기록은 남김) 로그인 뒤 계정으로 옮길지 묻는다
+      setLocalMode(false);
       await supabase.auth.signInWithOAuth({
         provider: 'kakao',
         options: { redirectTo: appUrl(redirectPath) },
@@ -85,6 +87,7 @@ export function RequireHost({ children }: { children: ReactNode }) {
   const { loading, session, profile } = useAuth();
   const location = useLocation();
   if (DEMO) return <>{children}</>; // 예시 모드(/dev): 로그인 없이 예시 데이터
+  if (LOCAL) return <>{children}</>; // 로그인 없이 이용: 기기 저장소
   if (!supabase) return <ServerNotReady />;
   if (loading) return <p className="page muted">불러오는 중…</p>;
   if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
