@@ -162,7 +162,15 @@
   → 권한을 받아도 지금 코드로는 번호가 들어오지 않는다. 로그인 직후 `session.provider_token`(DB에 저장되지 않음, Supabase가 갱신하지 않음)으로 서버(Worker 등)가 `kapi.kakao.com/v2/user/me`를 불러 번호를 확인해 저장해야 한다.
   클라이언트 `signInWithOAuth({ options: { scopes } })`가 이 추가 scope로 전달되는지는 공유 코드를 읽지 못해 **확인 못 함**(추정: 전달됨).
 
+## 19. 처리방침 채운 값 (2026-12-19)
+
+- 운영자 '온데이', 보호 담당 'onday 개인정보 문의 창구'(법 제30조의 '부서의 명칭과 연락처' 방식, 1인 운영에서 이 방식이 인정되는지 공식 해석은 **확인 못 함**), 연락처 onday.mail@gmail.com, 시행일 2026-12-19.
+- 국외 이전 받는 자 연락처: Supabase privacy@supabase.com(supabase.com/privacy·contact-us. DPA 등 일부 문서는 privacy@supabase.io), Cloudflare dpo@cloudflare.com(cloudflare.com/privacypolicy 현재판. 권리 요청은 sar@cloudflare.com).
+- 아직 빈칸: 문자 인증 업체(미사용), 만 14세 미만 가입 확인 방법(카카오 연령대 권한 승인 후 확정).
+
 ## 출처
+- Supabase 개인정보 처리방침: https://supabase.com/privacy
+- Cloudflare 개인정보 처리방침: https://www.cloudflare.com/privacypolicy/
 - 토스 송금 딥링크 (비공식): https://github.com/nemokoala/TossMe , https://github.com/orca-svg/agent-settlement/pull/13
 - 토스 QR 송금 링크 예시: https://techchat.tosspayments.com/m/1331065347226206320
 - 앱인토스 정책 문의: https://techchat-apps-in-toss.toss.im/t/topic/4080
