@@ -9,9 +9,9 @@ import { BRAND } from '@onday/shared';
  */
 const OPERATOR = '[운영자(상호) 이름]';
 const OFFICER = '[개인정보 보호책임자 이름]';
-export const CONTACT_EMAIL = '[문의 이메일]';
+export const CONTACT_EMAIL = 'onday.mail@gmail.com';
 const EFFECTIVE_DATE = '[시행일: 2027년 ○월 ○일]';
-const SUPABASE_REGION = '[Supabase 프로젝트 리전: 예) 대한민국 서울(ap-northeast-2)]';
+const SUPABASE_REGION = '대한민국 서울(ap-northeast-2)';
 
 type Row = string[];
 function Table({ head, rows }: { head: string[]; rows: Row[] }) {
