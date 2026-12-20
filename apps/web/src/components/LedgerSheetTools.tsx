@@ -25,6 +25,7 @@ import { demoReconcile } from '../lib/demo';
 import { LOCAL } from '../lib/mode';
 import { saveLocal } from '../lib/local';
 import { saveLocalEntry } from '../lib/people';
+import { attachCategories } from '../lib/categories';
 import { useQuery } from '../lib/useQuery';
 import type { RecordEvent } from './EntryForm';
 
@@ -200,7 +201,7 @@ function ImportPanel({ onDone, event }: { onDone: () => void; event?: RecordEven
     if (withPhone && !phonesChecked) return setError('전화번호를 확인했다고 표시해 주세요.');
     if (!supabase && LOCAL) {
       // 로그인 없이 이용: 기기에 저장 (내 경조사가 없어 QR 확인 처리는 없다)
-      for (const d of fresh) saveLocalEntry({ ...d, event_id: null } as Parameters<typeof saveLocalEntry>[0], { defer: true });
+      for (const d of await attachCategories(fresh, null)) saveLocalEntry({ ...d, event_id: null } as Parameters<typeof saveLocalEntry>[0], { defer: true });
       if (!saveLocal()) return setError('이 기기의 저장 공간이 부족해 저장하지 못했어요.');
       alert(`${fresh.length}건을 이 기기에 추가했어요.`);
       return onDone();
@@ -211,8 +212,15 @@ function ImportPanel({ onDone, event }: { onDone: () => void; event?: RecordEven
     }
     setBusy(true);
     const sb = requireSupabase();
-    for (let i = 0; i < fresh.length; i += 200) {
-      const { error } = await sb.from('ledger_entries').insert(fresh.slice(i, i + 200).map((d) => ({ ...d, owner_id: session!.user.id })));
+    let rows: Array<(typeof fresh)[number] & { category_id: string | null }>;
+    try {
+      rows = await attachCategories(fresh, session!.user.id);
+    } catch {
+      setBusy(false);
+      return setError('저장하지 못했어요. 잠시 뒤 다시 해 주세요.');
+    }
+    for (let i = 0; i < rows.length; i += 200) {
+      const { error } = await sb.from('ledger_entries').insert(rows.slice(i, i + 200).map((d) => ({ ...d, owner_id: session!.user.id })));
       if (error) {
         setBusy(false);
         return setError(`${i}건까지 저장하고 멈췄어요. 다시 올리면 저장된 기록은 건너뜁니다.`);

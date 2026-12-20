@@ -9,6 +9,8 @@ export interface YearlyRow {
   direction: LedgerDirection;
   /** null = 종류 모름 */
   event_type: EventType | null;
+  /** 기타일 때 이름(내 카테고리). 기타가 아니면 null */
+  custom_type: string | null;
   n: number;
   amount_sum: number;
   /** 금액 모름·선물만 */
@@ -20,8 +22,9 @@ export async function fetchYearly(): Promise<YearlyRow[]> {
     const map = new Map<string, YearlyRow>();
     for (const l of DEMO_LEDGER) {
       const year = l.event_date ? Number(l.event_date.slice(0, 4)) : null;
-      const key = `${year}|${l.direction}|${l.event_type}`;
-      const row = map.get(key) ?? { year, direction: l.direction, event_type: l.event_type, n: 0, amount_sum: 0, unknown_n: 0 };
+      const custom = l.event_type === 'other' ? l.custom_type?.trim() || null : null;
+      const key = `${year}|${l.direction}|${l.event_type}|${custom}`;
+      const row = map.get(key) ?? { year, direction: l.direction, event_type: l.event_type, custom_type: custom, n: 0, amount_sum: 0, unknown_n: 0 };
       row.n += 1;
       if (l.amount == null) row.unknown_n += 1;
       else row.amount_sum += l.amount;
@@ -36,6 +39,7 @@ export async function fetchYearly(): Promise<YearlyRow[]> {
     year: r.year == null ? null : Number(r.year),
     direction: r.direction as LedgerDirection,
     event_type: (r.event_type ?? null) as EventType | null,
+    custom_type: (r.custom_type ?? null) as string | null,
     n: Number(r.n),
     amount_sum: Number(r.amount_sum),
     unknown_n: Number(r.unknown_n),

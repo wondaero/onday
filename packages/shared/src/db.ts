@@ -87,8 +87,10 @@ export interface LedgerEntry {
   amount: number | null;
   gift_note: string | null;
   event_type: EventType | null;
-  /** event_type이 other일 때 적은 행사 이름 (예: 집들이) */
+  /** event_type이 other일 때 적은 행사 이름 (예: 집들이). 카테고리를 고르면 그 이름 */
   custom_type?: string | null;
+  /** 내 카테고리 (기타일 때) */
+  category_id?: string | null;
   event_date: string | null;
   /** event_date를 어디까지 믿을 수 있는지. month·year면 그달 1일·그해 1월 1일로 저장 */
   date_precision: DatePrecision;
@@ -208,6 +210,16 @@ export interface CalendarItem {
   followup_dismissed: boolean;
   /** 누구의 경조사인지 (지인 목록). 본인 지인만 */
   contact_id: string | null;
+  /** 내 카테고리 (기타일 때) */
+  category_id?: string | null;
+  created_at: string;
+}
+
+/** 내 카테고리: '기타' 경조사를 묶는 이름 (생일·집들이 …). 본인만 본다 */
+export interface Category {
+  id: string;
+  owner_id: string;
+  name: string;
   created_at: string;
 }
 

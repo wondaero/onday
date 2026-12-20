@@ -10,6 +10,7 @@ import { linkLocalItem } from '../lib/local';
 import { useDebounced } from '../lib/useDebounced';
 import { useQuery } from '../lib/useQuery';
 import { Sheet } from './Sheet';
+import { CategoryPicker } from './CategoryPicker';
 import { AmountInput } from './AmountInput';
 
 /** 번호는 같은데 이름이 다를 때: 같은 분(그 지인에 합치기 + 메모) / 다른 분(따로 저장) */
@@ -74,6 +75,7 @@ export function EntryForm({
   const [gift, setGift] = useState(entry?.gift_note ?? '');
   const [eventType, setEventType] = useState<EventType | ''>(entry ? (entry.event_type ?? '') : (event?.type ?? item?.eventType ?? 'wedding'));
   const [customType, setCustomType] = useState(entry?.custom_type ?? '');
+  const [categoryId, setCategoryId] = useState<string | null>(entry?.category_id ?? null);
   const [date, setDate] = useState(entry ? (entry.event_date ?? '') : event ? event.date : item ? item.date : fuzzy ? '' : kstDateKey(new Date()));
   // 날짜 정확도: 정확히 / 그달쯤 / 그해쯤 / 몰라요
   const [when, setWhen] = useState<When>(entry ? (entry.event_date ? entry.date_precision : 'unknown') : fuzzy ? 'unknown' : 'day');
@@ -121,7 +123,7 @@ export function EntryForm({
   }
 
   // 닫기 전에 저장 여부를 묻기 위해: 처음 연 때의 값과 비교한다
-  const snapshot = JSON.stringify([name, picked?.id ?? null, phone, amountText, gift, eventType, customType, date, when, amountUnknown, needsCheck, group, memo]);
+  const snapshot = JSON.stringify([name, picked?.id ?? null, phone, amountText, gift, eventType, customType, categoryId, date, when, amountUnknown, needsCheck, group, memo]);
   const [initial] = useState(snapshot);
   const dirty = snapshot !== initial;
   const [askClose, setAskClose] = useState(false);
@@ -183,6 +185,7 @@ export function EntryForm({
       gift_note: gift.trim() || null,
       event_type: eventType || null,
       custom_type: eventType === 'other' ? customType.trim().slice(0, CUSTOM_TYPE_MAX) || null : null,
+      category_id: eventType === 'other' ? categoryId : null,
       event_date: eventDate,
       date_precision: when === 'unknown' ? 'day' : when,
       // 금액·선물을 모르면 확인 필요로 남긴다 (DB 제약과 같음)
@@ -313,17 +316,18 @@ export function EntryForm({
             </button>
           ))}
         </div>
-        {eventType === 'birthday' && <p className="small muted" style={{ margin: 'var(--space-2) 0 0' }}>{BIRTHDAY_NOTE}</p>}
         {eventType === 'other' && (
-          <input
-            className="input"
-            style={{ marginTop: 'var(--space-2)' }}
-            aria-label="어떤 행사인지"
-            maxLength={CUSTOM_TYPE_MAX}
-            value={customType}
-            onChange={(ev) => setCustomType(ev.target.value)}
-            placeholder="어떤 행사인가요? 예: 집들이, 승진"
-          />
+          <div style={{ marginTop: 'var(--space-2)' }}>
+            <CategoryPicker
+              value={categoryId}
+              valueName={customType}
+              onChange={(c) => {
+                setCategoryId(c?.id ?? null);
+                setCustomType(c?.name ?? '');
+              }}
+            />
+            {/생일|생신/.test(customType) && <p className="small muted" style={{ margin: 'var(--space-2) 0 0' }}>{BIRTHDAY_NOTE}</p>}
+          </div>
         )}
       </div>
       )}

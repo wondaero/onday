@@ -9,6 +9,7 @@ import { useQuery } from '../../lib/useQuery';
 import { GroupSelect } from '../../components/GroupSelect';
 import { ContactPickerSheet, fetchMyGroups, findSameName, type ContactLite } from '../../components/ContactPicker';
 import { AmountInput } from '../../components/AmountInput';
+import { CategoryPicker } from '../../components/CategoryPicker';
 
 /** 어떻게 냈는지. 앞으로 있을 일정은 미리 보내는 것이므로 계좌 이체뿐 */
 export type GiveMethod = 'transfer' | 'in_person' | 'other';
@@ -51,6 +52,7 @@ export function GoingFormPage() {
   const { data: groups } = useQuery(fetchMyGroups, []);
   const [type, setType] = useState<EventType>('wedding');
   const [customType, setCustomType] = useState('');
+  const [categoryId, setCategoryId] = useState<string | null>(null);
   const [dateUnknown, setDateUnknown] = useState(false);
   const [time, setTime] = useState('');
   const [venue, setVenue] = useState('');
@@ -89,7 +91,7 @@ export function GoingFormPage() {
     if (!picked && (await findSameName(who)).length > 0 &&
       !window.confirm(`지인 중에 같은 이름(${who.trim()})이 있어요.\n같은 분이면 [취소]를 누르고 '지인 목록에서 찾기'로 골라 주세요.\n다른 분이면 [확인]을 누르면 새 지인으로 저장해요.`))
       return;
-    if (type === 'other' && !customType.trim()) return setError('어떤 경조사인지 적어 주세요. 예: 승진, 집들이');
+    if (type === 'other' && !customType.trim()) return setError('어떤 경조사인지 카테고리를 골라 주세요. 없으면 [+ 새 카테고리]로 만들어요.');
     if (!dateUnknown && !date) return setError('날짜를 골라 주세요.');
     if (dateUnknown && !giving) return setError('날짜를 모르면 달력에 넣지 않고 장부에만 남겨요. [+ 마음 전달]로 무엇을 냈는지 적어 주세요.');
     const paid = giving;
@@ -112,10 +114,11 @@ export function GoingFormPage() {
         ? !!saveLocalEntry({
             counterpart_name: who.trim(), direction: 'given', amount: isGift ? null : amount, gift_note: isGift ? otherNote.trim() : null,
             event_type: type, event_date: null, contact_id: picked?.id ?? null, group_label: group.trim() || null, method, method_note: methodNote, needs_check: true,
+            custom_type: type === 'other' ? customType.trim() : null, category_id: type === 'other' ? categoryId : null,
             memo: [type === 'other' ? label : '', memo.trim(), venue.trim() ? `장소: ${venue.trim()}` : ''].filter(Boolean).join(' · ').slice(0, 300) || null,
           })
         : addLocalCalendarItem({
-            title, name: who.trim(), eventType: type, mode, startsAt: new Date(`${date}T${time || '00:00'}:00+09:00`).toISOString(), allDay: !time,
+            title, name: who.trim(), eventType: type, customType: type === 'other' ? customType.trim() : null, categoryId: type === 'other' ? categoryId : null, mode, startsAt: new Date(`${date}T${time || '00:00'}:00+09:00`).toISOString(), allDay: !time,
             venue: venue.trim() || null, memo: memo.trim() || null, contactId: picked?.id ?? null, group: group.trim() || null,
             give: paid ? { amount: isGift ? null : amount, giftNote: isGift ? otherNote.trim() : null, method, methodNote } : null,
           });
@@ -142,6 +145,8 @@ export function GoingFormPage() {
           amount: isGift ? null : amount,
           gift_note: isGift ? otherNote.trim() : null,
           event_type: type,
+          custom_type: type === 'other' ? customType.trim() : null,
+          category_id: type === 'other' ? categoryId : null,
           event_date: null,
           contact_id: picked?.id ?? null,
           group_label: group.trim() || null,
@@ -154,7 +159,7 @@ export function GoingFormPage() {
       if (error) return setError('저장하지 못했습니다. 잠시 뒤 다시 해 주세요.');
       return leave();
     }
-    const { error } = await requireSupabase().rpc('add_calendar_item', {
+    const { data: itemId, error } = await requireSupabase().rpc('add_calendar_item', {
       p_title: title,
       p_counterpart_name: who.trim(),
       p_event_type: type,
@@ -172,6 +177,13 @@ export function GoingFormPage() {
       p_contact_id: picked?.id ?? null,
       p_group_label: group.trim() || null,
     });
+    if (!error && type === 'other' && itemId) {
+      // add_calendar_item에는 카테고리 칸이 없어 저장 직후 붙인다 (실패해도 제목·종류는 남아 있어 나중에 고칠 수 있다)
+      const sb = requireSupabase();
+      const { data: item } = await sb.from('calendar_items').update({ category_id: categoryId }).eq('id', itemId as string).select('ledger_entry_id').maybeSingle();
+      if (item?.ledger_entry_id)
+        await sb.from('ledger_entries').update({ category_id: categoryId, custom_type: customType.trim() }).eq('id', item.ledger_entry_id);
+    }
     setSaving(false);
     if (error) return setError('저장하지 못했습니다. 잠시 뒤 다시 해 주세요.');
     leave();
@@ -263,17 +275,24 @@ export function GoingFormPage() {
           <select className="input" value={type} onChange={(e) => setType(e.target.value as EventType)}>
             {EVENT_TYPES.map((t) => (
               <option key={t} value={t}>
-                {t === 'other' ? '기타 (직접 입력)' : EVENT_TYPE_META[t].label}
+                {t === 'other' ? '기타 (내 카테고리)' : EVENT_TYPE_META[t].label}
               </option>
             ))}
           </select>
         </label>
-        {type === 'birthday' && <p className="small muted" style={{ marginTop: 'calc(-1 * var(--space-2))' }}>{BIRTHDAY_NOTE}</p>}
         {type === 'other' && (
-          <label className="field">
-            <span>어떤 경조사</span>
-            <input className="input" value={customType} onChange={(e) => setCustomType(e.target.value)} placeholder="예: 승진, 집들이, 퇴임" maxLength={20} autoFocus />
-          </label>
+          <div className="field">
+            <span style={{ display: 'block', fontWeight: 'var(--weight-strong)', marginBottom: 'var(--space-2)' }}>어떤 경조사</span>
+            <CategoryPicker
+              value={categoryId}
+              valueName={customType}
+              onChange={(c) => {
+                setCategoryId(c?.id ?? null);
+                setCustomType(c?.name ?? '');
+              }}
+            />
+            {/생일|생신/.test(customType) && <p className="small muted" style={{ margin: 'var(--space-2) 0 0' }}>{BIRTHDAY_NOTE}</p>}
+          </div>
         )}
 
         <label className="field">

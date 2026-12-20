@@ -410,7 +410,7 @@ export async function fillPhone(contactId: string, phone: string) {
  * 고른 지인이면 관계를 바꾸고, 안 골랐으면 새 지인(이름만으로 같은 사람이라 정하지 않는다). 마음을 냈으면 장부에도 남기고 잇는다.
  */
 export function addLocalCalendarItem(p: {
-  title: string; name: string; eventType: EventType; mode: CalendarItem['mode']; startsAt: string; allDay: boolean;
+  title: string; name: string; eventType: EventType; customType?: string | null; categoryId?: string | null; mode: CalendarItem['mode']; startsAt: string; allDay: boolean;
   venue: string | null; memo: string | null; contactId: string | null; group: string | null;
   give: null | { amount: number | null; giftNote: string | null; method: LedgerEntry['method']; methodNote: string | null };
 }): boolean {
@@ -422,12 +422,13 @@ export function addLocalCalendarItem(p: {
   const item: CalendarItem = {
     id: newLocalId(), owner_id: LOCAL_OWNER, title: p.title, event_type: p.eventType, mode: p.mode, starts_at: p.startsAt, all_day: p.allDay,
     venue_name: p.venue, counterpart_name: p.name || null, memo: p.memo, notification_id: null, event_slug: null, ledger_entry_id: null,
-    followup_dismissed: false, contact_id: contactId, created_at: nowIso(),
+    followup_dismissed: false, contact_id: contactId, category_id: p.categoryId ?? null, created_at: nowIso(),
   };
   localDb.items.push(item);
   if (p.give) {
     const e = saveLocalEntry({
       direction: 'given', counterpart_name: p.name || p.title, amount: p.give.amount, gift_note: p.give.giftNote, event_type: p.eventType,
+      custom_type: p.customType ?? null, category_id: p.categoryId ?? null,
       event_date: kstDateKey(new Date(p.startsAt)), method: p.give.amount == null ? null : p.give.method, method_note: p.give.amount == null ? null : p.give.methodNote,
       contact_id: contactId, group_label: p.group?.slice(0, 20) || null,
     });

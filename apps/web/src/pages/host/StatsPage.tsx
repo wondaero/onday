@@ -34,15 +34,20 @@ export function StatsPage() {
   const view = useMemo(() => {
     const given = empty();
     const received = empty();
-    const byType = new Map<EventType | null, { given: Sum; received: Sum }>();
+    // 기타는 내 카테고리(이름)별로 나눠 보인다: 'other|생일', 'other|집들이' …
+    const byType = new Map<string, { type: EventType | null; custom: string | null; given: Sum; received: Sum }>();
     for (const r of rows ?? []) {
       if (year === 'unknown' ? r.year != null : year !== 'all' && r.year !== year) continue;
       add(r.direction === 'given' ? given : received, r);
-      const t = byType.get(r.event_type) ?? { given: empty(), received: empty() };
+      const key = `${r.event_type}|${r.custom_type ?? ''}`;
+      const t = byType.get(key) ?? { type: r.event_type, custom: r.custom_type, given: empty(), received: empty() };
       add(r.direction === 'given' ? t.given : t.received, r);
-      byType.set(r.event_type, t);
+      byType.set(key, t);
     }
-    const types = [...EVENT_TYPES, null].filter((t) => byType.has(t)).map((t) => ({ type: t, ...byType.get(t)! }));
+    const order = (t: EventType | null) => (t == null ? EVENT_TYPES.length : EVENT_TYPES.indexOf(t));
+    const types = [...byType.values()].sort(
+      (a, b) => order(a.type) - order(b.type) || (a.custom == null ? 1 : b.custom == null ? -1 : a.custom.localeCompare(b.custom, 'ko')),
+    );
     return { given, received, types };
   }, [rows, year]);
 
@@ -101,8 +106,8 @@ export function StatsPage() {
           <h2>종류별</h2>
           <ul className="list stats-types">
             {view.types.map((t) => (
-              <li key={t.type ?? 'none'} data-mode={t.type === 'funeral' ? 'condolence' : undefined}>
-                <b>{t.type ? eventTypeLabel(t.type) : '종류 모름'}</b>
+              <li key={`${t.type}|${t.custom ?? ''}`} data-mode={t.type === 'funeral' ? 'condolence' : undefined}>
+                <b>{t.type ? eventTypeLabel(t.type, t.custom) : '종류 모름'}</b>
                 <span className="small">보냄 {cell(t.given)}</span>
                 <span className="small">받음 {cell(t.received)}</span>
               </li>

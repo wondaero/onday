@@ -8,7 +8,8 @@ import { clearLocal, localDb } from './local';
  *   (이미 계정에 같은 번호·이름의 지인이 있으면 그분에게 붙는다). 번호가 없는 분은 기기에서 묶은 그대로 새 지인으로 만든다
  *   (번호 없는 동명이인은 프로그램이 묶지 않는다는 원칙 그대로).
  * - 다 옮기면 기기 기록을 지운다.
- * 요청 수: 지인 1 + 기록 ⌈n/200⌉ + 번호 지인 확인 ⌈k/200⌉ + 일정 ⌈m/200⌉ + 합친 기록 1
+ * - 내 카테고리는 이름으로 맞춘다: 계정에 같은 이름이 있으면 그것에, 없으면 새로 만든다 (계정 안 이름은 하나뿐).
+ * 요청 수: 카테고리 2~3 + 지인 1 + 기록 ⌈n/200⌉ + 번호 지인 확인 ⌈k/200⌉ + 일정 ⌈m/200⌉ + 합친 기록 1
  */
 const CHUNK = 200;
 
@@ -22,6 +23,31 @@ export async function moveLocalToAccount(sb: SupabaseClient, ownerId: string): P
   const items = [...localDb.items];
   const contacts = [...localDb.contacts];
   const merges = [...localDb.merges];
+
+  // 0) 내 카테고리: 기기 id → 계정 id (이름으로)
+  const catMap = new Map<string, string>();
+  if (localDb.categories.length) {
+    const fetchNames = async () => {
+      const { data, error } = await sb.from('categories').select('id, name').limit(1000);
+      if (error) throw error;
+      return new Map((data as Array<{ id: string; name: string }>).map((c) => [c.name, c.id]));
+    };
+    let byName = await fetchNames();
+    const missing = localDb.categories.filter((c) => !byName.has(c.name));
+    if (missing.length) {
+      const { error } = await sb.from('categories').upsert(
+        missing.map((c) => ({ id: c.id, owner_id: ownerId, name: c.name })),
+        { onConflict: 'owner_id,name', ignoreDuplicates: true },
+      );
+      if (error) throw error;
+      byName = await fetchNames();
+    }
+    for (const c of localDb.categories) {
+      const id = byName.get(c.name);
+      if (id) catMap.set(c.id, id);
+    }
+  }
+  const cat = (id: string | null | undefined) => (id ? (catMap.get(id) ?? null) : null);
 
   // 번호가 있는 지인 / 없는 지인
   const phoneContacts = new Set(ledger.filter((e) => e.counterpart_phone && e.contact_id).map((e) => e.contact_id!));
@@ -44,7 +70,7 @@ export async function moveLocalToAccount(sb: SupabaseClient, ownerId: string): P
       id: e.id, owner_id: ownerId, direction: e.direction, counterpart_name: e.counterpart_name, counterpart_phone: e.counterpart_phone,
       amount: e.amount, gift_note: e.gift_note, event_type: e.event_type, custom_type: e.custom_type ?? null, event_date: e.event_date,
       date_precision: e.date_precision, needs_check: e.needs_check || (e.amount == null && !e.gift_note), memo: e.memo, group_label: e.group_label,
-      method: e.method, method_note: e.method_note, thanked_at: e.thanked_at ?? null,
+      method: e.method, method_note: e.method_note, thanked_at: e.thanked_at ?? null, category_id: cat(e.category_id),
       // 번호가 있는 분은 서버가 번호로 정한다
       contact_id: e.contact_id && !phoneContacts.has(e.contact_id) ? e.contact_id : null,
       created_at: e.created_at,
@@ -76,7 +102,7 @@ export async function moveLocalToAccount(sb: SupabaseClient, ownerId: string): P
     const rows = items.slice(i, i + CHUNK).map((c) => ({
       id: c.id, owner_id: ownerId, title: c.title, event_type: c.event_type, mode: c.mode, starts_at: c.starts_at, all_day: c.all_day,
       venue_name: c.venue_name, counterpart_name: c.counterpart_name, memo: c.memo, ledger_entry_id: c.ledger_entry_id,
-      followup_dismissed: c.followup_dismissed, contact_id: c.contact_id ? (contactMap.get(c.contact_id) ?? null) : null, created_at: c.created_at,
+      followup_dismissed: c.followup_dismissed, category_id: cat(c.category_id), contact_id: c.contact_id ? (contactMap.get(c.contact_id) ?? null) : null, created_at: c.created_at,
     }));
     const { error } = await sb.from('calendar_items').upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
     if (error) throw error;

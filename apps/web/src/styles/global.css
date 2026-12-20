@@ -2147,3 +2147,25 @@ a.row-main {
   color: var(--color-text-muted);
   width: 36%;
 }
+
+/* 카테고리: 아직 없는 이름 권하기·새로 만들기 칩은 점선 */
+.chip-suggest {
+  border-style: dashed;
+  color: var(--color-text-muted);
+}
+/* 목록 안에서 창을 여는 줄 (메뉴 링크 줄과 같은 모양) */
+.link-list button.row-link {
+  justify-content: space-between;
+  gap: var(--space-3);
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+}
+.link-list li:last-child button.row-link {
+  border-bottom: 0;
+}
+.link-list button.row-link::after {
+  content: '›';
+  font-size: var(--text-xl);
+  line-height: 1;
+  color: var(--color-text-muted);
+}

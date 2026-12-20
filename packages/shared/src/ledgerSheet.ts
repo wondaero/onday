@@ -52,7 +52,6 @@ export function parseEventType(v: SheetCell): EventType | null {
   if (/결혼|웨딩|혼례|혼사|예식/.test(s)) return 'wedding';
   if (/장례|부고|조의|부의|문상|조문|별세|.+상$/.test(s)) return 'funeral';
   if (/돌/.test(s)) return 'first_birthday';
-  if (/생일|생신|버스데이/.test(s)) return 'birthday';
   if (/칠순|팔순|회갑|환갑|고희|구순|산수|미수/.test(s)) return 'seventieth_eightieth';
   if (/개업|개원|창업/.test(s)) return 'opening';
   if (/출산|백일|순산/.test(s)) return 'birth';

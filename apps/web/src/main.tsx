@@ -30,6 +30,7 @@ import { GoingFormPage } from './pages/host/GoingFormPage';
 import { ImportPage } from './pages/host/ImportPage';
 import { PeoplePage } from './pages/host/PeoplePage';
 import { StatsPage } from './pages/host/StatsPage';
+import { CategoriesPage } from './pages/host/CategoriesPage';
 import { RecordPage } from './pages/host/RecordPage';
 import { NotifyPage } from './pages/host/NotifyPage';
 import { InstallGuidePage } from './pages/host/InstallGuidePage';
@@ -72,6 +73,7 @@ const router = createBrowserRouter([
       { path: 'import', element: <ImportPage /> },
       { path: 'people', element: <PeoplePage /> },
       { path: 'stats', element: <StatsPage /> },
+      { path: 'categories', element: <CategoriesPage /> },
       { path: 'records/new', element: <RecordPage /> },
       { path: 'records/:id', element: <RecordPage /> },
       { path: 'calendar', element: <Navigate to="/host" replace /> },

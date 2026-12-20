@@ -8,11 +8,13 @@ import { localDb } from '../../lib/local';
 import { supabase } from '../../lib/supabase';
 import { fetchAllPages, fetchGivenAndLoose } from '../../lib/ledgerAll';
 import { useQuery } from '../../lib/useQuery';
+import { fetchCategories } from '../../lib/categories';
 import { AddChooser, demoEntries, EntryRow, exactDate, giftLine, toEntries, type CalEntry, type LedgerLite } from './CalendarPage';
 
-type Filter = 'all' | 'mine' | 'going' | 'nodate' | 'check';
-type Rec = LedgerLite & Pick<LedgerEntry, 'needs_check' | 'event_id'>;
-const REC_COLS = 'id, counterpart_name, direction, amount, gift_note, event_type, custom_type, event_date, date_precision, method, method_note, needs_check, event_id';
+/** cat:<id> = 내 카테고리 하나만 (지인 경조사 '기타') */
+type Filter = 'all' | 'mine' | 'going' | 'nodate' | 'check' | `cat:${string}`;
+type Rec = LedgerLite & Pick<LedgerEntry, 'needs_check' | 'event_id' | 'category_id'>;
+const REC_COLS = 'id, counterpart_name, direction, amount, gift_note, event_type, custom_type, category_id, event_date, date_precision, method, method_note, needs_check, event_id';
 /** 경조사 탭의 한 줄. 날짜 없는 기록은 date '' */
 type Row = CalEntry & { check?: boolean };
 
@@ -34,12 +36,14 @@ function recordRows(recs: Rec[], linked: Set<string>): { rows: Row[]; loose: Rec
       mode: l.event_type === 'funeral' ? 'condolence' : 'celebration',
       to: `/host/records/${l.id}`,
       check: l.needs_check,
+      categoryId: l.category_id ?? null,
     }));
   return { rows, loose: recs.filter((l) => l.direction === 'received' && !l.event_id) };
 }
 // 고른 필터는 이번에 쓰는 동안만 기억 (sessionStorage). 새로 열면 기본 규칙: 내 경조사가 있으면 내 경조사, 없고 지인 경조사만 있으면 지인 경조사
 const FILTER_KEY = 'onday.eventsView';
-const isFilter = (v: string | null): v is Filter => v === 'mine' || v === 'going' || v === 'all' || v === 'nodate' || v === 'check';
+const isFilter = (v: string | null): v is Filter =>
+  v === 'mine' || v === 'going' || v === 'all' || v === 'nodate' || v === 'check' || (!!v && v.startsWith('cat:') && v.length > 4);
 const FILTERS: Array<[Filter, string]> = [
   ['all', '전체'],
   ['mine', '내 경조사'],
@@ -48,7 +52,8 @@ const FILTERS: Array<[Filter, string]> = [
   ['check', '확인 필요'],
 ];
 
-const matchFilter = (e: Row, f: Filter) => (f === 'all' ? true : f === 'nodate' ? !e.date : f === 'check' ? !!e.check : e.kind === f);
+const matchFilter = (e: Row, f: Filter) =>
+  f.startsWith('cat:') ? e.categoryId === f.slice(4) : f === 'all' ? true : f === 'nodate' ? !e.date : f === 'check' ? !!e.check : e.kind === f;
 
 /**
  * 경조사 탭: 내 경조사(내가 치르는 행사) + 지인 경조사(남의 일, 지난 것·앞으로 것 모두)를 한곳에. 필터로 나눠 본다.
@@ -98,13 +103,18 @@ export function DashboardPage() {
   }, []);
   const entries = data?.rows;
   const loose = data?.loose ?? [];
+  // 내 카테고리 (거르기 목록에 '카테고리: 생일'처럼). 요청 1건
+  const { data: cats } = useQuery(fetchCategories, []);
+  const catCount = (id: string) => (entries ?? []).filter((e) => e.categoryId === id).length;
 
   const today = kstDateKey(new Date());
   const counts = useMemo(() => {
     const all = entries ?? [];
     return Object.fromEntries(FILTERS.map(([f]) => [f, all.filter((e) => matchFilter(e, f)).length])) as Record<Filter, number>;
   }, [entries]);
-  const filter: Filter = chosen ?? (counts.mine === 0 && counts.going > 0 ? 'going' : 'mine');
+  // 지운 카테고리를 고른 채로 남아 있으면 기본으로
+  const stale = !!chosen?.startsWith('cat:') && !!cats && !cats.some((c) => `cat:${c.id}` === chosen);
+  const filter: Filter = (!stale && chosen) || (counts.mine === 0 && counts.going > 0 ? 'going' : 'mine');
   const { upcoming, past, undated } = useMemo(() => {
     const shown = (entries ?? []).filter((e) => matchFilter(e, filter));
     return {
@@ -135,12 +145,24 @@ export function DashboardPage() {
             {entries ? ` (${counts[f]})` : ''}
           </option>
         ))}
+        {!!cats?.length && (
+          <optgroup label="내 카테고리">
+            {cats.map((c) => (
+              <option key={c.id} value={`cat:${c.id}`}>
+                {c.name}
+                {entries ? ` (${catCount(c.id)})` : ''}
+              </option>
+            ))}
+          </optgroup>
+        )}
       </select>
 
       {loading && <p className="muted">불러오는 중…</p>}
       {entries && empty && (
         <div className="card">
-          {filter === 'nodate' || filter === 'check' ? (
+          {filter.startsWith('cat:') ? (
+            <p>이 카테고리로 적은 지인 경조사가 없어요.</p>
+          ) : filter === 'nodate' || filter === 'check' ? (
             <p>{filter === 'nodate' ? '날짜를 모르거나 대략인 기록이 없어요.' : '확인할 기록이 없어요.'}</p>
           ) : filter === 'going' ? (
             <p>아직 적어 둔 지인 경조사가 없어요. 다녀온 곳·다녀올 곳을 적어 두면 달력에도 나와요.</p>

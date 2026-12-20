@@ -10,7 +10,6 @@ export const EVENT_TYPES = [
   'seventieth_eightieth',
   'opening',
   'birth',
-  'birthday',
   'other',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
@@ -38,7 +37,6 @@ export const EVENT_TYPE_META: Record<EventType, EventTypeMeta> = {
   },
   opening: { label: '개업', defaultMode: 'celebration', defaultSides: ['대표'] },
   birth: { label: '출산', defaultMode: 'celebration', defaultSides: ['부모'] },
-  birthday: { label: '생일', defaultMode: 'celebration', defaultSides: ['생일 맞은 분'] },
   other: { label: '기타', defaultMode: 'celebration', defaultSides: ['주최자'] },
 };
 
@@ -56,7 +54,10 @@ export function detailLinkFieldLabel(type: EventType): string {
   return '초대장·안내 링크';
 }
 
-/** 생일을 고르면 종류 아래에 보여 주는 안내 (매년 반복 알림은 만들지 않기로 함) */
+/**
+ * '생일' 카테고리를 고르면 보여 주는 안내 (매년 반복 알림은 만들지 않기로 함).
+ * 기본 종류 '생일'(DB enum birthday)은 2026-12-20에 빼고 '기타 > 내 카테고리'로 옮겼다. enum 값은 DB에 남아 있지만 쓰지 않는다.
+ */
 export const BIRTHDAY_NOTE = '생일은 기록용이에요. 해마다 돌아오는 생일 알림은 없어요.';
 
 export function eventTypeLabel(type: EventType, customType?: string | null): string {

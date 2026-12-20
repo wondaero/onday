@@ -842,3 +842,36 @@ do $$ begin
   raise exception 'should fail';
 exception when insufficient_privilege then raise notice 'blocked ok: move_into_others_ledger'; end $$;
 reset role;
+
+-- 내 카테고리: 내 것만 보이고·쓰인다, 남의 카테고리를 가리킬 수 없다, 이름 바꾸기·합치기가 기록 표시 이름까지 바꾼다, 한 해 정리는 카테고리별
+reset role;
+set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+insert into categories (owner_id, name) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '생일') returning id as cat_a \gset
+insert into categories (owner_id, name) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'birthday') returning id as cat_b \gset
+insert into ledger_entries (owner_id, direction, counterpart_name, amount, event_type, custom_type, category_id, event_date) values
+ ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'given', '카테고리분', 30000, 'other', '생일', :'cat_a', '2024-05-01'),
+ ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'given', '카테고리분', 20000, 'other', 'birthday', :'cat_b', '2024-06-01');
+insert into calendar_items (owner_id, title, counterpart_name, event_type, starts_at, category_id) values
+ ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '카테고리분님 birthday', '카테고리분', 'other', '2027-06-01 12:00+09', :'cat_b') returning id as cat_item \gset
+reset role;
+set role authenticated; set request.jwt.claim.sub = '99999999-9999-9999-9999-999999999999';
+select count(*) as cat_others_hidden_0 from categories where owner_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+reset role;
+select set_config('cat.a', :'cat_a', false);
+-- 직접 확인: 남의 카테고리 id를 알아도 못 가리킨다
+set role authenticated; set request.jwt.claim.sub = '99999999-9999-9999-9999-999999999999';
+do $$ begin
+  insert into ledger_entries (owner_id, direction, counterpart_name, amount, event_type, category_id) values
+   ('99999999-9999-9999-9999-999999999999', 'given', '남의카테고리', 1000, 'other', current_setting('cat.a')::uuid);
+  raise exception 'should fail';
+exception when no_data_found then raise notice 'blocked ok: cat_known_id_reference'; end $$;
+reset role;
+set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+select n as cat_yearly_split_1 from my_ledger_yearly() where year = 2024 and event_type = 'other' and custom_type = '생일';
+update categories set name = '생신' where id = :'cat_a';
+select count(*) as cat_rename_follows_1 from ledger_entries where category_id = :'cat_a' and custom_type = '생신';
+select merge_categories(:'cat_a', :'cat_b');
+select count(*) as cat_merged_2 from ledger_entries where category_id = :'cat_a' and custom_type = '생신';
+select count(*) as cat_item_title_1 from calendar_items where id = :'cat_item' and category_id = :'cat_a' and title = '카테고리분님 생신';
+select count(*) as cat_other_gone_0 from categories where id = :'cat_b';
+reset role;

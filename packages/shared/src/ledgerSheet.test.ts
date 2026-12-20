@@ -20,8 +20,7 @@ test('행사 표기', () => {
   assert.equal(parseEventType('결혼'), 'wedding');
   assert.equal(parseEventType('부친상'), 'funeral');
   assert.equal(parseEventType('돌'), 'first_birthday');
-  assert.equal(parseEventType('생일'), 'birthday');
-  assert.equal(parseEventType('어머니 생신'), 'birthday');
+  assert.equal(parseEventType('생일'), 'other'); // 생일은 '기타 > 내 카테고리'
   assert.equal(parseEventType('첫돌 생일'), 'first_birthday');
   assert.equal(parseEventType('칠순·팔순'), 'seventieth_eightieth');
   assert.equal(parseEventType('승진'), 'other');

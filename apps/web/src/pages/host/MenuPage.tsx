@@ -36,6 +36,12 @@ export function MenuPage() {
             <small>해마다 보낸·받은 마음 모아 보기</small>
           </Link>
         </li>
+        <li>
+          <Link to="/host/categories">
+            내 카테고리
+            <small>생일·집들이처럼 '기타' 경조사를 묶는 이름</small>
+          </Link>
+        </li>
       </ul>
 
       <h2>설정</h2>

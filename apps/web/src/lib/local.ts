@@ -1,4 +1,4 @@
-import type { CalendarItem, Contact, ContactMerge, LedgerEntry } from '@onday/shared';
+import type { CalendarItem, Category, Contact, ContactMerge, LedgerEntry } from '@onday/shared';
 
 /**
  * 기기 저장소 (로그인 없이 이용). 장부 기록과 지인 경조사 일정만 둔다.
@@ -15,6 +15,8 @@ export interface LocalData {
   /** 지인(사람 묶음). 서버 contacts와 같은 규칙으로 만든다 */
   contacts: Contact[];
   merges: ContactMerge[];
+  /** 내 카테고리 */
+  categories: Category[];
 }
 
 function read(): LocalData {
@@ -22,16 +24,16 @@ function read(): LocalData {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const d = JSON.parse(raw) as LocalData;
-      if (d && Array.isArray(d.ledger) && Array.isArray(d.items)) return { ...d, contacts: d.contacts ?? [], merges: d.merges ?? [] };
+      if (d && Array.isArray(d.ledger) && Array.isArray(d.items)) return { ...d, contacts: d.contacts ?? [], merges: d.merges ?? [], categories: d.categories ?? [] };
     }
   } catch {
     /* 깨진 값은 빈 저장소로 */
   }
-  return { v: 1, ledger: [], items: [], contacts: [], merges: [] };
+  return { v: 1, ledger: [], items: [], contacts: [], merges: [], categories: [] };
 }
 
 /** 화면들이 같이 쓰는 한 벌 (바꾼 뒤 saveLocal) */
-export const localDb: LocalData = typeof window !== 'undefined' ? read() : { v: 1, ledger: [], items: [], contacts: [], merges: [] };
+export const localDb: LocalData = typeof window !== 'undefined' ? read() : { v: 1, ledger: [], items: [], contacts: [], merges: [], categories: [] };
 
 const listeners = new Set<() => void>();
 export function onLocalChange(fn: () => void) {
@@ -62,6 +64,7 @@ export function clearLocal() {
   localDb.items.length = 0;
   localDb.contacts.length = 0;
   localDb.merges.length = 0;
+  localDb.categories.length = 0;
   try {
     localStorage.removeItem(KEY);
   } catch {

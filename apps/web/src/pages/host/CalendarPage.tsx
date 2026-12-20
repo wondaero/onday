@@ -36,6 +36,7 @@ export interface CalEntry {
   mode: EventMode;
   to?: string; // 누르면 이동할 앱 내부 경로
   guestTo?: string; // 예시: 온데이 초대장 주소 (실제는 calendar_items.event_slug)
+  categoryId?: string | null; // 지인 경조사 '기타'의 내 카테고리 (경조사 탭 거르기)
 }
 
 const KIND_LABEL: Record<Kind, string> = { mine: '내 경조사', going: '지인 경조사', ledger: '기록' };
@@ -109,6 +110,7 @@ export function toEntries(events: OndayEvent[], items: CalendarItem[], ledger: L
         .join(' · '),
       mode: c.mode,
       to: `/host/calendar/${c.id}`, // 지인 경조사 상세 (온데이 초대장은 그 안에서)
+      categoryId: c.category_id ?? null,
     })),
     ...ledger
       .filter((l) => exactDate(l) && !linked.has(l.id))
