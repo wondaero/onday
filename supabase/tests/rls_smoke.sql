@@ -875,3 +875,41 @@ select count(*) as cat_merged_2 from ledger_entries where category_id = :'cat_a'
 select count(*) as cat_item_title_1 from calendar_items where id = :'cat_item' and category_id = :'cat_a' and title = '카테고리분님 생신';
 select count(*) as cat_other_gone_0 from categories where id = :'cat_b';
 reset role;
+
+-- 계정 삭제(탈퇴): 본인 것만 지워지고, 하객으로 남긴 기록은 주최 측에 남으며 연결만 끊긴다
+insert into auth.users (id, raw_user_meta_data) values
+ ('d1000000-0000-4000-8000-000000000001', '{"nickname":"탈퇴주최"}'),
+ ('d2000000-0000-4000-8000-000000000002', '{"nickname":"탈퇴하객"}');
+set role authenticated; set request.jwt.claim.sub = 'd1000000-0000-4000-8000-000000000001';
+insert into events (owner_id, type, mode, title, starts_at) values (auth.uid(), 'wedding', 'celebration', '탈퇴 시험 결혼식', '2027-05-01 12:00+09') returning id as del_ev, public_slug as del_slug \gset
+insert into event_sides (event_id, label) values (:'del_ev', '신랑') returning id as del_side \gset
+reset role;
+set role service_role;
+select submit_contribution(:'del_slug', :'del_side', '탈퇴하객', 50000, null, null, 'iphash-del') as dr \gset
+reset role;
+select :'dr'::jsonb ->> 'claim_token' as dtok, :'dr'::jsonb ->> 'id' as dcid \gset
+set role authenticated; set request.jwt.claim.sub = 'd2000000-0000-4000-8000-000000000002';
+select claim_contribution(:'dcid'::uuid, :'dtok');
+set request.jwt.claim.sub = 'd1000000-0000-4000-8000-000000000001';
+select set_contribution_status(:'dcid'::uuid, 'confirmed');
+reset role;
+select count(*) as before_ledger_others from ledger_entries where owner_id not in ('d1000000-0000-4000-8000-000000000001', 'd2000000-0000-4000-8000-000000000002') \gset
+-- 하객 탈퇴
+set role authenticated; set request.jwt.claim.sub = 'd2000000-0000-4000-8000-000000000002';
+select delete_my_account();
+reset role;
+select count(*) as del_guest_profile_gone_0 from profiles where id = 'd2000000-0000-4000-8000-000000000002';
+select count(*) as del_guest_ledger_gone_0 from ledger_entries where owner_id = 'd2000000-0000-4000-8000-000000000002';
+select count(*) as del_contrib_kept_unlinked_1 from contributions where id = :'dcid' and guest_profile_id is null;
+select count(*) as del_host_received_kept_1 from ledger_entries where owner_id = 'd1000000-0000-4000-8000-000000000001' and direction = 'received';
+-- 주최 탈퇴: 내가 만든 행사와 그 기록이 지워진다
+set role authenticated; set request.jwt.claim.sub = 'd1000000-0000-4000-8000-000000000001';
+select delete_my_account();
+reset role;
+select count(*) as del_host_event_gone_0 from events where id = :'del_ev';
+select count(*) as del_host_contrib_gone_0 from contributions where id = :'dcid';
+select count(*) as del_host_ledger_gone_0 from ledger_entries where owner_id = 'd1000000-0000-4000-8000-000000000001';
+select (count(*) = :before_ledger_others) as del_others_untouched from ledger_entries where owner_id not in ('d1000000-0000-4000-8000-000000000001', 'd2000000-0000-4000-8000-000000000002');
+set role anon;
+do $$ begin perform public.delete_my_account(); raise exception 'should fail'; exception when insufficient_privilege then raise notice 'blocked ok: anon_delete_account'; end $$;
+reset role;
