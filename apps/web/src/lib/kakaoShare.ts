@@ -17,6 +17,9 @@ interface KakaoLink {
 interface KakaoSdk {
   init(key: string): void;
   isInitialized(): boolean;
+  /** 연결 끊기(탈퇴)에 쓴다: 로그인 직후 받은 카카오 토큰을 넣고 /v1/user/unlink 호출 */
+  Auth: { setAccessToken(token: string): void };
+  API: { request(settings: { url: string }): Promise<unknown> };
   Share: {
     sendDefault(settings: {
       objectType: 'feed';
@@ -36,6 +39,8 @@ const INTEGRITY = import.meta.env.VITE_KAKAO_SDK_INTEGRITY as string | undefined
 const VERSION = (import.meta.env.VITE_KAKAO_SDK_VERSION as string | undefined) || '2.8.3';
 
 export const KAKAO_SHARE_ENABLED = !!(KEY && INTEGRITY);
+/** SDK를 쓸 수 있는지 (공유·연결 끊기 공통) */
+export const KAKAO_SDK_ENABLED = KAKAO_SHARE_ENABLED;
 
 let loading: Promise<KakaoSdk> | null = null;
 

@@ -216,3 +216,10 @@
 - 웹앱에서 휴대폰 주소록을 읽는 방법은 Contact Picker API(`navigator.contacts.select`)뿐인 것으로 알고 있다: 사용자가 연락처를 직접 골라야 하고, 주소록 전체를 몰래 읽을 수 없으며, Android Chrome 위주이고 iOS Safari는 지원하지 않는다고 알려져 있음.
   이 세션에서 MDN·caniuse에 접속하지 못해 **공식 문서로 확인 못 함** → 만들기 전에 확인할 것.
 - 주소록의 번호를 서버로 올려 가입자와 맞춰 보는 방식은 번호 주인(제3자)의 개인정보를 그 사람 동의 없이 처리하는 것이라 개인정보 보호법상 근거 검토가 필요하다 → **법률 검토 필요**.
+
+## 20. 계정 삭제·카카오 연결 끊기 (2026-12-22)
+
+- 확인됨(검색 요약, 카카오 공식 JS 문서 developers.kakao.com/docs/latest/ko/kakaologin/js): `Kakao.Auth.setAccessToken(token)` 뒤 `Kakao.API.request({ url: '/v1/user/unlink' })`로 연결 끊기. 원문은 이 환경에서 열지 못해(프록시 403) 검색 요약으로 확인.
+- 확인 못 함: Supabase가 OAuth 돌아온 직후 세션에 카카오 `provider_token`을 넣어 주는지(문서상 그렇다고 알려져 있음, 실제 휴대폰 시험으로 확인). 없으면 연결 끊기를 건너뛰고 카카오에서 직접 끊는 법을 안내한다.
+- 확인 못 함: 탈퇴 시 unlink 호출이 카카오 정책상 '필수'인지(DevTalk 답변들은 탈퇴 = 회원 DB 삭제 + unlink로 설명). 온데이는 호출한다.
+- 확인됨(스테이징): `postgres`는 `auth.users` DELETE 권한이 있다. `storage.objects`는 `protect_objects_delete` 트리거로 SQL 삭제가 막혀 사진은 Storage API로 먼저 지운다.

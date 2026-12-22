@@ -136,8 +136,10 @@ export function MenuPage() {
               </button>
             </li>
           </ul>
-          <p className="small muted" style={{ marginTop: 'var(--space-3)' }}>
-            계정 삭제(탈퇴)는 아직 앱 안에서 할 수 없어요. <b>{CONTACT_EMAIL}</b>로 요청하시면 10일 안에 처리해 드려요.
+          <p className="small" style={{ marginTop: 'var(--space-3)' }}>
+            <Link to="/me/delete" className="muted">
+              계정 삭제(탈퇴)
+            </Link>
           </p>
         </>
       )}

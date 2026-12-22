@@ -13,6 +13,7 @@ import { HomePage } from './pages/HomePage';
 import { DevPage } from './pages/DevPage';
 import { LoginPage } from './pages/LoginPage';
 import { PrivacyPage } from './pages/PrivacyPage';
+import { AccountDeletePage } from './pages/AccountDeletePage';
 import { PhoneVerifyPage } from './pages/PhoneVerifyPage';
 import { ClaimPage } from './pages/ClaimPage';
 import { LinkRequestsPage } from './pages/LinkRequestsPage';
@@ -48,6 +49,7 @@ const router = createBrowserRouter([
   { path: '/privacy', element: <PrivacyPage /> },
   { path: '/phone', element: <ServerGate><PhoneVerifyPage /></ServerGate> },
   { path: '/me/claim', element: <ServerGate><ClaimPage /></ServerGate> },
+  { path: '/me/delete', element: <ServerGate><AccountDeletePage /></ServerGate> },
   { path: '/me/links', element: <ServerGate><LinkRequestsPage /></ServerGate> },
   // 주최자
   {
