@@ -195,6 +195,7 @@
 
 | 커밋 | 내용 |
 |---|---|
+| (새 주소) | 실제 서비스 주소를 `onday.wondaero.app`으로(사용자가 Cloudflare에서 `wondaero.app` 구입, 하위 주소는 프로젝트별). `wrangler.jsonc` `routes` custom_domain, `build:cf`의 `VITE_SITE_ORIGIN`. workers.dev는 당분간 유지(기기 저장 기록·홈 화면 앱이 주소별). 사용자 할 일: Supabase Redirect URLs에 `https://onday.wondaero.app/**`, 카카오 JS SDK 도메인에 `https://onday.wondaero.app` 추가 |
 | (계정 삭제) | 앱 안 탈퇴: 메뉴 › 계정 삭제(탈퇴) → `/me/delete`. 지워지는 것·남는 것 안내 → '탈퇴' 입력 → 카카오 재로그인(본인 확인 + 연결 끊기용 `provider_token`) → 행사 사진 삭제(Storage API) → `delete_my_account()` → 카카오 연결 끊기(JS SDK `/v1/user/unlink`, 실패해도 계정은 지우고 끊는 법 안내) → 로그아웃. `event_sides_guard`는 탈퇴하는 본인이 관리하던 측만 관리자 칸을 비울 수 있게. 처리방침: 앱 안 탈퇴, 카카오 동의 항목에 휴대전화번호(선택)·연령대, 문자 인증 줄·업체 줄 삭제, 14세 미만은 연령대로 확인. 마이그레이션 `20261221000000_delete_account`(스테이징 적용) |
 | (내 카테고리) | 기본 종류 '생일' 제거 → '기타 > 내 카테고리'. `categories` 테이블·`category_id`(장부·일정), 이름 바꾸면 기록 이름·일정 제목 따라감, `merge_categories`, 한 해 정리 기타를 이름별로(`my_ledger_yearly`에 `custom_type`). 기존 생일 기록은 '생일' 카테고리로 이전. 입력 칩(`CategoryPicker`), 메뉴 > 내 카테고리(`/host/categories`), 경조사 탭 거르기, 기기 저장·옮기기(이름으로 맞춤)·엑셀 올리기(이름으로 잇거나 만듦). 마이그레이션 `20261220000000_categories`(스테이징 적용) |
 | (로그인 없이 이용) | 처음 화면 '로그인 없이 이용하기' → 비교 안내 창 → [로그인 없이 이용]/[카카오로 로그인]. 기기 저장 모드(`LOCAL`, `lib/local.ts`): 장부·지인 경조사·달력·지인·한 해 정리·엑셀 올리기가 localStorage에서 동작(예시 모드 분기를 재사용, 지인 묶기는 서버와 같은 규칙). 내 경조사·소식 알리기·알림·알림함은 로그인 안내(`NeedAccount`). 로그인하면 '이 기기 기록 옮길까요?'(`lib/localMove.ts`, 기기 id=UUID라 다시 해도 중복 없음, 번호 있는 분은 서버가 지인을 정함). 하객·로그인 화면은 `serverClient` |
@@ -309,6 +310,7 @@
 
 ## 7. 미리보기 주소
 
+- **실제 서비스: https://onday.wondaero.app** (2026-12-25부터, Cloudflare Worker 사용자 도메인). 예전 주소 https://onday.eofhdnjs.workers.dev 도 당분간 열려 있다.
 - 목록: https://wondaero.github.io/onday/dev
 - 행사 상세: https://wondaero.github.io/onday/dev/host/events/demo
 - 행사 수정: https://wondaero.github.io/onday/dev/host/events/demo/edit (`?as=cohost`를 붙이면 공동 관리자 시점)

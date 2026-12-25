@@ -2,7 +2,10 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "onday",
   "main": "worker/index.ts",
-  // onday.eofhdnjs.workers.dev 주소를 켠다 (사용자 도메인을 붙이기 전까지 이 주소가 실제 서비스 주소)
+  // 실제 서비스 주소: onday.wondaero.app (Cloudflare에서 산 wondaero.app의 하위 주소).
+  // 배포할 때 DNS 기록·인증서가 자동으로 붙는다(custom_domain). wondaero.app이 같은 Cloudflare 계정에 있어야 한다.
+  "routes": [{ "pattern": "onday.wondaero.app", "custom_domain": true }],
+  // 예전 주소 onday.eofhdnjs.workers.dev도 당분간 열어 둔다 (기기 저장 기록·홈 화면 앱이 주소별이라)
   "workers_dev": true,
   "compatibility_date": "2026-12-01",
   "assets": {
