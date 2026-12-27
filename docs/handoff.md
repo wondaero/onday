@@ -12,7 +12,7 @@
 
 | # | 할 일 | 누가 | 자세히 |
 |---|---|---|---|
-| 1 | 카카오 로그인은 **완료**(2026-12-09 휴대폰 시험 성공). 남은 것: [추가 기능 신청]으로 **전화번호·연령대 동의항목 권한** 신청. 절차·제출물은 `verification.md` 18. **처리방침 빈칸(4번)을 먼저 채워야 한다**(처리방침 URL 기준 심사). 승인돼도 Supabase가 번호를 넘기지 않아 `provider_token`으로 서버가 받아 오는 코드가 필요(AI, Worker 배포 뒤). 카톡 공유 버튼은 실제 공유 시험만 남음 | **사용자**(신청) + AI(신청 문구·코드) | 5-4-1 |
+| 1 | 카카오 로그인은 **완료**(2026-12-09 휴대폰 시험 성공). 남은 것: [추가 기능 신청]으로 **전화번호·연령대 동의항목 권한** 신청. 절차·제출물은 `verification.md` 18. **처리방침 빈칸(4번)을 먼저 채워야 한다**(처리방침 URL 기준 심사). 승인돼도 Supabase가 번호를 넘기지 않아 `provider_token`으로 서버가 받아 오는 코드가 필요(AI, Worker 배포 뒤). 카톡 공유는 실제 휴대폰 시험 성공(2026-12-27, 새 주소) | **사용자**(신청) + AI(신청 문구·코드) | 5-4-1 |
 | 2 | Worker 배포: Cloudflare 계정에서 배포하고 비밀 키 넣기 (코드는 새 키 방식으로 고쳐 둠) | **사용자**(Cloudflare·키) + AI(안내) | 5-4-2 |
 | 3 | 실제 흐름 점검: 행사 만들기 → 공유 → 하객 기록 → 대조 확인 (1·2 뒤) | AI, 마지막에 사용자가 휴대폰으로 | 5-4-4 |
 | 4 | 처리방침은 카카오 신청 내용에 맞춰 고침(2026-12-22: 휴대전화번호(선택)·연령대, 문자 인증 삭제, 앱 안 탈퇴). 남은 것: **연령대로 만 14세 미만 가입 막는 코드**(처리방침에 이미 적었으니 실제 사용자 받기 전 필수, 1 승인 뒤 provider_token으로)와 메뉴의 '전화번호 등록'(문자 인증 화면, SMS 업체 없어 동작 안 함)을 카카오 번호 방식으로 바꾸기 | AI(1 승인 뒤) | 5-4-5 |
@@ -310,7 +310,7 @@
 
 ## 7. 미리보기 주소
 
-- **실제 서비스: https://onday.wondaero.app** (2026-12-25부터, Cloudflare Worker 사용자 도메인). 예전 주소 https://onday.eofhdnjs.workers.dev 도 당분간 열려 있다.
+- **실제 서비스: https://onday.wondaero.app** (2026-12-25부터, Cloudflare Worker 사용자 도메인). Supabase Site URL·Redirect URLs, 카카오 JS SDK 도메인 등록 완료, 휴대폰에서 로그인·카톡 공유 확인(2026-12-27). 예전 주소 https://onday.eofhdnjs.workers.dev 도 당분간 열려 있다.
 - 목록: https://wondaero.github.io/onday/dev
 - 행사 상세: https://wondaero.github.io/onday/dev/host/events/demo
 - 행사 수정: https://wondaero.github.io/onday/dev/host/events/demo/edit (`?as=cohost`를 붙이면 공동 관리자 시점)
